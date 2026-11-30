@@ -31,7 +31,7 @@ dependencies = [
     "opentelemetry-api==1.45.2",
     "opentelemetry-sdk==1.45.2",
     "psutil==7.2.2",
-    "httpx==0.28.1",
+    "httpx==0.29.0",
     "sqlalchemy==2.1.9",
     "python-dotenv==1.2.4",
     "Authlib==1.9.10",
@@ -49,7 +49,7 @@ provider-gemini = [
 # 2. Framework Environments (Evaluated and verified agent architectures)
 framework-langchain = [
     "langchain==1.5.2",
-    "langchain-core>=1.8.4",
+    "langchain-core>=1.8.5",
 ]
 framework-langserve = [
     "langserve>=0.3.3",
@@ -58,10 +58,10 @@ framework-langgraph = [
     "langgraph==1.2.24",
 ]
 framework-ag2 = [
-    "ag2==1.3.4",
+    "ag2==1.4.0",
 ]
 framework-crewai = [
-#    "crewai==1.15.45; python_version < '3.14'",    # crewai doesn't support python 3.14 yet. add when it does.
+#    "crewai==1.15.47; python_version < '3.14'",    # crewai doesn't support python 3.14 yet. add when it does.
 ]
 
 # 3. Framework-to-Provider Integrations (LangChain Wrappers)
@@ -69,16 +69,16 @@ langchain-openai = [
     "langchain-openai==1.8.5",
 ]
 langchain-anthropic = [
-    "langchain-anthropic>=1.7.12",
+    "langchain-anthropic>=1.7.13",
 ]
 langchain-gemini = [
-    "langchain-google-genai>=4.5.2",
+    "langchain-google-genai>=4.5.3",
 ]
 langchain-ollama = [
     "langchain-ollama>=1.2.0",
 ]
 langsmith = [
-    "langsmith==0.16.2",
+    "langsmith==0.16.3",
 ]
 
 # 4. Domain & Task Extras
@@ -88,9 +88,9 @@ nlp = [
     "datasets==5.2.0",
 ]
 docs = [
-    "pypdf==7.1.1",
+    "pypdf==7.2.0",
     "python-docx==1.2.0",
-    "lxml==6.1.3",
+    "lxml==6.2.1",
     "weasyprint>=70.0",
     "reportlab>=5.1.2",
 ]
@@ -104,20 +104,20 @@ vcs = [
 # 5. Composed Ecosystem Extras
 frameworks = [
     "langchain==1.5.2",
-    "langchain-core>=1.8.4",
+    "langchain-core>=1.8.5",
     "langserve>=0.3.3",
     "langgraph==1.2.24",
-    "ag2==1.3.4",
-#    "crewai==1.15.45; python_version < '3.14'",    # crewai doesn't support python 3.14 yet. add when it does.
+    "ag2==1.4.0",
+#    "crewai==1.15.47; python_version < '3.14'",    # crewai doesn't support python 3.14 yet. add when it does.
 ]
 langchain-all = [
     "langchain==1.5.2",
-    "langchain-core>=1.8.4",
+    "langchain-core>=1.8.5",
     "langchain-openai==1.8.5",
-    "langchain-anthropic>=1.7.12",
-    "langchain-google-genai>=4.5.2",
+    "langchain-anthropic>=1.7.13",
+    "langchain-google-genai>=4.5.3",
     "langchain-ollama>=1.2.0",
-    "langsmith==0.16.2",
+    "langsmith==0.16.3",
 ]
 
 all = [
@@ -126,19 +126,19 @@ all = [
     "datasets==5.2.0",
     "google-genai==3.6.1",
     "langchain==1.5.2",
-    "langchain-core>=1.8.4",
+    "langchain-core>=1.8.5",
     "langserve>=0.3.3",
     "langgraph==1.2.24",
-    "ag2==1.3.4",
-#    "crewai==1.15.45; python_version < '3.14'",    # crewai doesn't support python 3.14 yet. add when it does.
+    "ag2==1.4.0",
+#    "crewai==1.15.47; python_version < '3.14'",    # crewai doesn't support python 3.14 yet. add when it does.
     "langchain-openai==1.8.5",
-    "langchain-anthropic>=1.7.12",
-    "langchain-google-genai>=4.5.2",
+    "langchain-anthropic>=1.7.13",
+    "langchain-google-genai>=4.5.3",
     "langchain-ollama>=1.2.0",
-    "langsmith==0.16.2",
-    "pypdf==7.1.1",
+    "langsmith==0.16.3",
+    "pypdf==7.2.0",
     "python-docx==1.2.0",
-    "lxml==6.1.3",
+    "lxml==6.2.1",
     "weasyprint>=70.0",
     "reportlab>=5.1.2",
     "cyclecore-pq==0.3.0",
