@@ -830,6 +830,8 @@ def test_mutation_loader_overrides_shared_parent_basetemp(tmp_path):
         text=True,
         env={
             **os.environ,
+            "TEMP": str(tmp_path),
+            "TMP": str(tmp_path),
             "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
             "PYTEST_ADDOPTS": "--basetemp=" + shlex.quote(str(shared)),
         },

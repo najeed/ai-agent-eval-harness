@@ -10,6 +10,7 @@ import json
 import logging
 import os
 import subprocess
+import sys
 from datetime import datetime
 from multiprocessing import Pool
 from pathlib import Path
@@ -27,7 +28,7 @@ def run_worker(task):
     worker_log_dir.mkdir(parents=True, exist_ok=True)
 
     cmd = [
-        "python",
+        sys.executable,
         "-m",
         "eval_runner.cli",
         "evaluate",
@@ -40,6 +41,10 @@ def run_worker(task):
         "--agent",
         agent_url,
     ]
+    if run_id:
+        cmd.extend(["--run-id", str(run_id)])
+    if seed is not None:
+        cmd.extend(["--seed", str(seed)])
 
     try:
         env = os.environ.copy()
@@ -175,6 +180,4 @@ if __name__ == "__main__":
 
     args = parser.parse_args()
     conductor = Conductor(args)
-    conductor.run()
-
     conductor.run()

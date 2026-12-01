@@ -1,4 +1,6 @@
 import json
+import runpy
+import sys
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -128,3 +130,75 @@ def test_run_worker_exception(tmp_path):
         result = run_worker(task)
         assert result["success"] is False
         assert "Crash" in result["error"]
+
+
+def test_run_worker_passes_sys_executable_run_id_and_seed(tmp_path):
+    output_dir = tmp_path / "results"
+    output_dir.mkdir()
+    scenario_path = tmp_path / "scen.json"
+    scenario_path.write_text("{}")
+
+    captured_cmd = []
+
+    def mock_run(cmd, env, capture_output, text, **kwargs):
+        captured_cmd.extend(cmd)
+        log_dir = Path(env["RUN_LOG_DIR"])
+        store = LocalFileRunStore(log_dir)
+        store.create_run("run_007", "scenario")
+        return MagicMock(returncode=0)
+
+    task = (scenario_path, "agent", "http", "http://127.0.0.1:5001", 1337, output_dir, "run_007")
+    with patch("subprocess.run", side_effect=mock_run):
+        result = run_worker(task)
+
+    assert result["success"] is True
+    assert captured_cmd[0] == sys.executable
+    assert "--run-id" in captured_cmd
+    assert captured_cmd[captured_cmd.index("--run-id") + 1] == "run_007"
+    assert "--seed" in captured_cmd
+    assert captured_cmd[captured_cmd.index("--seed") + 1] == "1337"
+
+
+def test_conductor_main_invokes_run_once(tmp_path, monkeypatch):
+    import eval_runner.publication_suite.conductor as conductor_mod
+
+    scenario_dir = tmp_path / "scenarios"
+    scenario_dir.mkdir()
+    (scenario_dir / "scen_1.json").write_text("{}")
+    out_dir = tmp_path / "out"
+    pool_entries = []
+
+    class FakePool:
+        def __init__(self, processes=1):
+            pass
+
+        def __enter__(self):
+            pool_entries.append(1)
+            return self
+
+        def __exit__(self, exc_type, exc, tb):
+            return False
+
+        def imap_unordered(self, fn, tasks):
+            return [{"success": True, "run_id": "run_000"} for _ in tasks]
+
+    monkeypatch.setattr("multiprocessing.Pool", FakePool)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            conductor_mod.__file__,
+            "--path",
+            str(scenario_dir),
+            "--output-dir",
+            str(out_dir),
+            "--batch-id",
+            "batch-q32",
+            "--runs",
+            "1",
+            "--parallel",
+            "1",
+        ],
+    )
+    runpy.run_path(conductor_mod.__file__, run_name="__main__")
+    assert len(pool_entries) == 1
