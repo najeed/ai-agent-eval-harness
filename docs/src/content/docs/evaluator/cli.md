@@ -517,11 +517,19 @@ agentv export --run-id run_fintech_2026_01 --output exports/dataset.csv
 ---
 
 ### `agentv import-drift`
-Convert uncurated production traces into standard evaluation scenarios for regression prevention.
+Create a reviewed AES draft from a native recording and explicit per-turn assertions.
 
 ```bash
-agentv import-drift --input logs/prod_trace.jsonl --industry finance
+agentv import-drift --input recording.jsonl --format jsonl --expectations expectations.json --scenario-id reviewed-import --execution-mode live --industry finance --output reviewed-import.json
 ```
+
+All arguments shown are required; `--path` and an implicit output directory are
+unsupported. The output must be a new `.json` file with an existing parent.
+Provide `turn-1`, `turn-2`, and so on in the expectations object, each containing
+a nonempty AES assertion list. Import validates the schema and compiled workflow;
+it does not run an agent or certify observations. See the [complete recording and
+expectations example](/evaluator/drift/). For authenticated Enterprise ownership
+and scope, use `agentv-enterprise import`.
 
 ---
 

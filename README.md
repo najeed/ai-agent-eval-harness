@@ -52,7 +52,7 @@ graph TD
 | **Version** | v2.0.0 (Production Release) |
 | **Trust Model** | [Behavioral DNA & VC v3.0.0](docs/src/content/docs/spec/trust_v3.md) |
 | **Architecture** | [3-Pillar Enterprise Verification OS](docs/src/content/docs/builder/architecture.md) |
-| **Quick Links** | [Quickstart](#zero-key-quickstart-get-running-now) • [AES v1.4 Spec](docs/src/content/docs/spec/aes_schema.md) • [Security](#security-and-governance-audit-ready) • [Editions](#licensing-and-editions) |
+| **Quick Links** | [Quickstart](#getting-started) • [AES v1.4 Spec](docs/src/content/docs/spec/aes_schema.md) • [Security](#security-and-governance-audit-ready) • [Editions](#licensing-and-editions) |
 
 
 ### The DNA of Agentic Reliability
@@ -65,7 +65,7 @@ graph TD
 - [Mission](#mission)
 - [Getting Started](#getting-started)
     - [Prerequisites](#prerequisites)
-    - [Zero-Key Quickstart](#zero-key-quickstart-get-running-now)
+    - [Quickstart](#getting-started)
     - [Manual Evaluation](#manual-evaluation-running-the-sample-agent)
 - [At a Glance](#at-a-glance)
 - [Integrated Visual Suite (Native GUI)](#integrated-visual-suite-native-gui)
@@ -267,7 +267,7 @@ The harness supports multiple ways to talk to your agent. Use the `--protocol` f
 - **AST Mutation Testing Sentinel**: Surgical AST mutation testing pipeline enforcing >=90% kill rate (100% achieved, 0 surviving mutants) across critical verification modules.
 - **Integrated Visual Suite**: Canonical React SPA featuring dynamic navigation manifest ingestion (`GET /api/nav`), runtime micro-frontend module federation, live trace replay, and visual debugging.
 - **Stratified Failure Taxonomy**: Formal, Enum-based failure registry (NIST-aligned) for precise, audit-grade root-cause diagnostics.
-- **Semantic Bridge**: Ingest production traces (`import-drift`) and analyze failures (`triage`).
+- **Semantic Bridge**: Import reviewed native recordings with explicit assertions (`import-drift`) and analyze failures (`triage`).
 - **Judge Guarding**: Model-based scoring with support for OpenAI, Gemini, Claude, and Ollama.
 
 #### Advanced CLI Suite
@@ -324,7 +324,7 @@ Beyond the advanced suite, the harness provides a robust toolkit for professiona
 - **`spec-to-eval`**: Convert Markdown PRDs/Specs into executable JSON scenarios. Supports `--fill-defaults` to rapidly generate lint-compliant stubs.
 - **`scenario generate`**: Interactive scaffolding for manual test authoring.
 - **`mutate`**: Adversarial scenario generator (typos, injections, ambiguity).
-- **`import-drift`**: Convert production logs into regression test cases.
+- **`import-drift`**: Create AES drafts from reviewed native recordings and explicit per-turn assertions. See the [input format and required arguments](docs/src/content/docs/evaluator/drift.md).
 
 ## Integrated Visual Suite (Native GUI)
 

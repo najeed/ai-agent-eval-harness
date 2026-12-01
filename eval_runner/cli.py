@@ -733,9 +733,13 @@ Usage: agentv <command> [options]
     catalog_refresh_parser = subparsers.add_parser("catalog-refresh", help="Refresh catalog")
     catalog_refresh_parser.set_defaults(func=_dispatch_scenarios)
 
-    drift_parser = subparsers.add_parser("import-drift", help="Import production traces")
+    drift_parser = subparsers.add_parser(
+        "import-drift",
+        help="Import a native recording as a reviewed scenario draft",
+        allow_abbrev=False,
+    )
     drift_parser.set_defaults(func=_dispatch_scenarios)
-    drift_parser.add_argument("--path", "--input", dest="input", required=True)
+    drift_parser.add_argument("--input", required=True)
     drift_parser.add_argument("--industry", required=True)
     drift_parser.add_argument("--format", choices=["json", "jsonl"], required=True)
     drift_parser.add_argument("--expectations", required=True)

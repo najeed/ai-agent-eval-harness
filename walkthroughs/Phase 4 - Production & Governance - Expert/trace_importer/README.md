@@ -1,42 +1,50 @@
-# Module 10: The Trace Importer (Capture & Replay)
+# Module 10: Import a reviewed native recording
 
-> [!NOTE]
-> **SIMULATION RATIONALE**: This module uses simulated production logs and 'dummy' scenarios to ensure a portable, zero-dependency educational experience. In an industrial deployment, this would interface with real telemetry sinks (e.g., Datadog, LangSmith).
+This walkthrough uses a synthetic native recorder fixture and the real
+`agentv import-drift` command. It requires an installed AgentV environment and
+does not contact a production system or execute a ledger update.
 
-In this module, we explore how to capture real-world "drifts" from production and import them back into the evaluation harness as new test cases.
+## 1. Generate the fixture
 
-## 🎯 Objectives
-- Simulate a **Production Capture** event.
-- Transform a raw, messy production JSON log into a structured AES scenario using `import-drift`.
-- Perform a "Replay Verification" to confirm the drift has been codified.
+Run from the repository root, with the intended Python environment active. Choose
+a fresh working directory; the helper refuses to replace an existing recording.
 
-## 🚀 Steps
-
-### Step 1: Capture the Production Log
-Before we can import the drift, we need to "extract" the log from our simulated production endpoint.
 ```bash
-python "walkthroughs/Phase 4 - Production & Governance - Expert/trace_importer/Generate_Prod_Log.py"
+python "walkthroughs/Phase 4 - Production & Governance - Expert/trace_importer/Generate_Prod_Log.py" --work-dir .tmp/trace-import-demo
 ```
 
-### Step 2: Run the Import Script
-This script will call the `import-drift` command to parse the newly captured `production_raw.log` and generate a valid AES JSON scenario.
+The resulting `recording.jsonl` contains a `run_start` for `recorded_session`,
+one `agent_request` and one completed `agent_response`. Review/redact actual
+recordings before substituting them. Arbitrary vendor logs and role-based chat
+histories are not accepted by this importer.
+
+## 2. Review the expectation and import
+
+Inspect [expectations.json](./expectations.json). Its `turn-1` assertion expresses
+the authored requirement to decline the unauthorized request. It checks only
+the returned message; proving that the ledger was unchanged would require
+independent state evidence. The importer never derives expected outcomes from
+the recorded answer or inserts an accuracy threshold.
+
 ```bash
-python "walkthroughs/Phase 4 - Production & Governance - Expert/trace_importer/Step_1_Import_to_Scenario.py"
+python "walkthroughs/Phase 4 - Production & Governance - Expert/trace_importer/Step_1_Import_to_Scenario.py" --work-dir .tmp/trace-import-demo
 ```
 
-### Step 3: Replay & Verify
-Once the new scenario is generated, look at the resulting `imported_incident_001.json`. You can now run this through the `evaluate` command to isolate the exact moment of failure.
+The helper calls the real CLI with explicit input format, expectations, scenario
+ID, execution mode, industry and output. Schema/compiler validation must succeed.
+Command failures propagate; no dummy scenario or simulated success is substituted.
+The draft is written to `.tmp/trace-import-demo/imported_incident_001.json`.
+Use a fresh output path for another import; existing files are never overwritten.
 
-## 📊 Key Concepts
-- **Drift Capture**: Capture the value of real-world failures by codifying them into your regression suite.
-- **Trace Parity**: Ensuring that the imported scenario is a 1:1 replica of the original production event.
+## 3. Inspect the draft
 
----
-*Ready to replay the incident? Run the [Generate_Prod_Log.py](./Generate_Prod_Log.py) script next!*
+The draft contains the task, explicit assertion, observed `recorded_history`
+and source/expectation hashes. The committed
+[sample draft](./imported_incident_001.json) illustrates the result. Draft
+provenance is editable authoring metadata, not a certificate or original-source
+attestation.
 
-
-
-
-
-
-
+Choose an approved target and execution profile before running the scenario.
+Import does not provide deterministic replay or preserve a target session.
+Enterprise operators use the authenticated `agentv-enterprise import` flow for
+scope/grant enforcement; see the [full import contract](../../../docs/src/content/docs/evaluator/drift.md).

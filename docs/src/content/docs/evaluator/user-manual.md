@@ -91,10 +91,18 @@ shared filesystem layout.
 ## 🔍 Drift & Triage
 
 ### Import Drift
-Convert production histories into editable AES scaffolds under `scenarios/`; refine the task and assertions before using them for regression testing.
+Create an AES draft from reviewed native recorder events and explicit assertions
+for each `turn-N`. Prepare `recording.jsonl` and `expectations.json` using the
+[import guide](/evaluator/drift/), then choose a new output path:
 ```bash
-agentv import-drift --input logs.jsonl --industry healthcare
+agentv import-drift --input recording.jsonl --format jsonl --expectations expectations.json --scenario-id reviewed-import --execution-mode live --industry healthcare --output reviewed-import.json
 ```
+
+Import preserves observations separately from expected outcomes and validates the
+schema and compiled workflow. It does not execute the agent or prove replay
+equivalence. Existing output files are never overwritten; the parent directory
+must exist. Enterprise users use the authenticated `agentv-enterprise import`
+workflow and separately authorize execution with `agentv-enterprise run`.
 
 ### The Triage Engine
 AgentV isolates failures by combining three layers:

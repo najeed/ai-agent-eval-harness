@@ -312,9 +312,9 @@ async def handle_import_drift(args):
         )
         print(json.dumps(result))
         return 0
-    except Exception as e:
+    except Exception:
         logging.getLogger(__name__).debug("Failure in handle_import_drift", exc_info=True)
-        print(f"❌ [ERROR] Drift import FAILED: {e}")
+        print("Drift import failed; check trace format, reviewed assertions and fresh output path")
         return 1
 
 

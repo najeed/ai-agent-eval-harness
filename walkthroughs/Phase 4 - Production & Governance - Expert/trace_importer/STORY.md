@@ -8,10 +8,10 @@
 
 You look at the screen. You're not looking at a file; you're looking at a **Time Traveler's Log**. It's a snapshot of a moment where reality diverged from the benchmark. 
 
-"We don't need to 'make sense' of it yet," you say, opening the **Trace Importer**. "We need to **Replay** it. We're going to pull this drift into the harness, transform it into a scenario, and then run it again and again until we find the exact nanosecond where the agent lost its way."
+"First we review and redact the recording," you say, opening the **Trace Importer**. "Then we write the expected outcome from the requirement and import a draft. We can run a new evaluation against an approved target, but importing the observations alone does not reproduce the production session or prove where it failed."
 
 ---
-*Ready to replay the incident? Open the [README.md](./README.md) to begin.*
+*Open the [README.md](./README.md) to prepare and import the synthetic recording.*
 
 
 

@@ -3,10 +3,16 @@
 from __future__ import annotations
 
 import json
+import math
+import os
+import re
+import tempfile
 from pathlib import Path
 from typing import Any
 
 from jsonschema import ValidationError
+
+from agentv_runtime.canonical import canonical_json_encode
 
 from .loader import get_scenario_validator
 
@@ -30,20 +36,31 @@ def _reject_non_finite_constant(token: str) -> Any:
 
 
 def _loads_strict_json(text: str) -> Any:
+    def finite_float(value):
+        number = float(value)
+        if not math.isfinite(number):
+            raise ValueError("Non-finite JSON number")
+        return number
+
     try:
         return json.loads(
             text,
             object_pairs_hook=_reject_duplicate_keys,
             parse_constant=_reject_non_finite_constant,
+            parse_float=finite_float,
         )
     except json.JSONDecodeError as exc:
         raise ValueError(f"Malformed JSON payload: {exc}") from exc
 
 
 def _read_regular_file_bytes(path: Path, label: str) -> bytes:
-    if path.is_symlink() or not path.exists() or not path.is_file():
+    path = path.absolute()
+    if any(part.is_symlink() or part.is_junction() for part in (path, *path.parents)):
+        raise ValueError(f"{label} must be an existing unlinked regular file")
+    if not path.is_file() or path.stat().st_nlink != 1:
         raise ValueError(f"{label} must be an existing unlinked regular file: {path}")
-    data = path.read_bytes()
+    with path.open("rb") as stream:
+        data = stream.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
         raise ValueError(f"{label} exceeds maximum size of {MAX_BYTES} bytes: {path}")
     return data
@@ -56,6 +73,8 @@ def local_file(path: Path | str) -> bytes:
 
 def strict_json(payload: bytes) -> Any:
     """Decode UTF-8 bytes and parse strict JSON (rejecting duplicate keys/non-finite numbers)."""
+    if len(payload) > MAX_BYTES:
+        raise ValueError("JSON input exceeds 2 MiB")
     try:
         text = payload.decode("utf-8")
     except UnicodeDecodeError as exc:
@@ -63,59 +82,38 @@ def strict_json(payload: bytes) -> Any:
     return _loads_strict_json(text)
 
 
-def _extract_turns(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    turns: list[dict[str, Any]] = []
-    pending_request: dict[str, Any] | None = None
-
-    for idx, event in enumerate(events):
-        event_type = event.get("event")
-        if event_type == "run_start":
-            if event.get("scenario") != "recorded_session":
-                raise ValueError(
-                    f"run_start at event index {idx} must have scenario 'recorded_session'"
-                )
-        elif event_type == "agent_request":
-            if pending_request is not None:
-                raise ValueError(
-                    f"Incomplete turn before event index {idx}: missing agent_response"
-                )
-            task = event.get("task")
-            if not isinstance(task, str) or not task.strip():
-                raise ValueError(
-                    f"agent_request at event index {idx} must include a non-empty task string"
-                )
-            pending_request = event
-        elif event_type == "agent_response":
-            if pending_request is None:
-                raise ValueError(
-                    f"Orphan agent_response at event index {idx} without preceding agent_request"
-                )
-            if not isinstance(event.get("content"), dict):
-                raise ValueError(
-                    f"agent_response at event index {idx} must include a content object"
-                )
-            turns.append(pending_request)
-            pending_request = None
-
-    if pending_request is not None:
-        raise ValueError("Incomplete turn at end of recording: missing agent_response")
-    if not turns:
-        raise ValueError(
-            "Recording must contain at least one complete agent_request/agent_response turn"
-        )
-
-    return turns
-
-
 def recording_turns(
     events: list[dict[str, Any]],
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Validate non-empty recording event dicts and extract completed turns."""
-    if not events or not all(isinstance(item, dict) for item in events):
-        raise ValueError("Recording must be a non-empty sequence of event objects")
-    turns = _extract_turns(events)
-    if len(turns) > MAX_TURNS:
-        raise ValueError(f"Recording exceeds maximum turn count of {MAX_TURNS}")
+    if (
+        not isinstance(events, list)
+        or not 3 <= len(events) <= 1 + 2 * MAX_TURNS
+        or len(events) % 2 != 1
+        or not all(isinstance(item, dict) for item in events)
+    ):
+        raise ValueError("Expected run_start and 1..100 completed recorder turns")
+    start = events[0]
+    if (
+        start.get("event") != "run_start"
+        or start.get("scenario") != "recorded_session"
+        or not isinstance(start.get("run_id"), str)
+        or not start["run_id"].strip()
+        or any(event.get("run_id", start["run_id"]) != start["run_id"] for event in events)
+    ):
+        raise ValueError("Expected a consistent native recording identity")
+    turns = []
+    for index in range(1, len(events), 2):
+        request, response = events[index : index + 2]
+        if (
+            request.get("event") != "agent_request"
+            or not isinstance(request.get("task"), str)
+            or not request["task"].strip()
+            or response.get("event") != "agent_response"
+            or not isinstance(response.get("content"), dict)
+        ):
+            raise ValueError("Expected ordered completed agent_request/agent_response pairs")
+        turns.append(request)
     return events, turns
 
 
@@ -154,17 +152,28 @@ def parse_recording(payload: bytes, fmt: str) -> tuple[list[dict[str, Any]], lis
 
 def serialize_draft(draft: dict[str, Any]) -> bytes:
     """Serialize a draft scenario deterministically to UTF-8 JSON bytes."""
-    return (json.dumps(draft, indent=2) + "\n").encode("utf-8")
+    payload = canonical_json_encode(draft) + b"\n"
+    if len(payload) > MAX_BYTES:
+        raise ValueError("Imported draft exceeds 2 MiB")
+    return payload
 
 
 def publish_draft(output_path: str | Path, content: bytes) -> Path:
     """Atomically write a draft artifact without overwriting an existing file."""
-    path = Path(output_path)
-    if path.is_symlink():
-        raise ValueError(f"Output path must not be a symlink: {path}")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "xb") as handle:
-        handle.write(content)
+    path = Path(output_path).absolute()
+    if path.suffix != ".json" or not path.parent.is_dir():
+        raise ValueError("Output requires an existing parent and a new .json path")
+    if any(part.is_symlink() or part.is_junction() for part in (path, *path.parents)):
+        raise ValueError("Linked output paths are not approved")
+    descriptor, name = tempfile.mkstemp(prefix=".agentv-import-", dir=path.parent)
+    try:
+        with os.fdopen(descriptor, "wb") as handle:
+            handle.write(content)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.link(name, path)
+    finally:
+        Path(name).unlink(missing_ok=True)
     return path
 
 
@@ -191,15 +200,6 @@ def _validate_expectations_obj(data: Any, turn_count: int) -> dict[str, list[dic
     return validated
 
 
-def _parse_expectations(payload: bytes, turn_count: int) -> dict[str, list[dict[str, Any]]]:
-    try:
-        text = payload.decode("utf-8")
-    except UnicodeDecodeError as exc:
-        raise ValueError(f"Expectations payload must be valid UTF-8: {exc}") from exc
-
-    return _validate_expectations_obj(_loads_strict_json(text), turn_count)
-
-
 def build_recording_scenario(
     events: list[dict[str, Any]],
     expectations_data: Any,
@@ -215,8 +215,8 @@ def build_recording_scenario(
         raise ValueError(
             f"Unsupported execution_mode {execution_mode!r}; expected one of {supported}"
         )
-    if not isinstance(scenario_id, str) or not scenario_id.strip():
-        raise ValueError("scenario_id must be a non-empty string")
+    if not isinstance(scenario_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", scenario_id):
+        raise ValueError("scenario_id must be a bounded identifier")
 
     _, turns = recording_turns(events)
     expectations = _validate_expectations_obj(expectations_data, len(turns))
@@ -253,6 +253,15 @@ def build_recording_scenario(
         get_scenario_validator().validate(scenario)
     except ValidationError as exc:
         raise ValueError(f"Generated scenario failed schema validation: {exc.message}") from exc
+    from .execution_ir import compile_workflow
+    from .metrics import MetricRegistry
+
+    plan = compile_workflow(scenario)
+    for oracle in plan.evaluation_plan.oracles.values():
+        if oracle.resolver == "metrics_calculator":
+            metric = oracle.definition.get("metric")
+            if not metric or MetricRegistry.get(metric) is None:
+                raise ValueError("Imported assertions reference an unavailable metric")
     return scenario
 
 
@@ -284,6 +293,17 @@ def import_trace_as_scenario(
         industry=industry,
         description=f"Imported strict native recording from {trace_path.name}",
     )
+    import hashlib
+
+    scenario["metadata"]["import_provenance"] = {
+        "version": 1,
+        "state": "draft",
+        "source": {
+            "kind": "external_recording",
+            "sha256": hashlib.sha256(trace_bytes).hexdigest(),
+            "expectations_sha256": hashlib.sha256(exp_bytes).hexdigest(),
+        },
+    }
     publish_draft(output_path, serialize_draft(scenario))
 
     return {

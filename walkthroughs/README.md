@@ -58,7 +58,7 @@ If you see a list of industrial benchmarks, you are ready to begin.
 
 ### 🟣 [Phase 4 - Production & Governance - Expert](./Phase 4 - Production & Governance - Expert/)
 **Focus**: Scientific precision and zero-trust security pipelines.
-- **[Trace Importer](./Phase 4 - Production & Governance - Expert/trace_importer/README.md)**: Capture and replay production failures as benchmarks.
+- **[Trace Importer](<./Phase 4 - Production & Governance - Expert/trace_importer/README.md>)**: Import a synthetic native recording with reviewed assertions into an AES draft.
 - **[Root Cause Taxonomy](./Phase 4 - Production & Governance - Expert/root_cause_taxonomy/README.md)**: Generate diagnostic failure heatmaps.
 - **[Calibration](./Phase 4 - Production & Governance - Expert/calibration/README.md)**: Achieve Judge-Human agreement (Spearman's Rho).
 - **[State Parity](./Phase 4 - Production & Governance - Expert/state_parity/README.md)**: Detect architectural drift across evaluation mirrors.

@@ -9,9 +9,13 @@ import pytest
 
 from eval_runner import cli
 from eval_runner.drift_importer import (
+    MAX_BYTES,
+    build_recording_scenario,
     import_trace_as_scenario,
     parse_recording,
     publish_draft,
+    serialize_draft,
+    strict_json,
 )
 from eval_runner.handlers.scenarios import handle_import_drift
 from eval_runner.loader import get_scenario_validator, load_scenario
@@ -204,3 +208,86 @@ async def test_import_drift_cli_parser_and_handler(tmp_path, capsys):
     # Re-running against existing output fails without overwriting
     rc_fail = await handle_import_drift(args)
     assert rc_fail == 1
+
+
+@pytest.mark.parametrize("flag", ["--path", "--exec"])
+def test_removed_alias_and_abbreviated_options_are_rejected(flag):
+    args = [
+        "import-drift",
+        "--input",
+        "trace.json",
+        "--industry",
+        "finance",
+        "--format",
+        "json",
+        "--expectations",
+        "expectations.json",
+        "--scenario-id",
+        "draft",
+        "--execution-mode",
+        "live",
+        "--output",
+        "draft.json",
+        flag,
+        "forged",
+    ]
+    with pytest.raises(SystemExit) as error:
+        cli.get_parser().parse_args(args)
+    assert error.value.code == 2
+
+
+def test_schema_valid_duplicate_oracles_fail_compiler_validation():
+    expectations = _sample_expectations()
+    expectations["turn-1"][0]["oracle_id"] = "duplicate"
+    expectations["turn-2"][0]["oracle_id"] = "duplicate"
+    with pytest.raises(ValueError, match="Duplicate oracle_id"):
+        build_recording_scenario(
+            _sample_recording(), expectations, scenario_id="draft", execution_mode="live"
+        )
+
+
+@pytest.mark.parametrize("mutation", ["unknown", "missing_start", "extra_start", "wrong_identity"])
+def test_unknown_events_and_inconsistent_headers_are_rejected(mutation):
+    events = _sample_recording()
+    if mutation == "unknown":
+        events[1]["event"] = "unrecognized"
+    elif mutation == "missing_start":
+        events.pop(0)
+    elif mutation == "extra_start":
+        events[1] = events[0].copy()
+    else:
+        events[2]["run_id"] = "another-recording"
+    with pytest.raises(ValueError):
+        parse_recording(json.dumps(events).encode(), "json")
+
+
+def test_overflowing_float_and_oversized_draft_are_rejected():
+    with pytest.raises(ValueError):
+        strict_json(b'{"value":1e999}')
+    with pytest.raises(ValueError):
+        serialize_draft({"content": "x" * MAX_BYTES})
+
+
+def test_linked_input_is_rejected(tmp_path):
+    source = tmp_path / "source.json"
+    source.write_text("[]", encoding="utf-8")
+    (tmp_path / "alias.json").hardlink_to(source)
+    from eval_runner.drift_importer import local_file
+
+    with pytest.raises(ValueError, match="unlinked regular file"):
+        local_file(source)
+
+
+def test_failed_publication_leaves_no_partial_output_or_staging_file(tmp_path, monkeypatch):
+    import os
+
+    publication_dir = tmp_path / "publication"
+    publication_dir.mkdir()
+
+    def denied(*_):
+        raise PermissionError("fixture publication denied")
+
+    monkeypatch.setattr(os, "link", denied)
+    with pytest.raises(PermissionError):
+        publish_draft(publication_dir / "draft.json", b"complete")
+    assert list(publication_dir.iterdir()) == []
