@@ -47,6 +47,22 @@ class RuntimeMutationPlugin(BaseEvalPlugin):
         self._runtime_owner = ContextVar(f"mutation_owner_{id(self)}", default=None)
         self._execution_id = ContextVar(f"mutation_execution_{id(self)}", default=None)
 
+    def export_state(self):
+        import copy
+
+        return {"version": 1, "applied_mutations": copy.deepcopy(self.applied_mutations)}
+
+    def restore_state(self, state):
+        import copy
+
+        if (
+            not isinstance(state, dict)
+            or state.get("version") != 1
+            or not isinstance(state.get("applied_mutations"), list)
+        ):
+            raise ValueError("MutationPluginStateMismatch")
+        self.applied_mutations = copy.deepcopy(state["applied_mutations"])
+
     @property
     def active_node_id(self) -> str | None:
         return self._node_context.get()[0]

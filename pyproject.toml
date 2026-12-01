@@ -55,7 +55,7 @@ framework-langserve = [
     "langserve>=0.3.3",
 ]
 framework-langgraph = [
-    "langgraph==1.2.24",
+    "langgraph==1.2.25",
 ]
 framework-ag2 = [
     "ag2==1.4.0",
@@ -78,13 +78,13 @@ langchain-ollama = [
     "langchain-ollama>=1.2.0",
 ]
 langsmith = [
-    "langsmith==0.16.3",
+    "langsmith==0.16.4",
 ]
 
 # 4. Domain & Task Extras
 nlp = [
     "sentence-transformers==6.3.0",
-    "transformers==5.24.1",
+    "transformers==5.25.0",
     "datasets==5.2.0",
 ]
 docs = [
@@ -106,7 +106,7 @@ frameworks = [
     "langchain==1.5.2",
     "langchain-core>=1.8.5",
     "langserve>=0.3.3",
-    "langgraph==1.2.24",
+    "langgraph==1.2.25",
     "ag2==1.4.0",
 #    "crewai==1.15.47; python_version < '3.14'",    # crewai doesn't support python 3.14 yet. add when it does.
 ]
@@ -117,25 +117,25 @@ langchain-all = [
     "langchain-anthropic>=1.7.13",
     "langchain-google-genai>=4.5.3",
     "langchain-ollama>=1.2.0",
-    "langsmith==0.16.3",
+    "langsmith==0.16.4",
 ]
 
 all = [
     "sentence-transformers==6.3.0",
-    "transformers==5.24.1",
+    "transformers==5.25.0",
     "datasets==5.2.0",
     "google-genai==3.6.1",
     "langchain==1.5.2",
     "langchain-core>=1.8.5",
     "langserve>=0.3.3",
-    "langgraph==1.2.24",
+    "langgraph==1.2.25",
     "ag2==1.4.0",
 #    "crewai==1.15.47; python_version < '3.14'",    # crewai doesn't support python 3.14 yet. add when it does.
     "langchain-openai==1.8.5",
     "langchain-anthropic>=1.7.13",
     "langchain-google-genai>=4.5.3",
     "langchain-ollama>=1.2.0",
-    "langsmith==0.16.3",
+    "langsmith==0.16.4",
     "pypdf==7.2.0",
     "python-docx==1.2.0",
     "lxml==6.2.1",

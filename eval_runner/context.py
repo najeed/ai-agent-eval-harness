@@ -39,6 +39,7 @@ class EvaluationContext:
     )
     span_context: dict[str, Any] | None = None
     otel_context: Any | None = None
+    rng: Any | None = None
 
     def __post_init__(self):
         # Deep-copy and freeze mutable dict fields to prevent Prototype Pollution
@@ -61,6 +62,9 @@ class TurnContext:
     span_context: dict[str, Any] | None = None
     otel_context: Any | None = None
     sandbox: Any | None = None
+    rng: Any | None = None
+    session_pool: Any | None = None
+    adapters: Any | None = None
 
     def __post_init__(self):
         # Convert history list to tuple if passed as list

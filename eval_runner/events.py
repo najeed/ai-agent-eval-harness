@@ -339,6 +339,10 @@ class EventEmitter:
         """Require synchronous acknowledgement from a mandatory evidence sink."""
         return self.emit(name, data, span_context, require_acknowledgement=True)
 
+    def has_open_capture(self, run_id):
+        with self._lock:
+            return self._emitted_counts.get(run_id, 0) > 0 and run_id not in self._closed_runs
+
     def emit(
         self,
         name: str,

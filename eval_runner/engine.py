@@ -147,6 +147,9 @@ def _adapter_context_kwargs(
         kwargs["context"] = context
     if accepts_kwargs or "turn_ctx" in parameters:
         kwargs["turn_ctx"] = turn_ctx
+    if turn_ctx is not None and getattr(turn_ctx, "session_pool", None) is not None:
+        if accepts_kwargs or "session_pool" in parameters:
+            kwargs["session_pool"] = turn_ctx.session_pool
     return kwargs
 
 
@@ -353,7 +356,12 @@ class AgentAdapterRegistry:
         """
         # 1. Resolve Adapter via Just-in-Time Resolution
         normalized_proto = protocol.lower().strip() if protocol else ""
-        adapter_func = cls._resolve_adapter(normalized_proto)
+        explicit_adapters = getattr(turn_ctx, "adapters", None) if turn_ctx else None
+        adapter_func = (
+            explicit_adapters.get(normalized_proto)
+            if explicit_adapters is not None
+            else cls._resolve_adapter(normalized_proto)
+        )
         if not adapter_func:
             available = list(cls._adapters.keys())
             raise ValueError(f"Unsupported protocol '{protocol}'. Available: {available}")
@@ -457,6 +465,8 @@ async def run_evaluation(
     seed: int | None = None,
     metadata: dict | None = None,
     max_turns: int | None = None,
+    *,
+    runner=None,
 ) -> list:
     """Entry point for evaluation. Delegates to the Runner strategy."""
     from .runner import DefaultRunner
@@ -466,6 +476,12 @@ async def run_evaluation(
             f"[Engine] Security WARNING: requested attempts ({attempts}) exceeds MAX_ENGINE_ATTEMPTS ({MAX_ENGINE_ATTEMPTS}). Capping."  # noqa: E501
         )
         attempts = MAX_ENGINE_ATTEMPTS
+
+    if runner is not None:
+        results = await runner.run(
+            scenario, attempts, run_id=run_id, seed=seed, metadata=metadata, max_turns=max_turns
+        )
+        return (results[0] if results else []) if attempts == 1 else results
 
     # Load internal plugins if not already loaded (like FlightRecorder and ReportingPlugin)
     from eval_runner.runtime_services import resolve_plugin_registry

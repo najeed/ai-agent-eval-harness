@@ -16,14 +16,24 @@ class OTelTelemetryBridge(BaseEvalPlugin):
 
     _subscribed = False
 
-    def __init__(self):
-        self._initialize_otel()
+    def __init__(self, *, event_bus=None, initialize_provider=True):
+        self._event_bus = event_bus
+        if initialize_provider:
+            self._initialize_otel()
+        if event_bus is not None:
+            event_bus.subscribe(self.handle_event)
+            return
 
         if not OTelTelemetryBridge._subscribed:
             from . import events
 
             events.subscribe(self.handle_event)
             OTelTelemetryBridge._subscribed = True
+
+    def cleanup(self):
+        if self._event_bus is not None:
+            self._event_bus.unsubscribe(self.handle_event)
+            self._event_bus = None
 
     def _initialize_otel(self):
         """Initializes the global TracerProvider if OTLP endpoint is configured."""

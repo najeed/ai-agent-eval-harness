@@ -1163,7 +1163,17 @@ async def test_evaluator_signing_auto_provision_prohibited_for_certification(tmp
 
 
 @pytest.mark.asyncio
-async def test_certification_run_fails_closed_on_corrupt_trace_content(tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    "trace_contents",
+    [
+        "invalid corrupt { json\n",
+        'invalid corrupt { json\n{"event":"run_start","run_id":"test_corrupt_run"}\n',
+        "[]\n",
+    ],
+)
+async def test_certification_run_fails_closed_on_corrupt_trace_content(
+    tmp_path, monkeypatch, trace_contents
+):
     """[Item 2: P0 Evidence] Corrupted trace lines fail closed in certification mode."""
     monkeypatch.setattr("eval_runner.config.RUN_LOG_DIR", tmp_path / "runs")
     monkeypatch.setattr("eval_runner.config.PROJECT_ROOT", tmp_path)
@@ -1192,7 +1202,7 @@ async def test_certification_run_fails_closed_on_corrupt_trace_content(tmp_path,
     async def mock_exec(*args, **kwargs):
         t_file = tmp_path / "runs" / "test_corrupt_run" / "run.jsonl"
         t_file.parent.mkdir(parents=True, exist_ok=True)
-        t_file.write_text("invalid corrupt { json\n", encoding="utf-8")
+        t_file.write_text(trace_contents, encoding="utf-8")
         return [{"workflow_verdict": {"status": "COMPLETED"}}]
 
     monkeypatch.setattr("eval_runner.session.SessionManager.execute_tasks", mock_exec)

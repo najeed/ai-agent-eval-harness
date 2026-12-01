@@ -41,6 +41,8 @@ class FlightRecorderPlugin(BaseEvalPlugin):
         run_store: Any | None = None,
         log_dir: Any | None = None,
         certification_mode: bool = False,
+        *,
+        event_bus=None,
     ):
         has_explicit_run_store = run_store is not None
         if run_store is None and log_dir is not None:
@@ -92,14 +94,20 @@ class FlightRecorderPlugin(BaseEvalPlugin):
         # Only subscribe to the global event bus once (Singleton Pattern)
         from . import events
 
-        global_bus = events.EventEmitter.get_global()
+        global_bus = event_bus if event_bus is not None else events.EventEmitter.get_global()
+        self._event_bus = global_bus
         is_already_subbed = any(
             hasattr(sub, "__self__") and isinstance(sub.__self__, FlightRecorderPlugin)
             for sub in global_bus._subscribers
         )
         if not is_already_subbed:
-            events.subscribe(self.handle_event, required=True)
+            global_bus.subscribe(self.handle_event, required=True)
             print("   [FlightRecorder] Registered singleton event listener.")
+
+    def cleanup(self):
+        self._event_bus.unsubscribe(self.handle_event)
+        with self._lock:
+            self._run_providers.clear()
 
     def is_certification_mode(self, run_id: str | None = None) -> bool:
         """

@@ -117,10 +117,81 @@ class SessionManager:
         signing_backend: Any | None = None,
         run_store: Any | None = None,
         scenario_contract: dict | None = None,
+        *,
+        plugin_registry: Any | None = None,
+        execution: Any | None = None,
+        plugin_state: dict | None = None,
+        branch_id: str = "root",
+        attempt_number: int = 1,
+    ):
+        try:
+            self._initialize(
+                run_id=run_id,
+                scenario=scenario,
+                metadata=metadata,
+                seed=seed,
+                workspace_root=workspace_root,
+                cancellation_event=cancellation_event,
+                resumption_checkpoint=resumption_checkpoint,
+                resumption_token=resumption_token,
+                resolved_config=resolved_config,
+                artifact_store=artifact_store,
+                checkpoint_store=checkpoint_store,
+                policy_evaluator=policy_evaluator,
+                signing_backend=signing_backend,
+                run_store=run_store,
+                scenario_contract=scenario_contract,
+                plugin_registry=plugin_registry,
+                execution=execution,
+                plugin_state=plugin_state,
+                branch_id=branch_id,
+                attempt_number=attempt_number,
+            )
+        except BaseException:
+            manager = getattr(self, "plugin_manager", None)
+            if execution is not None and manager is not None:
+                manager.close()
+            raise
+
+    def _initialize(
+        self,
+        run_id: str,
+        scenario: dict,
+        metadata: dict | None = None,
+        seed: int | None = None,
+        workspace_root: Path | None = None,
+        cancellation_event: Any | None = None,
+        resumption_checkpoint: dict | None = None,
+        resumption_token: str | None = None,
+        resolved_config: Any | None = None,
+        artifact_store: Any | None = None,
+        checkpoint_store: Any | None = None,
+        policy_evaluator: Any | None = None,
+        signing_backend: Any | None = None,
+        run_store: Any | None = None,
+        scenario_contract: dict | None = None,
+        *,
+        plugin_registry: Any | None = None,
+        execution: Any | None = None,
+        plugin_state: dict | None = None,
+        branch_id: str = "root",
+        attempt_number: int = 1,
     ):
         from .runtime_services import resolve_plugin_registry
 
         self.run_id = run_id
+        import random
+
+        self.rng = random.Random(seed)
+        self.seed = seed
+        self.branch_id = branch_id
+        self.attempt_number = attempt_number
+        self._fork_sequence = 0
+        self._node_rngs = {}
+        from contextvars import ContextVar
+
+        self._node_rng_context = ContextVar("execution_node_rng", default=None)
+        self.execution = execution
         import threading
 
         self.cancellation_event = (
@@ -146,11 +217,12 @@ class SessionManager:
         self.metadata = dict(metadata or {})
         from .flight_recorder import FlightRecorderPlugin
 
-        FlightRecorderPlugin.bind_active_recorder(
-            self.run_id,
-            self.run_store,
-            self.metadata.get("runtime_context"),
-        )
+        if execution is None:
+            FlightRecorderPlugin.bind_active_recorder(
+                self.run_id,
+                self.run_store,
+                self.metadata.get("runtime_context"),
+            )
         self.resumption_checkpoint = resumption_checkpoint
         if (
             not resumption_token
@@ -250,10 +322,12 @@ class SessionManager:
         # to ensure parallel evaluation safety. Identity is now strictly context-bound.
 
         # Session-Scoped Infrastructure
-        self.event_bus = EventEmitter(run_id=run_id)
+        self.event_bus = EventEmitter(
+            run_id=run_id, async_mode=False if execution is not None else None
+        )
         # [Telemetry Bridge] Propagate events to global subscribers
         self.event_bus.subscribe(
-            lambda e: events.emit(
+            lambda e: (execution.event_bus.emit if execution is not None else events.emit)(
                 e.name,
                 e.data,
                 e.span_context,
@@ -266,10 +340,16 @@ class SessionManager:
         # session consumes the canonical multi-load registry rather than
         # constructing a second manager with an independent scan/provenance
         # view, but isolates per-session plugins to avoid cross-run leakage.
-        registry = resolve_plugin_registry()
+        registry = plugin_registry if plugin_registry is not None else resolve_plugin_registry()
         self.plugin_manager = (
-            registry.clone_for_session() if hasattr(registry, "clone_for_session") else registry
+            registry.clone_for_session(seal=False)
+            if plugin_registry is not None
+            else registry.clone_for_session()
+            if hasattr(registry, "clone_for_session")
+            else registry
         )
+        if plugin_registry is not None:
+            self.plugin_manager.bind_execution(self)
         # Workspaces are transient execution scratch space.  Evidence never
         # uses this path: ForensicCollector persists exclusively through the
         # explicitly-bound ArtifactStore.
@@ -285,7 +365,9 @@ class SessionManager:
         self.artifact_store.store_artifact(
             self.run_id,
             "scenario_original.json",
-            json.dumps(self.scenario, indent=2),
+            json.dumps(
+                self._scenario_contract if execution is not None else self.scenario, indent=2
+            ),
             content_type="application/json",
             metadata={
                 "kind": "scenario_original",
@@ -322,18 +404,16 @@ class SessionManager:
         self.metrics_calculator = SessionMetricsCalculator(session_manager=self)
         self.state_parity_verifier = SessionStateParityVerifier(session_manager=self)
 
-        if resumption_checkpoint:
-            self.restore_from_checkpoint(resumption_checkpoint, resumption_token=resumption_token)
-
         # Initialize plugins for this session
         self.plugin_manager.load_plugins()
         # Discovery can instantiate the recorder. Bind the final subscriber set
         # before any session event can reach mandatory persistence.
         from .flight_recorder import FlightRecorderPlugin
 
-        FlightRecorderPlugin.bind_active_recorder(
-            self.run_id, self.run_store, context=self.metadata.get("runtime_context")
-        )
+        if execution is None:
+            FlightRecorderPlugin.bind_active_recorder(
+                self.run_id, self.run_store, context=self.metadata.get("runtime_context")
+            )
 
         # [Southbound Mutation Interception] Auto-activate RuntimeMutationPlugin
         # if scenario has mutations
@@ -396,13 +476,34 @@ class SessionManager:
                 if not getattr(existing_mut, "scenario", None):
                     existing_mut.scenario = self.scenario
             else:
-                self.mutation_plugin = RuntimeMutationPlugin(self.scenario)
-                self.plugin_manager.plugins.append(self.mutation_plugin)
+                if plugin_registry is not None:
+                    self.plugin_manager.register_factory(
+                        "runtime-mutations",
+                        lambda: RuntimeMutationPlugin(self.scenario),
+                        stateful=True,
+                        fork_policy="copy",
+                        configuration={
+                            "scenario": ExecutionIdentity.scenario_version_hash(
+                                self._scenario_contract
+                            )
+                        },
+                    )
+                    self.mutation_plugin = self.plugin_manager.materialize("runtime-mutations")
+                else:
+                    self.mutation_plugin = RuntimeMutationPlugin(self.scenario)
+                    self.plugin_manager.plugins.append(self.mutation_plugin)
             self.mutation_plugin.is_mandatory = True
+
+        if plugin_registry is not None:
+            self.plugin_manager.seal()
+        if resumption_checkpoint:
+            self.restore_from_checkpoint(resumption_checkpoint, resumption_token=resumption_token)
+        elif plugin_state is not None:
+            self.plugin_manager.restore(plugin_state, for_fork=True)
 
         # 1b. Re-load ad-hoc external plugins from provenance map
         for class_name, prov in self.plugin_manager.provenance_map.items():
-            if prov.get("origin") == "EXTERNAL" and "path" in prov:
+            if plugin_registry is None and prov.get("origin") == "EXTERNAL" and "path" in prov:
                 try:
                     self.plugin_manager.load(prov["path"])
                 except Exception as e:
@@ -441,7 +542,7 @@ class SessionManager:
             self.plugin_manager.trigger(hook_name, context=self, **event.data)
 
         self._bridge_ref = _bridge_event_internal
-        self.event_bus.subscribe(self._bridge_ref)
+        self.event_bus.subscribe(self._bridge_ref, required=execution is not None)
 
         from .routing import RoutingRegistry
 
@@ -507,6 +608,8 @@ class SessionManager:
 
         # Resolve default agent if still None
         if not self.session_metadata.get("agent"):
+            if execution is not None:
+                raise ValueError("Explicit composition requires an agent endpoint/command")
             proto = self.metadata["protocol"]
             if proto == "http":
                 self.session_metadata["agent"] = config.AGENT_API_URL
@@ -592,6 +695,15 @@ class SessionManager:
             self.forensics.init_telemetry(headers)
 
     @property
+    def rng(self):
+        active = getattr(self, "_node_rng_context", None)
+        return (active.get() if active is not None else None) or self._rng
+
+    @rng.setter
+    def rng(self, value):
+        self._rng = value
+
+    @property
     def turn_number(self) -> int:
         if hasattr(self, "turn_state_manager") and self.turn_state_manager:
             return self.turn_state_manager.current_turn
@@ -605,6 +717,27 @@ class SessionManager:
 
     def _execution_checkpoint_state(self) -> dict[str, Any]:
         return {
+            **(
+                {
+                    "composition_state": {
+                        "version": 1,
+                        "plugins": self.plugin_manager.snapshot(),
+                        "rng": self._rng.getstate(),
+                        "node_rngs": {k: v.getstate() for k, v in self._node_rngs.items()},
+                        "branch_id": self.branch_id,
+                        "fork_sequence": self._fork_sequence,
+                        "run_plugins": self.execution.registry.snapshot(),
+                        "run_rng": self.execution.registry.execution_context.rng.getstate(),
+                        "attempt_number": self.attempt_number,
+                        "total_attempts": self.execution.total_attempts,
+                        "prior_attempt_results": copy.deepcopy(
+                            self.execution.prior_attempt_results
+                        ),
+                    }
+                }
+                if self.execution is not None
+                else {}
+            ),
             "evaluation_run_id": self.run_id,
             "attempt_id": self.attempt_id,
             "scenario_version_id": ExecutionIdentity.scenario_version_hash(self._scenario_contract),
@@ -638,6 +771,29 @@ class SessionManager:
         data = checkpoint_data or self.checkpoint_manager.load_latest_checkpoint()
         if not data:
             return False
+        if self.execution is not None:
+            state = data.get("composition_state")
+            if not isinstance(state, dict) or state.get("version") != 1:
+                raise ValueError("ExecutionCompositionStateRequired")
+            if data.get("config_hash") != getattr(self.resolved_config, "config_hash", None):
+                raise ValueError("ExecutionCompositionConfigMismatch")
+            self.plugin_manager.restore(state.get("plugins"))
+
+            def tuples(value):
+                return (
+                    tuple(tuples(v) for v in value) if isinstance(value, (list, tuple)) else value
+                )
+
+            self.rng.setstate(tuples(state["rng"]))
+            import random
+
+            for key, value in state.get("node_rngs", {}).items():
+                rng = random.Random()
+                rng.setstate(tuples(value))
+                self._node_rngs[key] = rng
+            self.branch_id = state["branch_id"]
+            self._fork_sequence = state["fork_sequence"]
+            self.attempt_number = state["attempt_number"]
         if data.get("attempt_id"):
             if data.get("evaluation_run_id") != self.run_id or data.get(
                 "scenario_version_id"
@@ -686,7 +842,11 @@ class SessionManager:
             forensics=self.forensics,
             plugin_manager=self.plugin_manager,
             workspace_root=self.workspace_root,
-            jail_root=(self.workspace_root / self.run_id / "terminal_jail").resolve(),
+            jail_root=(
+                self.workspace_root / self.run_id / "sessions" / self.attempt_id / "terminal_jail"
+                if self.execution is not None
+                else self.workspace_root / self.run_id / "terminal_jail"
+            ).resolve(),
             policy_evaluator=self.policy_evaluator,
             cancellation_event=self.cancellation_event,
         )
@@ -1451,6 +1611,20 @@ class SessionManager:
             if execution_context
             else f"{node_id}:attempt:{attempt_number}"
         )
+        node_rng = self.rng
+        if self.execution is not None:
+            import hashlib
+            import random
+
+            key = str(exec_inst_id)
+            if key not in self._node_rngs:
+                node_seed = int.from_bytes(
+                    hashlib.sha256(f"{self.seed}:{self.branch_id}:{key}".encode()).digest(), "big"
+                )
+                self._node_rngs[key] = random.Random(node_seed)
+            node_rng = self._node_rngs[key]
+        if self.execution is not None:
+            self._node_rng_context.set(node_rng)
         self.current_execution_instance_id = exec_inst_id
         sandbox.current_execution_instance_id = exec_inst_id
         parent_exec_id = execution_context.get("parent_execution_id") if execution_context else None
@@ -1668,6 +1842,9 @@ class SessionManager:
                 await asyncio.sleep(config.EVAL_TURN_THROTTLE)
 
             turn_ctx = TurnContext(
+                rng=node_rng,
+                session_pool=self.execution.session_pool if self.execution is not None else None,
+                adapters=self.execution.adapters if self.execution is not None else None,
                 task_id=node_id,
                 turn_number=turn,
                 current_message=current_message,
@@ -2366,6 +2543,8 @@ class SessionManager:
         # 3. Lifecycle Defense: Detach Bridge & Reset Bus (Ghost Listener Prevention)
         self.event_bus.unsubscribe(self._bridge_ref)
         self.event_bus.reset()
+        if self.execution is not None:
+            self.plugin_manager.close()
         logger.info(f"      [Session] Hardened Teardown complete for run_id: {self.run_id}")
 
     async def _verify_state_parity(
@@ -3392,10 +3571,27 @@ class SessionManager:
 
     # Research fork: creates a session clone with deep-copied scenario, metadata, sandbox state,
     # and message history so forked trajectories are fully isolated from the parent.
-    def fork(self, history: list[dict[str, Any]], sandbox_state: dict[str, Any]) -> SessionManager:
+    def fork(
+        self,
+        history: list[dict[str, Any]],
+        sandbox_state: dict[str, Any],
+        *,
+        branch_id: str | None = None,
+    ) -> SessionManager:
         """Forks the session trajectory while authoritatively preserving state and history."""
         if getattr(self, "fork_depth", 0) >= MAX_FORK_DEPTH:
             raise RuntimeError(f"Fork Bomb Prevention: Maximum depth ({MAX_FORK_DEPTH}) reached.")
+        if self.execution is not None and sandbox_state:
+            raise ValueError(
+                "ExplicitForkSandboxStateUnsupported: fork tool state through the sandbox provider"
+            )
+        import hashlib
+
+        self._fork_sequence += 1
+        child_branch = branch_id or f"{self.branch_id}/fork-{self._fork_sequence}"
+        child_seed = int.from_bytes(
+            hashlib.sha256(f"{self.seed}:{child_branch}".encode()).digest()[:8], "big"
+        )
         scenario_copy = copy.deepcopy(self.scenario)
         scenario_copy["_fork_depth"] = getattr(self, "fork_depth", 0) + 1
         new_session = SessionManager(
@@ -3406,12 +3602,22 @@ class SessionManager:
             scenario_contract=copy.deepcopy(self._scenario_contract),
             metadata=copy.deepcopy(self.metadata),
             workspace_root=self.workspace_root,
-            resumption_checkpoint=copy.deepcopy(sandbox_state) if sandbox_state else None,
+            resumption_checkpoint=copy.deepcopy(sandbox_state)
+            if sandbox_state and self.execution is None
+            else None,
             artifact_store=self.artifact_store,
             checkpoint_store=self.checkpoint_store,
             policy_evaluator=self.policy_evaluator,
             signing_backend=self.signing_backend,
             run_store=self.run_store,
+            seed=child_seed,
+            branch_id=child_branch,
+            execution=self.execution,
+            attempt_number=self.attempt_number,
+            plugin_registry=self.plugin_manager if self.execution is not None else None,
+            plugin_state=self.plugin_manager.snapshot(for_fork=True)
+            if self.execution is not None
+            else None,
         )
         new_session.metadata["execution_mode_declared"] = self.metadata.get(
             "execution_mode_declared", False

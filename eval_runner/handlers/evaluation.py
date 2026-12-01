@@ -47,7 +47,17 @@ def _ensure_path_safe(path: str | Path, description: str = "Path"):
     return True
 
 
-def prepare_agent_env(args) -> dict:
+def _validate_explicit_arguments(args, runner):
+    if runner is None:
+        return
+    if getattr(args, "plugins", None):
+        raise ValueError("Explicit composition requires declared plugin factories")
+    for name in ("run_log_dir", "per_run_logs", "master_log"):
+        if getattr(args, name, None) is not None:
+            raise ValueError(f"Explicit composition owns storage; unsupported CLI override: {name}")
+
+
+def prepare_agent_env(args, *, explicit=False) -> dict:
     """Sets environment variables for agents and returns agent metadata."""
     protocol = getattr(args, "protocol", "http")
     agent = getattr(args, "agent", None)
@@ -56,11 +66,15 @@ def prepare_agent_env(args) -> dict:
     if protocol == "local":
         cmd = getattr(args, "agent_cmd", None)
         if cmd and isinstance(cmd, str):
-            os.environ["AGENT_LOCAL_CMD"] = cmd
+            if not explicit:
+                os.environ["AGENT_LOCAL_CMD"] = cmd
+            agent = cmd
     elif protocol == "socket":
         addr = getattr(args, "agent_socket", None)
         if addr and isinstance(addr, str):
-            os.environ["AGENT_SOCKET_ADDR"] = addr
+            if not explicit:
+                os.environ["AGENT_SOCKET_ADDR"] = addr
+            agent = addr
 
     return {
         "protocol": protocol,
@@ -88,23 +102,23 @@ def load_plugins_from_args(args):
                 print(f"   [CLI] Warning: Failed to load plugin {p}: {e}")
 
 
-async def handle_evaluate(args):
+async def handle_evaluate(args, *, runner=None):
     """Execution logic for the 'evaluate' command."""
     # [Audit BUG-04] Robust environment overrides
     run_log_dir = getattr(args, "run_log_dir", None)
-    if run_log_dir and isinstance(run_log_dir, str):
+    if runner is None and run_log_dir and isinstance(run_log_dir, str):
         os.environ["RUN_LOG_DIR"] = run_log_dir
 
     per_run_logs = getattr(args, "per_run_logs", None)
-    if per_run_logs is not None:
+    if runner is None and per_run_logs is not None:
         os.environ["RUN_LOG_PER_RUN"] = "true" if per_run_logs else "false"
 
     master_log = getattr(args, "master_log", None)
-    if master_log is not None:
+    if runner is None and master_log is not None:
         os.environ["RUN_LOG_MASTER"] = "true" if master_log else "false"
 
     seed = getattr(args, "seed", None)
-    if seed is not None and isinstance(seed, int | str):
+    if runner is None and seed is not None and isinstance(seed, int | str):
         import random
 
         random.seed(seed)
@@ -113,18 +127,22 @@ async def handle_evaluate(args):
     base_seed = seed if isinstance(seed, int) else None
 
     # Load plugins early (v1.3.0 Industrial Standards)
-    load_plugins_from_args(args)
+    if runner is None:
+        load_plugins_from_args(args)
 
-    agent_metadata = prepare_agent_env(args)
+    agent_metadata = prepare_agent_env(args, explicit=runner is not None)
 
     try:
+        _validate_explicit_arguments(args, runner)
         # Lazy Import: defer execution components until the batch begins.
         # or loading full execution runtimes until the batch evaluation actually begins.
         from eval_runner.runtime_services import resolve_plugin_registry
 
         from .. import engine, loader
 
-        plugin_registry = resolve_plugin_registry()
+        plugin_registry = (
+            runner.plugin_registry if runner is not None else resolve_plugin_registry()
+        )
 
         path_input = args.path
         scenarios = loader.load_dataset(
@@ -180,6 +198,7 @@ async def handle_evaluate(args):
                 scenario["execution_mode"] = execution_mode
             results = await engine.run_evaluation(
                 scenario,
+                **({"runner": runner} if runner is not None else {}),
                 run_id=run_id,
                 attempts=attempts,
                 seed=base_seed,
@@ -208,32 +227,33 @@ async def handle_evaluate(args):
         traceback.print_exc()
         return 1
     finally:
-        try:
-            from ..adapters.common import SessionManager as AdapterSessionManager
+        if runner is None:
+            try:
+                from ..adapters.common import SessionManager as AdapterSessionManager
 
-            await AdapterSessionManager.close_all()
-        except Exception as e:
-            logging.getLogger(__name__).debug("Failure in handle_evaluate", exc_info=True)
-            print(f"   [CLI] Warning: Failed to close adapter sessions: {e}")
+                await AdapterSessionManager.close_all()
+            except Exception as e:
+                logging.getLogger(__name__).debug("Failure in handle_evaluate", exc_info=True)
+                print(f"   [CLI] Warning: Failed to close adapter sessions: {e}")
 
 
-async def handle_run(args, *, runtime_metadata=None):
+async def handle_run(args, *, runtime_metadata=None, runner=None):
     """Loads a single scenario and executes the evaluation."""
     # [Audit BUG-04] Robust environment overrides
     run_log_dir = getattr(args, "run_log_dir", None)
-    if run_log_dir and isinstance(run_log_dir, str):
+    if runner is None and run_log_dir and isinstance(run_log_dir, str):
         os.environ["RUN_LOG_DIR"] = run_log_dir
 
     per_run_logs = getattr(args, "per_run_logs", None)
-    if per_run_logs is not None:
+    if runner is None and per_run_logs is not None:
         os.environ["RUN_LOG_PER_RUN"] = "true" if per_run_logs else "false"
 
     master_log = getattr(args, "master_log", None)
-    if master_log is not None:
+    if runner is None and master_log is not None:
         os.environ["RUN_LOG_MASTER"] = "true" if master_log else "false"
 
     seed = getattr(args, "seed", None)
-    if seed is not None and isinstance(seed, int | str):
+    if runner is None and seed is not None and isinstance(seed, int | str):
         import random
 
         random.seed(seed)
@@ -242,17 +262,21 @@ async def handle_run(args, *, runtime_metadata=None):
     base_seed = seed if isinstance(seed, int) else None
 
     # Load plugins early (v1.3.0 Industrial Standards)
-    load_plugins_from_args(args)
+    if runner is None:
+        load_plugins_from_args(args)
 
-    agent_metadata = prepare_agent_env(args)
+    agent_metadata = prepare_agent_env(args, explicit=runner is not None)
 
     try:
+        _validate_explicit_arguments(args, runner)
         # Lazy Import: defer execution components until command execution.
         from eval_runner.runtime_services import resolve_plugin_registry
 
         from .. import engine, loader
 
-        plugin_registry = resolve_plugin_registry()
+        plugin_registry = (
+            runner.plugin_registry if runner is not None else resolve_plugin_registry()
+        )
 
         scenario_path = getattr(args, "scenario", None)
         loaded = loader.load_scenario(scenario_path)
@@ -275,6 +299,7 @@ async def handle_run(args, *, runtime_metadata=None):
                 scenario["execution_mode"] = execution_mode
             await engine.run_evaluation(
                 scenario,
+                **({"runner": runner} if runner is not None else {}),
                 run_id=getattr(args, "run_id", None),
                 attempts=attempts,
                 seed=base_seed,
@@ -305,13 +330,14 @@ async def handle_run(args, *, runtime_metadata=None):
         traceback.print_exc()
         return 1
     finally:
-        try:
-            from ..adapters.common import SessionManager as AdapterSessionManager
+        if runner is None:
+            try:
+                from ..adapters.common import SessionManager as AdapterSessionManager
 
-            await AdapterSessionManager.close_all()
-        except Exception as e:
-            logging.getLogger(__name__).debug("Failure in handle_run", exc_info=True)
-            print(f"   [CLI] Warning: Failed to close adapter sessions: {e}")
+                await AdapterSessionManager.close_all()
+            except Exception as e:
+                logging.getLogger(__name__).debug("Failure in handle_run", exc_info=True)
+                print(f"   [CLI] Warning: Failed to close adapter sessions: {e}")
 
 
 async def handle_record(args):

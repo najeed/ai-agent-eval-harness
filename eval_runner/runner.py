@@ -216,6 +216,10 @@ class DefaultRunner(BaseRunner):
         signing_backend: Any | None = None,
         execution_backend: Any | None = None,
         revision_service: Any | None = None,
+        *,
+        plugin_registry: Any | None = None,
+        session_pool: Any | None = None,
+        adapters: Mapping[str, Any] | None = None,
     ):
         """Sanity check for required directories and initialize storage / config wiring."""
         Path("scenarios").mkdir(exist_ok=True)
@@ -236,6 +240,27 @@ class DefaultRunner(BaseRunner):
         self.signing_backend = signing_backend
         self.execution_backend = execution_backend
         self.revision_service = revision_service
+        if plugin_registry is not None and not getattr(plugin_registry, "explicit", False):
+            raise ValueError("Explicit plugin composition requires an explicit factory registry")
+        self.plugin_registry = plugin_registry
+        self.session_pool = session_pool
+        if plugin_registry is not None:
+            from types import MappingProxyType
+
+            from . import adapters as native
+
+            self.adapters = MappingProxyType(
+                dict(adapters)
+                if adapters is not None
+                else {
+                    "http": native.http_adapter,
+                    "sse": native.sse_http_adapter,
+                    "local": native.local_subprocess_adapter,
+                    "socket": native.socket_adapter,
+                }
+            )
+        else:
+            self.adapters = adapters
 
         # Wire dependency graph into execution_backend if supported
         if self.execution_backend and hasattr(self.execution_backend, "set_dependency_graph"):
@@ -294,6 +319,98 @@ class DefaultRunner(BaseRunner):
         provider_submission: bool = False,
     ) -> EvaluationResult:
         import copy
+        from types import SimpleNamespace
+
+        call = dict(
+            scenario=scenario,
+            attempts=attempts,
+            run_id=run_id,
+            seed=seed,
+            metadata=metadata,
+            max_turns=max_turns,
+            cancellation_event=cancellation_event,
+            resumption_checkpoint=resumption_checkpoint,
+            resumption_token=resumption_token,
+            provider_submission=provider_submission,
+        )
+        if self.plugin_registry is None:
+            return await self._run(**call)
+        run_id = run_id or new_run_id(
+            str(scenario.get("id") or (scenario.get("metadata") or {}).get("id") or "unknown")
+        )
+        call["run_id"] = run_id
+        from .adapters.common import AdapterSessionPool
+        from .flight_recorder import FlightRecorderPlugin
+
+        registry = self.plugin_registry.instantiate()
+        bus = events.EventEmitter(async_mode=False)
+        pool = self.session_pool if self.session_pool is not None else AdapterSessionPool()
+        recorder = None
+        telemetry = None
+        try:
+            recorder = FlightRecorderPlugin(
+                run_store=self.run_store,
+                artifact_store=self.artifact_store,
+                signing_backend=self.signing_backend,
+                event_bus=bus,
+            )
+            from .otel_bridge import OTelTelemetryBridge
+
+            telemetry = OTelTelemetryBridge(event_bus=bus, initialize_provider=False)
+            execution = SimpleNamespace(
+                registry=registry,
+                recorder=recorder,
+                event_bus=bus,
+                session_pool=pool,
+                adapters=self.adapters,
+                prior_attempt_results=[],
+                total_attempts=attempts,
+            )
+            # Per-run configuration reconciliation may replace the resolved snapshot;
+            # it must not mutate another concurrent invocation of this runner.
+            executing = copy.copy(self)
+            return await executing._run(**call, composition=execution)
+        except BaseException as exc:
+            if run_id and bus.has_open_capture(run_id):
+                context = (metadata or {}).get("runtime_context")
+                status = (
+                    "ABORTED"
+                    if isinstance(exc, (asyncio.CancelledError, KeyboardInterrupt))
+                    else "FAILED"
+                )
+                bus.emit(events.CoreEvents.ERROR, {"run_id": run_id, "error": type(exc).__name__})
+                bus.emit(events.CoreEvents.RUN_END, {"run_id": run_id, "status": status})
+                bus.finalize_capture(run_id, self.run_store, context=context)
+                self.run_store.update_run_status(run_id, status, context=context)
+            raise
+        finally:
+            try:
+                registry.close()
+            finally:
+                try:
+                    if telemetry is not None:
+                        telemetry.cleanup()
+                    if recorder is not None:
+                        recorder.cleanup()
+                finally:
+                    if self.session_pool is None:
+                        await pool.close()
+
+    async def _run(
+        self,
+        scenario: dict,
+        attempts: int = 1,
+        run_id: str | None = None,
+        seed: int | None = None,
+        metadata: dict | None = None,
+        max_turns: int | None = None,
+        cancellation_event: Any | None = None,
+        resumption_checkpoint: dict | None = None,
+        resumption_token: str | None = None,
+        provider_submission: bool = False,
+        composition: Any = None,
+    ) -> EvaluationResult:
+        import copy
 
         from .session import SessionManager
 
@@ -340,6 +457,7 @@ class DefaultRunner(BaseRunner):
             sys.stderr.write(f"   [Telemetry] Warning: Failed to initialize OTel span: {e}\n")
 
         ctx = EvaluationContext(
+            rng=__import__("random").Random(seed),
             identifier=str(scenario_identifier),
             scenario_data=copy.deepcopy(scenario),
             run_id=effective_run_id,
@@ -370,7 +488,13 @@ class DefaultRunner(BaseRunner):
         # before the first event of a fresh or resumed run.
         from .runtime_services import resolve_plugin_registry
 
-        plugin_registry = resolve_plugin_registry()
+        plugin_registry = (
+            composition.registry if composition is not None else resolve_plugin_registry()
+        )
+        event_bus = (
+            composition.event_bus if composition is not None else events.EventEmitter.get_global()
+        )
+        emit = event_bus.emit if composition is not None else events.emit
         plugin_registry.load_plugins()
 
         from .flight_recorder import FlightRecorderPlugin
@@ -389,11 +513,18 @@ class DefaultRunner(BaseRunner):
             if submission and isinstance(submission.get("context"), Mapping):
                 runtime_context = submission["context"]
 
-        FlightRecorderPlugin.bind_active_recorder(
-            effective_run_id,
-            self.run_store,
-            dict(runtime_context) if isinstance(runtime_context, Mapping) else None,
-        )
+        if composition is None:
+            FlightRecorderPlugin.bind_active_recorder(
+                effective_run_id,
+                self.run_store,
+                dict(runtime_context) if isinstance(runtime_context, Mapping) else None,
+            )
+        else:
+            composition.recorder.bind_run_provider(
+                effective_run_id,
+                self.run_store,
+                dict(runtime_context) if isinstance(runtime_context, Mapping) else None,
+            )
 
         repro_contract = build_reproducibility_contract(
             scenario,
@@ -568,7 +699,7 @@ class DefaultRunner(BaseRunner):
                     "Unknown fields must not be defaulted."
                 )
                 logger.error(fail_err)
-                events.emit(
+                emit(
                     events.CoreEvents.CERTIFICATION_FAILED,
                     {
                         "run_id": effective_run_id,
@@ -578,7 +709,7 @@ class DefaultRunner(BaseRunner):
                     },
                     span_context=ctx.span_context,
                 )
-                events.emit(
+                emit(
                     events.CoreEvents.RUN_END,
                     {
                         "run_id": effective_run_id,
@@ -843,6 +974,41 @@ class DefaultRunner(BaseRunner):
         exec_manifest_hash = exec_manifest.compute_manifest_hash()
 
         is_resume = (resumption_checkpoint is not None) or bool(resumption_token)
+        if composition is not None and is_resume and not isinstance(resumption_checkpoint, dict):
+            raise ValueError("ExecutionCompositionCheckpointRequired")
+        start_attempt = 1
+        all_attempt_results = []
+        if composition is not None and is_resume:
+            state = resumption_checkpoint.get("composition_state")
+            if (
+                not isinstance(state, dict)
+                or state.get("version") != 1
+                or state.get("total_attempts") != attempts
+            ):
+                raise ValueError("ExecutionCompositionAttemptMismatch")
+            if resumption_checkpoint.get("evaluation_run_id") != effective_run_id:
+                raise ValueError("CheckpointExecutionScopeMismatch")
+            if resumption_checkpoint.get("config_hash") != getattr(
+                self.resolved_config, "config_hash", None
+            ):
+                raise ValueError("ExecutionCompositionConfigMismatch")
+            plugin_registry.restore(state.get("run_plugins"))
+
+            def tuples(value):
+                return (
+                    tuple(tuples(v) for v in value) if isinstance(value, (list, tuple)) else value
+                )
+
+            ctx.rng.setstate(tuples(state["run_rng"]))
+            start_attempt = state.get("attempt_number")
+            all_attempt_results = copy.deepcopy(state.get("prior_attempt_results"))
+            if (
+                type(start_attempt) is not int
+                or not 1 <= start_attempt <= attempts
+                or not isinstance(all_attempt_results, list)
+                or len(all_attempt_results) != start_attempt - 1
+            ):
+                raise ValueError("ExecutionCompositionAttemptMismatch")
         run_context = dict(runtime_context) if isinstance(runtime_context, Mapping) else None
         existing_run = self.run_store.get_run(effective_run_id, context=run_context)
 
@@ -1034,18 +1200,19 @@ class DefaultRunner(BaseRunner):
             # overwrite each other's storage affinity.
             from .flight_recorder import FlightRecorderPlugin
 
-            FlightRecorderPlugin.bind_active_recorder(
-                effective_run_id,
-                self.run_store,
-                dict(runtime_context) if isinstance(runtime_context, Mapping) else None,
-            )
+            if composition is None:
+                FlightRecorderPlugin.bind_active_recorder(
+                    effective_run_id,
+                    self.run_store,
+                    dict(runtime_context) if isinstance(runtime_context, Mapping) else None,
+                )
             if is_resume:
-                events.EventEmitter.get_global().resume_capture(
+                event_bus.resume_capture(
                     effective_run_id,
                     self.run_store,
                     context=dict(runtime_context) if isinstance(runtime_context, Mapping) else None,
                 )
-            events.emit(
+            emit(
                 events.CoreEvents.RUN_START,
                 {
                     "run_id": effective_run_id,
@@ -1079,23 +1246,28 @@ class DefaultRunner(BaseRunner):
             # the certification artifact: finalization is signed against this
             # evaluator-built manifest.  A resume is different—the initial
             # authoritative manifest is immutable and was reloaded above.
-            plugin_registry.trigger("before_evaluation", ctx)
-
-            all_attempt_results = []
+            if composition is not None:
+                plugin_registry.bind_execution(ctx)
+                if is_resume:
+                    plugin_registry.trigger("on_resume", ctx)
+                else:
+                    plugin_registry.trigger("before_evaluation", ctx)
+            else:
+                plugin_registry.trigger("before_evaluation", ctx)
 
             # 🚀 STRATEGY: Mission-Level Telemetry
-            events.emit(
+            emit(
                 events.CoreEvents.STRATEGY_START,
                 {"run_id": effective_run_id, "strategy": "pass_at_k", "k": attempts},
                 span_context=ctx.span_context,
             )
 
-            events.emit(
+            emit(
                 events.CoreEvents.PHASE_START,
                 {"run_id": effective_run_id, "phase": "pass_at_k_execution", "k": attempts},
                 span_context=ctx.span_context,
             )
-            for k in range(1, attempts + 1):
+            for k in range(start_attempt, attempts + 1):
                 if cancellation_event and getattr(cancellation_event, "is_set", lambda: False)():
                     break
 
@@ -1105,7 +1277,8 @@ class DefaultRunner(BaseRunner):
                     current_seed = ctx.seed + (k - 1)
                     import random
 
-                    random.seed(current_seed)
+                    if composition is None:
+                        random.seed(current_seed)
                     print(f"      [Runner] Seeding attempt {k} with {current_seed}")
 
                 # A resumed run must execute the exact frozen scenario
@@ -1116,6 +1289,8 @@ class DefaultRunner(BaseRunner):
                 if max_turns:
                     scenario_copy["max_turns"] = max_turns
 
+                if composition is not None:
+                    composition.prior_attempt_results = copy.deepcopy(all_attempt_results)
                 session = SessionManager(
                     effective_run_id,
                     scenario_copy,
@@ -1126,7 +1301,7 @@ class DefaultRunner(BaseRunner):
                     metadata=ctx.metadata,
                     seed=current_seed,
                     cancellation_event=cancellation_event,
-                    resumption_checkpoint=resumption_checkpoint,
+                    resumption_checkpoint=resumption_checkpoint if k == start_attempt else None,
                     resumption_token=resumption_token,
                     resolved_config=self.resolved_config,
                     artifact_store=self.artifact_store,
@@ -1134,6 +1309,9 @@ class DefaultRunner(BaseRunner):
                     policy_evaluator=self.policy_evaluator,
                     signing_backend=self.signing_backend,
                     run_store=self.run_store,
+                    plugin_registry=plugin_registry if composition is not None else None,
+                    execution=composition,
+                    attempt_number=k,
                 )
                 try:
                     attempt_results = await session.execute_tasks(k)
@@ -1149,7 +1327,7 @@ class DefaultRunner(BaseRunner):
                         susp.approval_token,
                         exc_info=True,
                     )
-                    events.EventEmitter.get_global().finalize_capture(
+                    event_bus.finalize_capture(
                         effective_run_id,
                         self.run_store,
                         context=dict(runtime_context)
@@ -1158,6 +1336,9 @@ class DefaultRunner(BaseRunner):
                         complete=False,
                     )
                     raise
+                finally:
+                    if composition is not None:
+                        session.plugin_manager.close()
 
                 # [Forensic Sync] propagate resolved routing (e.g. Port 8000)
                 from .context import _freeze_dict
@@ -1168,7 +1349,7 @@ class DefaultRunner(BaseRunner):
 
                 all_attempt_results.append(attempt_results)
 
-            events.emit(
+            emit(
                 events.CoreEvents.PHASE_END,
                 {"run_id": effective_run_id, "phase": "pass_at_k_execution"},
                 span_context=ctx.span_context,
@@ -1197,7 +1378,7 @@ class DefaultRunner(BaseRunner):
                 tb = traceback.format_exc()
                 post_process_error = f"Evaluator post-processing / statistics failure: {e}"
                 logger.error("Runner Post-Process Error: %s\n%s", e, tb, exc_info=True)
-                events.emit(
+                emit(
                     events.CoreEvents.ERROR,
                     {
                         "run_id": effective_run_id,
@@ -1210,7 +1391,7 @@ class DefaultRunner(BaseRunner):
                 # [Item 3: P0 Fail-Closed Post-Processing]
                 # Any failure in statistics or aggregator processing must transition to
                 # EVALUATION_INVALID, certifiable=False, and forbid standard finalization.
-                events.emit(
+                emit(
                     events.CoreEvents.EVALUATION_INVALID,
                     {
                         "run_id": effective_run_id,
@@ -1220,7 +1401,7 @@ class DefaultRunner(BaseRunner):
                     },
                     span_context=ctx.span_context,
                 )
-                events.emit(
+                emit(
                     events.CoreEvents.RUN_END,
                     {
                         "run_id": effective_run_id,
@@ -1301,7 +1482,7 @@ class DefaultRunner(BaseRunner):
 
             # This event is part of the pre-finalization trace and therefore
             # must be persisted before computing the root bound by finalization.
-            events.emit(
+            emit(
                 events.CoreEvents.STRATEGY_END,
                 {
                     "run_id": effective_run_id,
@@ -1330,13 +1511,10 @@ class DefaultRunner(BaseRunner):
                     for line_str in raw_bytes.decode("utf-8").splitlines():
                         if not line_str.strip():
                             continue
-                        try:
-                            rec = json.loads(line_str)
-                            if isinstance(rec, dict):
-                                trace_events.append((rec, line_str))
-                        except (ValueError, TypeError):
-                            logger.debug("run failed", extra={"operation": "run"}, exc_info=True)
-                            continue
+                        rec = json.loads(line_str)
+                        if not isinstance(rec, dict):
+                            raise ValueError("Physical trace record must be a JSON object")
+                        trace_events.append((rec, line_str))
                 else:
                     try:
                         stored_events = self.run_store.get_events(
@@ -1375,7 +1553,7 @@ class DefaultRunner(BaseRunner):
                     "Synthetic evidence reconstruction is prohibited in certification mode."
                 )
                 logger.error(fail_msg)
-                events.emit(
+                emit(
                     events.CoreEvents.CERTIFICATION_FAILED,
                     {
                         "run_id": effective_run_id,
@@ -1384,7 +1562,7 @@ class DefaultRunner(BaseRunner):
                     },
                     span_context=ctx.span_context,
                 )
-                events.emit(
+                emit(
                     events.CoreEvents.RUN_END,
                     {
                         "run_id": effective_run_id,
@@ -1534,7 +1712,7 @@ class DefaultRunner(BaseRunner):
 
             if sign_err_msg:
                 # Terminate authoritative evaluation finalization path immediately (P1 Fix)
-                events.emit(
+                emit(
                     events.CoreEvents.CERTIFICATION_FAILED,
                     {
                         "run_id": effective_run_id,
@@ -1545,7 +1723,7 @@ class DefaultRunner(BaseRunner):
                     },
                     span_context=ctx.span_context,
                 )
-                events.emit(
+                emit(
                     events.CoreEvents.RUN_END,
                     {
                         "run_id": effective_run_id,
@@ -1620,7 +1798,7 @@ class DefaultRunner(BaseRunner):
 
             fin_dict = finalization_record.to_dict()
 
-            events.emit(
+            emit(
                 events.CoreEvents.RUN_END,
                 {
                     "run_id": effective_run_id,
@@ -1643,7 +1821,7 @@ class DefaultRunner(BaseRunner):
                 span_context=ctx.span_context,
             )
 
-            events.EventEmitter.get_global().finalize_capture(
+            event_bus.finalize_capture(
                 effective_run_id,
                 self.run_store,
                 context=dict(runtime_context) if isinstance(runtime_context, Mapping) else None,

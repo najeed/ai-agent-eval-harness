@@ -205,7 +205,17 @@ class PluginManager:
     Updated to support instantiation for session-scoped isolation.
     """
 
-    def __init__(self):
+    def __init__(self, *, explicit: bool = False):
+        self.explicit = explicit
+        self._sealed = False
+        self._closed = False
+        self._factories: dict[str, dict[str, Any]] = {}
+        self._managed: dict[str, BaseEvalPlugin] = {}
+        import threading
+        import weakref
+
+        self._issued = weakref.WeakValueDictionary()
+        self._factory_lock = threading.Lock()
         self.plugins: list[BaseEvalPlugin] = []
         self._plugins = self.plugins  # Alias for diagnostic visibility
         self.provenance_map: dict[str, dict[str, Any]] = {}
@@ -217,8 +227,144 @@ class PluginManager:
         self.plugins.clear()
         self._loaded = False
 
-    def clone_for_session(self) -> "PluginManager":
+    def register_factory(
+        self, name, factory, *, stateful: bool, fork_policy="fresh", configuration=None
+    ):
+        """Declare construction/state policy; never infer it from a mutable instance."""
+        if not self.explicit or self._sealed:
+            raise RuntimeError("PluginFactoryRegistrationRequiresUnsealedExplicitRegistry")
+        if name in self._factories or fork_policy not in {"fresh", "copy", "reject"}:
+            raise ValueError("Invalid or duplicate plugin factory policy")
+        configuration = json.loads(json.dumps(configuration or {}, allow_nan=False, sort_keys=True))
+        self._factories[name] = dict(
+            factory=factory, stateful=stateful, fork_policy=fork_policy, configuration=configuration
+        )
+        return self
+
+    def seal(self):
+        self._sealed = True
+        return self
+
+    def materialize(self, name):
+        if self._closed or name in self._managed:
+            raise RuntimeError("PluginAlreadyMaterializedOrClosed")
+        spec = self._factories[name]
+        plugin = spec["factory"]()
+        with self._factory_lock:
+            if self._issued.get(id(plugin)) is plugin:
+                raise RuntimeError("PluginFactoryReusedMutableInstance")
+            self._issued[id(plugin)] = plugin
+        self._managed[name] = plugin
+        self.plugins.append(plugin)
+        self._record_provenance(plugin, origin="CORE")
+        return plugin
+
+    def instantiate(self, *, seal=True):
+        if not self.explicit:
+            raise RuntimeError("ExplicitRegistryRequired")
+        clone = PluginManager(explicit=True)
+        clone._factories = dict(self._factories)
+        clone._issued = self._issued
+        clone._factory_lock = self._factory_lock
+        for name in clone._factories:
+            try:
+                clone.materialize(name)
+            except BaseException:
+                clone.close()
+                raise
+        if seal:
+            clone.seal()
+        return clone
+
+    def bind_execution(self, context):
+        self.execution_context = context
+        for plugin in self.plugins:
+            bind = getattr(plugin, "bind_execution", None)
+            if callable(bind):
+                bind(context)
+
+    def snapshot(self, *, for_fork=False, identity_only=False):
+        import hashlib
+
+        states = {}
+        for name, spec in self._factories.items():
+            plugin = self._managed.get(name)
+            if plugin is None:
+                raise RuntimeError("PluginFactoryNotInstantiated")
+            if for_fork and not identity_only and spec["fork_policy"] == "reject":
+                raise RuntimeError(f"PluginForkUnsupported: {name}")
+            state = None
+            if (
+                not identity_only
+                and spec["stateful"]
+                and (not for_fork or spec["fork_policy"] == "copy")
+            ):
+                export = getattr(plugin, "export_state", None)
+                if not callable(export):
+                    raise RuntimeError(f"PluginStateCodecRequired: {name}")
+                state = export()
+            identity = {
+                "implementation": f"{type(plugin).__module__}.{type(plugin).__qualname__}",
+                "configuration": spec["configuration"],
+                "stateful": spec["stateful"],
+                "fork_policy": spec["fork_policy"],
+                "provenance": self.provenance_map.get(type(plugin).__name__, {}).get("hash"),
+            }
+            states[name] = {
+                "identity": hashlib.sha256(
+                    json.dumps(identity, sort_keys=True).encode()
+                ).hexdigest(),
+                "state": state,
+                "restore": bool(
+                    spec["stateful"] and (not for_fork or spec["fork_policy"] == "copy")
+                ),
+            }
+        return json.loads(json.dumps({"version": 1, "plugins": states}, allow_nan=False))
+
+    def restore(self, snapshot, *, for_fork=False):
+        if not isinstance(snapshot, dict) or snapshot.get("version") != 1:
+            raise ValueError("PluginStateVersionMismatch")
+        current = self.snapshot(identity_only=True, for_fork=for_fork)
+        if set(snapshot.get("plugins", {})) != set(current["plugins"]):
+            raise ValueError("PluginStateRegistryMismatch")
+        for name, entry in snapshot["plugins"].items():
+            if entry.get("identity") != current["plugins"][name]["identity"]:
+                raise ValueError(f"PluginStateIdentityMismatch: {name}")
+            if (
+                type(entry.get("restore")) is not bool
+                or entry["restore"] != current["plugins"][name]["restore"]
+            ):
+                raise ValueError(f"PluginStateRestorePolicyMismatch: {name}")
+        # Validate the entire identity/policy set before invoking any state codec.
+        for name, entry in snapshot["plugins"].items():
+            if entry["restore"]:
+                restore = getattr(self._managed[name], "restore_state", None)
+                if not callable(restore):
+                    raise RuntimeError(f"PluginStateCodecRequired: {name}")
+                restore(entry["state"])
+
+    def close(self):
+        if self._closed:
+            return
+        self._closed = True
+        errors = []
+        for plugin in reversed(self.plugins):
+            cleanup = getattr(plugin, "cleanup", None)
+            if callable(cleanup):
+                try:
+                    cleanup()
+                except Exception as exc:
+                    logger.error(
+                        "Plugin cleanup failed for %s", type(plugin).__name__, exc_info=True
+                    )
+                    errors.append(exc)
+        if errors:
+            raise RuntimeError("PluginCleanupFailed") from errors[0]
+
+    def clone_for_session(self, *, seal=True) -> "PluginManager":
         """Create an isolated, session-scoped clone preserving discovered plugins."""
+        if self.explicit:
+            return self.instantiate(seal=seal)
         clone = PluginManager()
         clone.plugins = list(self.plugins)
         clone._plugins = clone.plugins
@@ -232,6 +378,8 @@ class PluginManager:
         Ad-hoc logic to load a single plugin from a path.
         Returns provenance metadata (path, hash) for forensic tracking.
         """
+        if self.explicit:
+            raise RuntimeError("ExplicitRegistryDisallowsAdHocDiscovery")
         path_obj = Path(path).resolve()
         if not path_obj.exists():
             raise FileNotFoundError(f"Plugin file not found: {path}")
@@ -290,6 +438,8 @@ class PluginManager:
         Authoritative Plugin Registration.
         Ensures the plugin is added to the active set and its provenance is recorded.
         """
+        if self.explicit:
+            raise RuntimeError("ExplicitRegistryRequiresDeclaredFactory")
         if not any(isinstance(p, plugin.__class__) for p in self.plugins):
             self.plugins.append(plugin)
             self._record_provenance(plugin, origin=origin)
@@ -332,6 +482,8 @@ class PluginManager:
 
     def load_plugins(self, force: bool = False, load_external: bool = True):
         """Discovers and loads plugins with an industrial 60s TTL debounce."""
+        if self.explicit:
+            return
         import time  # noqa: F811
 
         now = time.time()
@@ -548,6 +700,7 @@ class PluginManager:
 
     def trigger(self, hook_name: str, *args, **kwargs):
         """Triggers a plugin hook across all loaded plugins with timeout."""
+        invoke = (lambda hook, *a, **kw: hook(*a, **kw)) if self.explicit else _invoke_with_timeout
         load_external = hook_name != "on_discover_adapters"
         self.load_plugins(load_external=load_external)
         for plugin in self.plugins:
@@ -556,6 +709,16 @@ class PluginManager:
                     hook = getattr(plugin, hook_name)
                     # For metric discovery, we want to capture the provenance
                     if hook_name == "on_discover_metrics":
+                        if self.explicit:
+                            if (
+                                type(plugin).on_discover_metrics
+                                is not BaseEvalPlugin.on_discover_metrics
+                            ):
+                                raise RuntimeError(
+                                    "ExplicitMetricDiscoveryUnsupported: "
+                                    "configure stable metrics at host startup"
+                                )
+                            continue
                         # We pass a shim that injects the plugin's class name as the source
 
                         registry = args[0]
@@ -572,10 +735,12 @@ class PluginManager:
                             def __getattr__(self, name):
                                 return getattr(self._reg, name)
 
-                        _invoke_with_timeout(hook, ScopedRegistry(registry, plugin_cls_name))
+                        invoke(hook, ScopedRegistry(registry, plugin_cls_name))
                     else:
-                        _invoke_with_timeout(hook, *args, **kwargs)
+                        invoke(hook, *args, **kwargs)
                 except Exception as e:
+                    if self.explicit:
+                        raise
                     logging.getLogger(__name__).debug(
                         "Failure in PluginManager.trigger", exc_info=True
                     )
