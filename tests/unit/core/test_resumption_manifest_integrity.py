@@ -13,7 +13,6 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from agentv_runtime.canonical import canonical_json_encode
 from agentv_runtime.finalization import EvaluatorFinalizationRecord
 from agentv_runtime.manifest import ExecutionManifest, compute_scenario_hash
 from eval_runner import config
@@ -75,7 +74,6 @@ async def test_resumption_preserves_root_execution_manifest_and_mode(tmp_path):
 
     store = LocalFileRunStore(tmp_path / "runs")
     store.create_run(run_id, scenario_data["id"])
-    import hashlib
 
     store.update_run_status(
         run_id,
@@ -112,8 +110,20 @@ async def test_resumption_preserves_root_execution_manifest_and_mode(tmp_path):
         ) as mock_session_constructor:
             # Execute with is_resume=True and WITHOUT explicit execution_mode
             # (simulates resumption call where mode was not declared in request)
+            from tests.approval_fixtures import bound_resume
+
+            binding = bound_resume(
+                tmp_path / "resume",
+                run_id=run_id,
+                token="tok_123",
+                manifest=root_manifest.manifest_id,
+                scenario_hash=scen_hash,
+            )
+            runner.set_dependency_graph(
+                approval_store=binding.approvals, checkpoint_store=binding.checkpoints
+            )
             resumption_checkpoint = {
-                "session_state": {"approval_token": "tok_123"},
+                "session_state": binding.state,
                 "metadata": {"execution_mode": "live"},
             }
 
@@ -206,67 +216,28 @@ async def test_resumption_rejects_snapshot_that_does_not_match_manifest(tmp_path
 
 
 def test_inprocess_backend_resume_preserves_mode_and_contract(tmp_path):
-    """
-    Verifies that InProcessExecutionBackend.resume() preserves execution_mode
-    from existing manifest/checkpoint and loads scenario_resolved.json.
-    """
-    run_id = "run-backend-resume-001"
-    run_vault = tmp_path / "runs" / run_id
-    run_vault.mkdir(parents=True, exist_ok=True)
+    from eval_runner.reference.local_run_store import LocalFileRunStore
+    from tests.approval_fixtures import bound_resume
 
-    manifest_data = {
-        "manifest_id": f"man_{run_id}",
-        "scenario_id": "scen-001",
-        "scenario_version": "1.0.0",
-        "scenario_hash": "sha3_256:abc",
-        "runtime_config": {"execution_mode": "live"},
-    }
-    (run_vault / "execution_manifest.json").write_text(json.dumps(manifest_data), encoding="utf-8")
-
-    contract_data = {"id": "scen-001", "execution_mode": "live", "from_snapshot": True}
-    (run_vault / "scenario_resolved.json").write_text(json.dumps(contract_data), encoding="utf-8")
-    (run_vault / ".run_lifecycle").write_text("PAUSED_FOR_APPROVAL", encoding="utf-8")
-
-    backend = InProcessExecutionBackend.get_instance()
-    mock_store = MagicMock()
-    backend._checkpoint_store = mock_store
-    backend._run_store = MagicMock()
-    checkpoint = {
-        "status": "PAUSED_FOR_APPROVAL",
-        "session_state": {
-            "approval_token": "tok_valid",
-            "manifest_id": f"man_{run_id}",
-            "action_payload": {},
-        },
-        "metadata": {"execution_mode": "live"},
-    }
-    mock_store.load.return_value = checkpoint
-
-    with (
-        patch.object(config, "RUN_LOG_DIR", tmp_path / "runs"),
-        patch("eval_runner.reference.approval_store.get_default_approval_store") as mock_app_store,
-        patch("eval_runner.reference.inprocess_backend.transition_run_lifecycle"),
-        patch.object(backend, "submit") as mock_submit,
-    ):
-        from eval_runner.runtime_services import resolve_run_store
-
-        backend._run_store = resolve_run_store()
-        mock_approval = MagicMock()
-        mock_approval.run_id = run_id
-        mock_approval.status = "APPROVED"
-        mock_approval.checkpoint_id = None
-        mock_approval.outbound_payload_hash = (
-            "sha3_256:" + hashlib.sha3_256(canonical_json_encode({})).hexdigest()
-        )
-        mock_approval.manifest_id = f"man_{run_id}"
-        mock_approval.scope_digest = None
-        mock_app_store.return_value.get_request.return_value = mock_approval
-
-        backend.resume(run_id=run_id, resumption_token="tok_valid")
-
-        assert mock_submit.called
-        call_kwargs = mock_submit.call_args.kwargs
-        assert call_kwargs["scenario_data"]["execution_mode"] == "live"
-        assert call_kwargs["scenario_data"].get("from_snapshot") is True
-        assert call_kwargs["metadata"]["execution_mode"] == "live"
-        assert call_kwargs["metadata"]["execution_mode_declared"] is True
+    run_id = "backend-resume-mode"
+    contract = {"id": "scenario", "execution_mode": "live", "from_snapshot": True}
+    binding = bound_resume(
+        tmp_path / "resume",
+        run_id=run_id,
+        state={"scenario_data": contract, "metadata": {"execution_mode": "live"}},
+    )
+    provider = LocalFileRunStore(tmp_path / "runs")
+    provider.create_run(run_id, "scenario")
+    provider.update_run_status(run_id, "PAUSED_FOR_APPROVAL")
+    backend = InProcessExecutionBackend(
+        run_store=provider, approval_store=binding.approvals, checkpoint_store=binding.checkpoints
+    )
+    with patch.object(backend, "submit") as submit:
+        backend.resume(run_id, resumption_token=binding.request.approval_token)
+    assert submit.call_args.kwargs["scenario_data"] == contract
+    assert submit.call_args.kwargs["metadata"]["execution_mode"] == "live"
+    assert submit.call_args.kwargs["metadata"]["execution_mode_declared"] is True
+    assert provider.get_lifecycle(run_id) == "PAUSED_FOR_APPROVAL"
+    assert (
+        "consumption" not in binding.approvals.get_request(binding.request.approval_token).metadata
+    )

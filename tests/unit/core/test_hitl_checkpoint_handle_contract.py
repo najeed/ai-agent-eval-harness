@@ -68,78 +68,23 @@ async def test_raise_if_pending_durable_approval_empty_checkpoint_id(tmp_path, m
 
 
 @pytest.mark.asyncio
-async def test_handle_hitl_resumption_token_metadata_and_decision_variants(tmp_path, monkeypatch):
-    """Tests resumption token task_id matching, empty task_id, and decision fallbacks."""
-    session = _session_with_local_providers(tmp_path, "resump-variants", {"id": "scenario"})
-    session.event_bus = MagicMock()
-    session.resumption_token = "tok-approved"
-    monkeypatch.setenv("CI", "true")
-    session.approval_manager.wait_for_durable_resolution = MagicMock(
-        side_effect=AssertionError(
-            "wait_for_durable_resolution must not be invoked during resumption tests"
+@pytest.mark.parametrize("status", ["APPROVED", "REJECTED"])
+@pytest.mark.parametrize("task", [None, "random_task"])
+async def test_handle_hitl_token_and_ambient_decision_do_not_authorize_resume(
+    tmp_path, monkeypatch, status, task
+):
+    from eval_runner.approval_validation import ApprovalValidationError
+
+    session = _session_with_local_providers(tmp_path, "resumption-variants", {"id": "scenario"})
+    session.resumption_token = "ambient-approved-token"
+    ambient = MagicMock()
+    ambient.get_request.return_value = SimpleNamespace(status=status, metadata={"task_id": task})
+    monkeypatch.setattr("eval_runner.runtime_services.resolve_approval_store", lambda: ambient)
+    with pytest.raises(ApprovalValidationError, match="InvocationAuthorizationRequired"):
+        await session._handle_hitl(
+            1, {"prompt": "Authorize"}, [], {}, TurnContext("random_task", 1, "", ())
         )
-    )
-
-    # 1. Request has no task_id in metadata (None) -> matches any task
-    req_no_task = SimpleNamespace(
-        status="APPROVED",
-        decision_reason="",
-        decision="DECISION_OVERRIDE",
-        metadata=None,
-        created_at=100.0,
-        decided_at=105.0,
-    )
-    mock_store = MagicMock()
-    mock_store.get_request.return_value = req_no_task
-    monkeypatch.setattr("eval_runner.runtime_services.resolve_approval_store", lambda: mock_store)
-
-    res = await session._handle_hitl(
-        1,
-        {"prompt": "Authorize"},
-        [],
-        {},
-        TurnContext("random_task", 1, "", ()),
-    )
-    assert res == "DECISION_OVERRIDE"
-
-    # Decision_reason="" and decision="" defaults to "APPROVED"
-    req_default_appr = SimpleNamespace(
-        status="APPROVED",
-        decision_reason="",
-        decision="",
-        metadata=None,
-        created_at=100.0,
-        decided_at=105.0,
-    )
-    mock_store.get_request.return_value = req_default_appr
-    res_default = await session._handle_hitl(
-        1,
-        {"prompt": "Authorize"},
-        [],
-        {},
-        TurnContext("random_task", 1, "", ()),
-    )
-    assert res_default == "APPROVED"
-
-    # 2. Request has status="REJECTED" -> must not resolve via resumption branch
-    req_rejected = SimpleNamespace(
-        status="REJECTED",
-        decision_reason="Denied",
-        decision="REJECTED",
-        metadata={"task_id": "random_task"},
-        created_at=100.0,
-        decided_at=105.0,
-    )
-    mock_store.get_request.return_value = req_rejected
-    monkeypatch.setenv("CI", "true")
-    res_rejected = await session._handle_hitl(
-        1,
-        {"prompt": "Authorize"},
-        [],
-        {},
-        TurnContext("random_task", 1, "", ()),
-    )
-    assert "[HITL_UNRESOLVED]" in res_rejected
+    ambient.get_request.assert_not_called()
 
 
 @pytest.mark.asyncio
@@ -464,3 +409,63 @@ async def test_verify_state_parity_delegation(tmp_path):
     )
     assert passed is True
     assert evidence == [{"transition": 1}]
+
+
+@pytest.mark.parametrize("state", [None, [], {}, {"version": 0}, {"version": 2}])
+def test_restore_from_checkpoint_rejects_missing_or_unsupported_composition_before_effects(state):
+    from eval_runner.plugins import PluginManager
+    from eval_runner.session import SessionManager
+
+    session = object.__new__(SessionManager)
+    session.execution = SimpleNamespace()
+    session.resolved_config = SimpleNamespace(config_hash="config")
+    session.plugin_manager = PluginManager(explicit=True).seal().instantiate()
+    restore = MagicMock(wraps=session.plugin_manager.restore)
+    session.plugin_manager.restore = restore
+    with pytest.raises(ValueError, match="^ExecutionCompositionStateRequired$"):
+        session.restore_from_checkpoint({"config_hash": "config", "composition_state": state})
+    restore.assert_not_called()
+
+
+def test_restore_from_checkpoint_accepts_supported_composition_and_restores_random_streams():
+    import json
+    import random
+
+    from eval_runner.plugins import PluginManager
+    from eval_runner.session import SessionManager
+
+    session = object.__new__(SessionManager)
+    session.execution = SimpleNamespace()
+    session.resolved_config = SimpleNamespace(config_hash="config")
+    session.plugin_manager = PluginManager(explicit=True).seal().instantiate()
+    session.rng = random.Random(99)
+    session._node_rngs = {}
+    session.session_metadata = {}
+    original = random.Random(7)
+    node_original = random.Random(13)
+    checkpoint = json.loads(
+        json.dumps(
+            {
+                "config_hash": "config",
+                "turn": 4,
+                "composition_state": {
+                    "version": 1,
+                    "plugins": session.plugin_manager.snapshot(),
+                    "rng": original.getstate(),
+                    "node_rngs": {"task": node_original.getstate()},
+                    "branch_id": "fork-2",
+                    "fork_sequence": 2,
+                    "attempt_number": 3,
+                },
+            }
+        )
+    )
+    assert session.restore_from_checkpoint(checkpoint) is True
+    assert session.rng.getrandbits(64) == original.getrandbits(64)
+    assert session._node_rngs["task"].getrandbits(64) == node_original.getrandbits(64)
+    assert (
+        session.branch_id,
+        session._fork_sequence,
+        session.attempt_number,
+        session.turn_number,
+    ) == ("fork-2", 2, 3, 4)

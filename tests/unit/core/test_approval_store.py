@@ -23,7 +23,6 @@ from eval_runner.reference.approval_store import (
 )
 from eval_runner.reference.inprocess_backend import InProcessExecutionBackend
 from eval_runner.reference.local_run_store import LocalFileRunStore
-from eval_runner.run_lifecycle import RunLifecycleState
 from eval_runner.session_components.approval_manager import SessionApprovalManager
 
 
@@ -850,192 +849,103 @@ class TestSessionApprovalManagerLegacyAndGates:
 
 
 class TestInProcessBackendResumptionGuard:
-    def test_resume_accepts_paused_for_approval(self):
-        import hashlib
+    @pytest.mark.parametrize("warm", [True, False])
+    def test_resume_accepts_paused_for_approval(self, tmp_path, warm):
+        from eval_runner.reference.local_run_store import LocalFileRunStore
+        from tests.approval_fixtures import bound_resume
 
-        from agentv_runtime.canonical import canonical_json_encode
-
-        run_store = MagicMock()
-        run_store.get_lifecycle.return_value = "PAUSED_FOR_APPROVAL"
-        backend = InProcessExecutionBackend(run_store=run_store)
-        run_id = "run_paused_hitl_01"
-        empty_payload_hash = "sha3_256:" + hashlib.sha3_256(canonical_json_encode({})).hexdigest()
-        approved = ApprovalRequest(
-            approval_token="tok_test_resume",
-            run_id=run_id,
-            turn_index=1,
-            outbound_payload_hash=empty_payload_hash,
-            status="APPROVED",
+        binding = bound_resume(
+            tmp_path / "bindings",
+            run_id="paused",
+            state={"status": "PAUSED_FOR_APPROVAL", "scenario_data": {"id": "scenario"}},
         )
-
-        # 1. Active run in PAUSED_FOR_APPROVAL transitions to RUNNING
-        with backend._lock:
-            backend._active_runs[run_id] = {
+        store = LocalFileRunStore(tmp_path / "runs")
+        store.create_run("paused", "scenario")
+        store.update_run_status("paused", "PAUSED_FOR_APPROVAL")
+        backend = InProcessExecutionBackend(
+            run_store=store, approval_store=binding.approvals, checkpoint_store=binding.checkpoints
+        )
+        if warm:
+            backend._active_runs["paused"] = {
                 "status": "PAUSED_FOR_APPROVAL",
-                "scenario_data": {"id": "test_scenario", "metadata": {"name": "Test"}},
-                "resumption_checkpoint": {
-                    "session_state": {
-                        "approval_token": "tok_test_resume",
-                        "action_payload": {},
-                    }
-                },
+                "scenario_data": {"id": "scenario"},
             }
-
-        approval_store = MagicMock()
-        approval_store.get_request.side_effect = lambda token: (
-            approved
-            if token == "tok_test_resume"
-            else ApprovalRequest(
-                approval_token=token,
-                run_id="run_cold_restart",
-                turn_index=1,
-                outbound_payload_hash=empty_payload_hash,
-                status="APPROVED",
-            )
-        )
-        with (
-            patch(
-                "eval_runner.reference.approval_store.get_default_approval_store",
-                return_value=approval_store,
-            ),
-            patch("eval_runner.reference.inprocess_backend.transition_run_lifecycle") as reopen,
-            patch.object(
-                backend, "submit", return_value={"status": "resumed_from_checkpoint"}
-            ) as submit,
-        ):
-            res = backend.resume(run_id=run_id, resumption_token="tok_test_resume")
-        assert res == {"status": "resumed_from_checkpoint"}
-        assert submit.call_args.kwargs["resumption_token"] == "tok_test_resume"
-        reopen.assert_called_once_with(
-            run_id, RunLifecycleState.OPEN, run_store=run_store, context=None
+        with patch.object(backend, "submit", return_value={"status": "delegated"}) as submit:
+            assert backend.resume("paused", resumption_token=binding.request.approval_token) == {
+                "status": "delegated"
+            }
+        assert submit.call_args.kwargs["resumption_checkpoint"] == binding.state
+        assert submit.call_args.kwargs["run_store"] is store
+        assert store.get_lifecycle("paused") == "PAUSED_FOR_APPROVAL"
+        assert (
+            "consumption"
+            not in binding.approvals.get_request(binding.request.approval_token).metadata
         )
 
-        # 2. Resuming with checkpoint invokes submit
-        mock_checkpoint_store = MagicMock()
-        mock_checkpoint_store.load.return_value = {
-            "status": "PAUSED_FOR_APPROVAL",
-            "scenario_data": {"id": "scen_chk", "metadata": {"name": "Test Checkpoint"}},
-            "session_state": {
-                "approval_token": "tok_chk_123",
-                "action_payload": {},
-            },
-        }
-        backend_chk = InProcessExecutionBackend(
-            checkpoint_store=mock_checkpoint_store, run_store=run_store
+    def test_resume_rejects_payload_digest_mismatch_even_for_empty_payload(self, tmp_path):
+        from tests.approval_fixtures import bound_resume
+
+        binding = bound_resume(
+            tmp_path,
+            run_id="empty-payload",
+            digest="sha3_256:" + "0" * 64,
+            state={"scenario_data": {"id": "scenario"}},
         )
-        with (
-            patch(
-                "eval_runner.reference.approval_store.get_default_approval_store",
-                return_value=approval_store,
-            ),
-            patch(
-                "eval_runner.reference.inprocess_backend.transition_run_lifecycle"
-            ) as reopen_checkpoint,
-        ):
-            with patch.object(backend_chk, "submit") as mock_submit:
-                mock_submit.return_value = {"status": "resumed_from_checkpoint"}
-                res_chk = backend_chk.resume(
-                    run_id="run_cold_restart", resumption_token="tok_chk_123"
+        store = MagicMock()
+        store.get_lifecycle.return_value = "PAUSED_FOR_APPROVAL"
+        backend = InProcessExecutionBackend(
+            run_store=store, approval_store=binding.approvals, checkpoint_store=binding.checkpoints
+        )
+        with patch.object(backend, "submit") as submit:
+            with pytest.raises(PermissionError, match="ApprovalPayloadMismatch"):
+                backend.resume("empty-payload", resumption_token=binding.request.approval_token)
+            submit.assert_not_called()
+        assert (
+            "consumption"
+            not in binding.approvals.get_request(binding.request.approval_token).metadata
+        )
+
+    @pytest.mark.parametrize(
+        ("field", "value", "error"),
+        [
+            ("manifest_id", "foreign", "ApprovalCheckpointManifestMismatch"),
+            ("scope_digest", "foreign", "ApprovalCheckpointScopeMismatch"),
+        ],
+    )
+    def test_resume_rejects_checkpoint_manifest_and_scope_mismatch(
+        self, tmp_path, field, value, error
+    ):
+        from agentv_runtime.scope import ScopeToken
+        from tests.approval_fixtures import bound_resume
+
+        scope = ScopeToken.from_tags(
+            {
+                "org_id": "org",
+                "tenant_id": "tenant",
+                "workspace_id": "workspace",
+                "active_environment": "test",
+            }
+        )
+        binding = bound_resume(tmp_path, run_id="bound", scope=scope)
+        binding.state[field] = value
+        binding.checkpoints.save("bound", "checkpoint", binding.state)
+        store = MagicMock()
+        store.get_lifecycle.return_value = "PAUSED_FOR_APPROVAL"
+        backend = InProcessExecutionBackend(
+            run_store=store, approval_store=binding.approvals, checkpoint_store=binding.checkpoints
+        )
+        with patch.object(backend, "submit") as submit:
+            with pytest.raises(PermissionError, match=error):
+                backend.resume(
+                    "bound", resumption_token=binding.request.approval_token, context=scope.tags
                 )
-                assert res_chk == {"status": "resumed_from_checkpoint"}
-                mock_submit.assert_called_once()
-                assert mock_submit.call_args[1]["resumption_token"] == "tok_chk_123"
-                reopen_checkpoint.assert_called_once_with(
-                    "run_cold_restart", RunLifecycleState.OPEN, run_store=run_store, context=None
-                )
-
-    def test_resume_rejects_payload_digest_mismatch_even_for_empty_payload(self):
-        import hashlib
-
-        run_store = MagicMock()
-        run_store.get_lifecycle.return_value = "PAUSED_FOR_APPROVAL"
-        backend = InProcessExecutionBackend(run_store=run_store)
-        run_id = "run_payload_tamper"
-        # Approved record expects payload hash for {"action": "approved_val"}
-        expected_hash = hashlib.sha3_256(
-            str(sorted({"action": "approved_val"}.items())).encode()
-        ).hexdigest()
-        approved = ApprovalRequest(
-            approval_token="tok_payload_check",
-            run_id=run_id,
-            turn_index=1,
-            outbound_payload_hash=expected_hash,
-            status="APPROVED",
+            submit.assert_not_called()
+        assert (
+            "consumption"
+            not in binding.approvals.get_request(
+                binding.request.approval_token, scope=scope
+            ).metadata
         )
-        # Checkpoint contains empty payload {} (or tampered payload)
-        with backend._lock:
-            backend._active_runs[run_id] = {
-                "status": "PAUSED_FOR_APPROVAL",
-                "scenario_data": {"id": "test_scenario"},
-                "resumption_checkpoint": {
-                    "session_state": {
-                        "approval_token": "tok_payload_check",
-                        "action_payload": {},  # empty payload must not bypass verification!
-                    }
-                },
-            }
-        approval_store = MagicMock()
-        approval_store.get_request.return_value = approved
-        with patch(
-            "eval_runner.reference.approval_store.get_default_approval_store",
-            return_value=approval_store,
-        ):
-            with pytest.raises(PermissionError, match="approval payload binding is invalid"):
-                backend.resume(run_id=run_id, resumption_token="tok_payload_check")
-
-    def test_resume_rejects_checkpoint_manifest_and_scope_mismatch(self):
-        import hashlib
-
-        run_store = MagicMock()
-        run_store.get_lifecycle.return_value = "PAUSED_FOR_APPROVAL"
-        backend = InProcessExecutionBackend(run_store=run_store)
-        run_id = "run_scope_tamper"
-        approved = ApprovalRequest(
-            approval_token="tok_scope_check",
-            run_id=run_id,
-            turn_index=1,
-            outbound_payload_hash=hashlib.sha3_256(b"{}").hexdigest(),
-            manifest_id="manifest_orig",
-            scope_digest="sha3:scope_orig",
-            status="APPROVED",
-        )
-        # 1. Manifest mismatch
-        with backend._lock:
-            backend._active_runs[run_id] = {
-                "status": "PAUSED_FOR_APPROVAL",
-                "scenario_data": {"id": "test_scenario"},
-                "resumption_checkpoint": {
-                    "session_state": {
-                        "approval_token": "tok_scope_check",
-                        "action_payload": {},
-                        "manifest_id": "manifest_tampered",
-                        "scope_digest": "sha3:scope_orig",
-                    }
-                },
-            }
-        approval_store = MagicMock()
-        approval_store.get_request.return_value = approved
-        with patch(
-            "eval_runner.reference.approval_store.get_default_approval_store",
-            return_value=approval_store,
-        ):
-            with pytest.raises(PermissionError, match="approval manifest binding mismatch"):
-                backend.resume(run_id=run_id, resumption_token="tok_scope_check")
-
-        # 2. Scope digest mismatch
-        with backend._lock:
-            backend._active_runs[run_id]["resumption_checkpoint"]["session_state"][
-                "manifest_id"
-            ] = "manifest_orig"
-            backend._active_runs[run_id]["resumption_checkpoint"]["session_state"][
-                "scope_digest"
-            ] = "sha3:scope_tampered"
-        with patch(
-            "eval_runner.reference.approval_store.get_default_approval_store",
-            return_value=approval_store,
-        ):
-            with pytest.raises(PermissionError, match="approval scope binding mismatch"):
-                backend.resume(run_id=run_id, resumption_token="tok_scope_check")
 
     def test_resume_enforces_authoritative_provider_approval_gating(self):
         # Provider lifecycle is PAUSED_FOR_APPROVAL, even if checkpoint status claims "PAUSED"

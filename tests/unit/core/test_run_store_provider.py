@@ -402,59 +402,45 @@ def test_unbound_flight_recorder_fails_closed_when_event_is_recorded(tmp_path, m
 
 
 def test_inprocess_resume_uses_owned_provider_and_never_re_resolves_global(tmp_path):
+    from unittest.mock import patch
 
-    from agentv_runtime.interfaces import ApprovalRequest
     from eval_runner.reference.inprocess_backend import InProcessExecutionBackend
-    from eval_runner.runtime_services import resolve_approval_store
+    from tests.approval_fixtures import bound_resume
 
+    run_id = "backend-provider-affinity"
     provider_a = LocalFileRunStore(tmp_path / "provider-a")
     provider_b = LocalFileRunStore(tmp_path / "provider-b")
-    run_id = "backend-provider-affinity"
     provider_a.create_run(run_id, "scenario-a")
     transition_run_lifecycle(run_id, RunLifecycleState.PAUSED_FOR_APPROVAL, run_store=provider_a)
-    backend = InProcessExecutionBackend(run_store=provider_a)
+    binding = bound_resume(
+        tmp_path / "bindings", run_id=run_id, state={"scenario_data": {"id": "scenario-a"}}
+    )
+    backend = InProcessExecutionBackend(
+        run_store=provider_a, approval_store=binding.approvals, checkpoint_store=binding.checkpoints
+    )
     backend._active_runs[run_id] = {"status": "PAUSED", "scenario_data": {"id": "scenario-a"}}
     set_active_run_storage_provider(provider_b)
-
-    # In-memory "PAUSED" status cannot bypass provider's authoritative PAUSED_FOR_APPROVAL
     with pytest.raises(PermissionError, match="approval-gated checkpoint requires a token"):
         backend.resume(run_id)
-
-    import hashlib
-
-    from agentv_runtime.canonical import canonical_json_encode
-
-    action_payload = {"tool": "noop", "params": {}}
-    payload_digest = hashlib.sha3_256(canonical_json_encode(action_payload)).hexdigest()
-    canonical_hash = f"sha3_256:{payload_digest}"
-
-    token = "approved-token-affinity"
-    backend.checkpoint_store.save(
-        run_id,
-        "chk-affinity",
-        {
-            "session_state": {
-                "approval_token": token,
-                "status": "PAUSED",
-                "action_payload": action_payload,
-            }
-        },
+    with (
+        patch.object(backend, "submit", return_value={"delegated": True}) as submit,
+        patch(
+            "eval_runner.runtime_services.resolve_run_store",
+            side_effect=AssertionError("ambient provider lookup"),
+        ),
+    ):
+        assert backend.resume(run_id, resumption_token=binding.request.approval_token) == {
+            "delegated": True
+        }
+    assert submit.call_args.kwargs["run_store"] is provider_a
+    assert (
+        get_run_lifecycle_state(run_id, run_store=provider_a)
+        == RunLifecycleState.PAUSED_FOR_APPROVAL
     )
-    resolve_approval_store().create_request(
-        ApprovalRequest(
-            approval_token=token,
-            run_id=run_id,
-            checkpoint_id="chk-affinity",
-            status="APPROVED",
-            outbound_payload_hash=canonical_hash,
-            action_payload=action_payload,
-        )
-    )
-
-    backend.resume(run_id, resumption_token=token, background=True)
-
-    assert get_run_lifecycle_state(run_id, run_store=provider_a) == RunLifecycleState.OPEN
     assert provider_b.get_run(run_id) is None
+    assert (
+        "consumption" not in binding.approvals.get_request(binding.request.approval_token).metadata
+    )
 
 
 def test_inprocess_resume_without_owned_provider_fails_closed(tmp_path):

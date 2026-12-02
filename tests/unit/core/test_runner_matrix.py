@@ -1438,10 +1438,23 @@ async def test_runner_vault_collision_and_resumption_lifecycle(tmp_path, monkeyp
         new_callable=AsyncMock,
         return_value=[{"workflow_verdict": {"status": "COMPLETED"}}],
     ):
+        from tests.approval_fixtures import bound_resume
+
+        binding = bound_resume(
+            tmp_path / "resume-bindings",
+            run_id="active_resume_run",
+            token="test_resume_token",
+            manifest="man_active_resume_run",
+            scenario_hash=compute_scenario_hash(scenario),
+        )
+        runner.set_dependency_graph(
+            approval_store=binding.approvals, checkpoint_store=binding.checkpoints
+        )
         res_resume = await runner.run(
             scenario,
             run_id="active_resume_run",
             resumption_token="test_resume_token",
+            resumption_checkpoint=binding.state,
         )
         assert res_resume is not None
         assert res_resume.metadata.get("execution_mode") == "hybrid"

@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 from cryptography.hazmat.primitives import serialization
@@ -907,260 +907,58 @@ class TestInProcessExecutionBackend:
         backend._threads[run_id_bg_fail].join(timeout=2.0)
         assert backend.status(run_id_bg_fail)["status"] == "FAILED"
 
-    def test_inprocess_backend_resume_approval_gated_validation_errors(self, monkeypatch, tmp_path):
-        import hashlib
-        from unittest.mock import MagicMock
+    @pytest.mark.parametrize(
+        ("field", "value", "error"),
+        [
+            ("evaluation_run_id", "foreign", "ApprovalCheckpointRunMismatch"),
+            ("approval_token", "foreign", "ApprovalCheckpointTokenMismatch"),
+            ("task_id", "foreign", "ApprovalCheckpointTaskMismatch"),
+            ("manifest_id", None, "ApprovalCheckpointManifestMismatch"),
+            ("scope_digest", "foreign", "ApprovalCheckpointScopeMismatch"),
+            ("action_payload", {"amount": 200}, "ApprovalActionPayloadMismatch"),
+        ],
+    )
+    @pytest.mark.parametrize("force_recovery", [False, True])
+    def test_inprocess_backend_resume_approval_gated_validation_errors(
+        self, tmp_path, field, value, error, force_recovery
+    ):
+        from agentv_runtime.scope import ScopeToken
+        from tests.approval_fixtures import bound_resume
 
-        import eval_runner.runner as runner
-        from eval_runner.interfaces.approval import ApprovalRequest
-        from eval_runner.reference.approval_store import get_default_approval_store
-
-        monkeypatch.setattr(runner, "run_scenario", lambda *a, **kw: {"status": "resumed_ok"})
-
-        run_id = "run-resume-val-001"
-        run_store = LocalFileRunStore(tmp_path / "runs")
-        run_store.create_run(run_id, "s1")
-        run_store.update_run_status(run_id, "PAUSED_FOR_APPROVAL")
-        backend = InProcessExecutionBackend(run_store=run_store)
-
-        # 1. Approval-gated status without resumption_token raises PermissionError
-        backend._active_runs[run_id] = {
-            "run_id": run_id,
-            "status": "PAUSED_FOR_APPROVAL",
-            "scenario_data": {"id": "s1"},
-        }
-        with pytest.raises(PermissionError, match="approval-gated checkpoint requires a token"):
-            backend.resume(run_id, resumption_token=None)
-
-        # 2. Invalid state without force_recovery raises RuntimeError
-        backend._active_runs[run_id]["status"] = "CORRUPT_STATE"
-        with pytest.raises(RuntimeError, match="invalid state 'CORRUPT_STATE'"):
-            backend.resume(run_id, resumption_token="tok1")
-
-        # 3. Requires approval: token not authoritatively approved raises PermissionError
-        backend._active_runs[run_id]["status"] = "PAUSED_FOR_APPROVAL"
-        with pytest.raises(PermissionError, match="approval has not been authoritatively approved"):
-            backend.resume(run_id, resumption_token="tok_unapproved")
-
-        # Setup mock approved request
-        mock_req = ApprovalRequest(
-            approval_token="tok_appr",
-            run_id=run_id,
-            turn_index=1,
-            outbound_payload_hash="wrong_hash",
-            status="APPROVED",
-            checkpoint_id="chk_ref_999",
-        )
-        store = get_default_approval_store()
-        store.create_request(mock_req)
-
-        # 4. Checkpoint is unavailable
-        mock_chk_store = MagicMock()
-        mock_chk_store.load.return_value = None
-        backend._checkpoint_store = mock_chk_store
-
-        with pytest.raises(PermissionError, match="approval checkpoint is unavailable"):
-            backend.resume(run_id, resumption_token="tok_appr")
-
-        # 5. Token does not bind to checkpoint
-        mock_chk_store.load.return_value = {
-            "session_state": {
-                "approval_token": "different_tok",
-                "action_payload": {"amount": 100},
+        scope = ScopeToken.from_tags(
+            {
+                "org_id": "org",
+                "tenant_id": "tenant",
+                "workspace_id": "workspace",
+                "active_environment": "test",
             }
-        }
-        with pytest.raises(PermissionError, match="approval token does not bind to checkpoint"):
-            backend.resume(run_id, resumption_token="tok_appr")
-
-        # 6. Payload binding mismatch
-        mock_chk_store.load.return_value = {
-            "session_state": {
-                "approval_token": "tok_appr",
-                "action_payload": {"amount": 100},
-            }
-        }
-        with pytest.raises(PermissionError, match="approval payload binding is invalid"):
-            backend.resume(run_id, resumption_token="tok_appr")
-
-        # 7. Checkpoint has expected_token but resumption_token is None while status is PAUSED
-        mock_chk_store.load.return_value = {
-            "session_state": {
-                "approval_token": "tok_needed",
-            },
-            "status": "PAUSED",
-        }
-        backend._active_runs[run_id]["status"] = "PAUSED"
-        with pytest.raises(PermissionError, match="approval-gated checkpoint requires a token"):
-            backend.resume(run_id, resumption_token=None, force_recovery=True)
-
-        # 8. Successful approval resumption with matching canonical RFC 8785 payload hash
-        from agentv_runtime.canonical import canonical_json_encode
-
-        valid_hash = hashlib.sha3_256(canonical_json_encode({"amount": 100})).hexdigest()
-        valid_req = ApprovalRequest(
-            approval_token="tok_valid",
-            run_id=run_id,
-            turn_index=1,
-            outbound_payload_hash=valid_hash,
-            status="APPROVED",
-            checkpoint_id="chk_ref_valid",
         )
-        store.create_request(valid_req)
-        mock_chk_store.load.return_value = {
-            "session_state": {
-                "approval_token": "tok_valid",
-                "action_payload": {"amount": 100},
-            },
-            "scenario_data": {"id": "s_valid"},
-        }
-        res_approved = backend.resume(run_id, resumption_token="tok_valid", force_recovery=True)
-        assert res_approved == {"status": "resumed_ok"}
-
-        # 8a. Approval requires manifest_id, but checkpoint omits it
-        valid_with_man = ApprovalRequest(
-            approval_token="tok_man_check",
-            run_id=run_id,
-            turn_index=1,
-            outbound_payload_hash=valid_hash,
-            status="APPROVED",
-            checkpoint_id="chk_man",
-            manifest_id="man_expected_001",
+        binding = bound_resume(tmp_path, run_id="bound", scope=scope, payload={"amount": 100})
+        binding.state[field] = value
+        binding.checkpoints.save("bound", "checkpoint", binding.state)
+        provider = MagicMock()
+        provider.get_lifecycle.return_value = "PAUSED_FOR_APPROVAL"
+        backend = InProcessExecutionBackend(
+            run_store=provider,
+            approval_store=binding.approvals,
+            checkpoint_store=binding.checkpoints,
         )
-        store.create_request(valid_with_man)
-        mock_chk_store.load.return_value = {
-            "session_state": {
-                "approval_token": "tok_man_check",
-                "action_payload": {"amount": 100},
-                # missing manifest_id
-            },
-            "scenario_data": {"id": "s_valid"},
-        }
-        with pytest.raises(PermissionError, match="checkpoint manifest_id missing or mismatched"):
-            backend.resume(run_id, resumption_token="tok_man_check", force_recovery=True)
-
-        # 8b. Approval requires scope_digest, but checkpoint omits it
-        valid_with_scope = ApprovalRequest(
-            approval_token="tok_scope_check",
-            run_id=run_id,
-            turn_index=1,
-            outbound_payload_hash=valid_hash,
-            status="APPROVED",
-            checkpoint_id="chk_scope",
-            scope_digest="sha3_256:scope_expected",
-        )
-        store.create_request(valid_with_scope)
-        mock_chk_store.load.return_value = {
-            "session_state": {
-                "approval_token": "tok_scope_check",
-                "action_payload": {"amount": 100},
-                # missing scope_digest
-            },
-            "scenario_data": {"id": "s_valid"},
-        }
-        with pytest.raises(PermissionError, match="checkpoint scope_digest missing or mismatched"):
-            backend.resume(run_id, resumption_token="tok_scope_check", force_recovery=True)
-
-        # 8c. Canonical JSON digest matches across nested dicts and reordered keys
-        nested_payload_a = {"b": 2, "a": {"z": 9, "y": 8}, "utf": "こんにちは"}
-        nested_payload_b = {"a": {"y": 8, "z": 9}, "b": 2, "utf": "こんにちは"}
-        canonical_hash = hashlib.sha3_256(canonical_json_encode(nested_payload_a)).hexdigest()
+        with patch.object(backend, "submit") as submit:
+            with pytest.raises(PermissionError, match=error):
+                backend.resume(
+                    "bound",
+                    resumption_token=binding.request.approval_token,
+                    context=scope.tags,
+                    force_recovery=force_recovery,
+                )
+            submit.assert_not_called()
+        provider.update_run_status.assert_not_called()
         assert (
-            hashlib.sha3_256(canonical_json_encode(nested_payload_b)).hexdigest() == canonical_hash
+            "consumption"
+            not in binding.approvals.get_request(
+                binding.request.approval_token, scope=scope
+            ).metadata
         )
-
-        req_canonical = ApprovalRequest(
-            approval_token="tok_canonical",
-            run_id=run_id,
-            turn_index=1,
-            outbound_payload_hash=f"sha3_256:{canonical_hash}",
-            status="APPROVED",
-            checkpoint_id="chk_canonical",
-        )
-        store.create_request(req_canonical)
-        mock_chk_store.load.return_value = {
-            "session_state": {
-                "approval_token": "tok_canonical",
-                "action_payload": nested_payload_b,
-            },
-            "scenario_data": {"id": "s_valid"},
-        }
-        res_canon = backend.resume(run_id, resumption_token="tok_canonical", force_recovery=True)
-        assert res_canon["status"] == "resumed_ok"
-
-        # Non-canonical digests cannot be authorized by a checkpoint profile.
-        legacy_hash = hashlib.sha3_256(
-            str(sorted({"z": 1, "a": 2}.items())).encode("utf-8")
-        ).hexdigest()
-        req_legacy = ApprovalRequest(
-            approval_token="tok_legacy",
-            run_id=run_id,
-            turn_index=1,
-            outbound_payload_hash=legacy_hash,
-            status="APPROVED",
-            checkpoint_id="chk_legacy",
-        )
-        store.create_request(req_legacy)
-        # Without legacy profile: fails closed because legacy format
-        # differs from RFC 8785 canonical JSON
-        mock_chk_store.load.return_value = {
-            "session_state": {
-                "approval_token": "tok_legacy",
-                "action_payload": {"z": 1, "a": 2},
-            },
-            "scenario_data": {"id": "s_valid"},
-        }
-        with pytest.raises(PermissionError, match="approval payload binding is invalid"):
-            backend.resume(run_id, resumption_token="tok_legacy", force_recovery=True)
-
-        # Caller-controlled profile fields cannot change the digest algorithm.
-        mock_chk_store.load.return_value = {
-            "session_state": {
-                "approval_token": "tok_legacy",
-                "action_payload": {"z": 1, "a": 2},
-                "profile": "legacy",
-            },
-            "scenario_data": {"id": "s_valid"},
-        }
-        with pytest.raises(PermissionError, match="approval payload binding is invalid"):
-            backend.resume(run_id, resumption_token="tok_legacy", force_recovery=True)
-
-        # Approval without checkpoint_id still binds an empty action payload.
-        run_id_no_chk = "run-resume-no-chk-001"
-        run_store.create_run(run_id_no_chk, "s_no_chk")
-        valid_no_chk = ApprovalRequest(
-            approval_token="tok_no_chk",
-            run_id=run_id_no_chk,
-            turn_index=1,
-            outbound_payload_hash="sha3_256:"
-            + hashlib.sha3_256(canonical_json_encode({})).hexdigest(),
-            status="APPROVED",
-            checkpoint_id=None,
-        )
-        store.create_request(valid_no_chk)
-        mock_chk_store.load.return_value = {
-            "session_state": {"approval_token": "tok_no_chk", "action_payload": {}},
-            "scenario_data": {"id": "s_no_chk"},
-        }
-        backend._active_runs[run_id_no_chk] = {
-            "run_id": run_id_no_chk,
-            "status": "PAUSED",
-            "scenario_data": {"id": "s_no_chk"},
-        }
-        res_no_chk = backend.resume(
-            run_id_no_chk, resumption_token="tok_no_chk", force_recovery=True
-        )
-        assert res_no_chk == {"status": "resumed_ok"}
-
-        # 10. Fail-closed on provider lifecycle query error
-        failing_provider = MagicMock()
-        failing_provider.get_lifecycle.side_effect = OSError("Storage connection dropped")
-        backend_failing_prov = InProcessExecutionBackend(run_store=failing_provider)
-        with pytest.raises(RuntimeError, match="authoritative provider lifecycle query failed"):
-            backend_failing_prov.resume(run_id)
-        failing_provider.get_lifecycle.side_effect = OSError("Storage connection dropped")
-        backend_failing_prov = InProcessExecutionBackend(run_store=failing_provider)
-        with pytest.raises(RuntimeError, match="authoritative provider lifecycle query failed"):
-            backend_failing_prov.resume(run_id)
 
     def test_inprocess_backend_resume_manifest_and_metadata_recovery(self, tmp_path, monkeypatch):
         import eval_runner.runner as runner
@@ -1962,9 +1760,11 @@ class TestAuthAndCatalogExtraBranches:
             "status": "PAUSED",
             "scenario_data": {"id": "scen_active", "metadata": {"name": "Active"}},
         }
-        res = backend.resume(run_id, background=False)
-        assert res is not None
+        with pytest.raises(RuntimeError, match="Provider ownership is unavailable"):
+            backend.resume(run_id, background=False)
 
+        # Cold resume explicitly reconstructs its owned provider and approval bindings.
+        backend = InProcessExecutionBackend(run_store=LocalFileRunStore(Path(config.RUN_LOG_DIR)))
         # Resume with checkpoint dict and background=False
         run_id_chk = f"run-chk-resume-{uuid4().hex}"
         checkpoint_scenario = {
@@ -1995,7 +1795,7 @@ class TestAuthAndCatalogExtraBranches:
 
         backend._run_store.update_run_status(
             run_id_chk,
-            "PAUSED",
+            "PAUSED_FOR_APPROVAL",
             details={
                 "evidence_capture": {
                     "complete": False,
@@ -2006,15 +1806,27 @@ class TestAuthAndCatalogExtraBranches:
                 }
             },
         )
-        chk_dict = {
-            "scenario_data": checkpoint_scenario,
-            "checkpoint_id": "c1",
-        }
-        mock_chk_store = MagicMock()
-        mock_chk_store.load.return_value = chk_dict
-        backend._checkpoint_store = mock_chk_store
-        res_chk = backend.resume(run_id_chk, background=False)
+        from tests.approval_fixtures import bound_resume
+
+        binding = bound_resume(
+            tmp_path / "checkpoint-authorization",
+            run_id=run_id_chk,
+            manifest=checkpoint_manifest.manifest_id,
+            scenario_hash=compute_scenario_hash(checkpoint_scenario),
+            state={"scenario_data": checkpoint_scenario},
+        )
+        backend = InProcessExecutionBackend(
+            run_store=backend._run_store,
+            approval_store=binding.approvals,
+            checkpoint_store=binding.checkpoints,
+        )
+        res_chk = backend.resume(
+            run_id_chk, resumption_token=binding.request.approval_token, background=False
+        )
         assert res_chk is not None
+        assert binding.approvals.get_request(binding.request.approval_token).metadata[
+            "consumption"
+        ]["authorization_id"]
 
     def test_local_artifact_store_sealed_overwrite(self, tmp_path):
         from eval_runner.reference.local_artifact import LocalFileArtifactStore

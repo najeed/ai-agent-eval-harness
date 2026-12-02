@@ -955,7 +955,11 @@ def test_inprocess_backend_passes_dependencies_to_runner_callable():
 
     assert res["status"] == "success"
     assert captured_kwargs.get("policy_evaluator") is mock_policy
-    assert captured_kwargs.get("execution_backend") is backend
+    invocation_backend = captured_kwargs["execution_backend"]
+    assert isinstance(invocation_backend, InProcessExecutionBackend)
+    assert invocation_backend is not backend
+    backend._policy_evaluator = MagicMock(spec=PolicyEvaluator)
+    assert invocation_backend._policy_evaluator is mock_policy
 
 
 def test_agentv_runtime_metadata_and_exports():

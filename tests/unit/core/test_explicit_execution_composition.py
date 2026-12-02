@@ -367,21 +367,31 @@ async def test_checkpoint_resume_reconstructs_plugins_rng_and_attempts_in_fresh_
         session = next(
             p.context for p in reversed(instances) if hasattr(p.context, "plugin_manager")
         )
-        state = session._execution_checkpoint_state()
-        session.save_checkpoint()
+        request = session.approval_manager.create_durable_request(
+            turn_index=0, action_payload={"operation": "reviewed"}, metadata={"task_id": "reply"}
+        )
+        state = executing.checkpoint_store.load("resumable", request.checkpoint_id)
         checkpoint_path.write_text(json.dumps(state), encoding="utf-8")
         transition_run_lifecycle(
             "resumable", RunLifecycleState.PAUSED_FOR_APPROVAL, run_store=store
         )
-        raise RunSuspendedForApproval("resumable", "reply", "controlled-token", checkpoint=state)
+        raise RunSuspendedForApproval(
+            "resumable", "reply", request.approval_token, checkpoint=state
+        )
 
     executing, store = runner(tmp_path, suspend, instances)
     executing.checkpoint_store = SQLiteCheckpointStore(db_path=str(tmp_path / "checkpoints.db"))
+    from eval_runner.reference.approval_store import SQLiteApprovalStore
+
+    executing.approval_store = SQLiteApprovalStore(db_path=tmp_path / "approvals.db")
     args = arguments(path, "resumable", 73)
     assert await handle_run(args, runner=executing) == 0
     prefix = store.get_events("resumable", limit=100000)
     assert prefix and all(p.closed for p in instances)
     state = json.loads(checkpoint_path.read_text(encoding="utf-8"))
+    executing.approval_store.resolve_request(
+        state["approval_token"], "APPROVED", decided_by="reviewer"
+    )
     assert state["composition_state"]["plugins"]["plugins"]["counter"]["state"]["count"] == 1
 
     # Reject incompatible state before reopening the durable prefix or appending events.
@@ -409,6 +419,10 @@ async def invoke(payload, endpoint, *, turn_ctx, **kwargs):
     draws.append(turn_ctx.rng.getrandbits(32))
     return {'action': 'final_answer', 'summary': 'ok', 'message': 'ok'}
 executing, store = m.runner(root, invoke, instances)
+from eval_runner.reference.approval_store import SQLiteApprovalStore
+from eval_runner.reference.sqlite_checkpoint import SQLiteCheckpointStore
+executing.approval_store = SQLiteApprovalStore(db_path=root / 'approvals.db')
+executing.checkpoint_store = SQLiteCheckpointStore(db_path=str(root / 'checkpoints.db'))
 state = json.loads((root / 'checkpoint.json').read_text(encoding='utf-8'))
 scenario = json.loads((root / 'scenario.json').read_text(encoding='utf-8'))
 result = asyncio.run(executing.run(scenario, attempts=2, run_id='resumable', seed=73,

@@ -772,10 +772,9 @@ def test_resolve_durable_request_approval_lifecycle_and_hooks(
             decision_reason="Verified valid",
         )
         assert resolved.status == "APPROVED"
-        mock_bind.assert_called_once_with(
-            "run_resolve_01", mock_run_store, context={"tenant": "prod"}
-        )
-        mock_trans.assert_called_once()
+        mock_bind.assert_not_called()
+        mock_trans.assert_not_called()
+        assert "consumption" not in resolved.metadata
 
     # 3. get_durable_request and list_durable_pending with and without explicit scope
     assert mgr.get_durable_request(req.approval_token) is not None
@@ -934,5 +933,5 @@ def test_approval_manager_uncovered_branches(tmp_path: Path, monkeypatch: pytest
         run_id="run_plug_miss", approval_store=store, plugin_manager=mock_plug
     )
     # Store does not have non-existent-token
-    with pytest.raises(KeyError):
+    with pytest.raises(PermissionError, match="Approval resolution ownership mismatch"):
         mgr_plug_missing.resolve_durable_request("non-existent-token", decision="APPROVED")

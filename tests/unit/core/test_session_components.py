@@ -490,7 +490,7 @@ async def test_session_approval_manager_extended_branches(tmp_path, monkeypatch)
         json.dumps(rec_wrong)
     )
     app_mgr_wrong = SessionApprovalManager(run_id="run-ext-wrong", run_store=store)
-    with pytest.raises(ApprovalBoundaryRejected, match="Approval capture ownership mismatch"):
+    with pytest.raises(ApprovalBoundaryRejected, match="Approval resolution ownership mismatch"):
         app_mgr_wrong.resolve_durable_request(app.approval_token, "APPROVED")
 
     # Resume capture and finalize resolution
@@ -498,8 +498,9 @@ async def test_session_approval_manager_extended_branches(tmp_path, monkeypatch)
         app.approval_token, "APPROVED", decided_by="auditor"
     )
     assert res_app.status == "APPROVED"
-    assert mock_capture_bus.resume_capture.called
-    assert mock_capture_bus.finalize_capture.called
+    mock_capture_bus.resume_capture.assert_not_called()
+    mock_capture_bus.finalize_capture.assert_not_called()
+    assert "consumption" not in res_app.metadata
 
     # Already resolved branch (line 458) where store returns resolved request
     monkeypatch.setattr(app_mgr_cap.approval_store, "resolve_request", lambda **kwargs: res_app)
@@ -527,8 +528,10 @@ async def test_session_approval_manager_extended_branches(tmp_path, monkeypatch)
     store.create_run("run-ext-004", "checkpoint-test")
     app_mgr_bus = SessionApprovalManager(run_id="run-ext-004", run_store=store, event_bus=mock_bus)
     app_bus = app_mgr_bus.create_durable_request(turn_index=1, action_payload={})
-    with pytest.raises(EvidenceDeliveryError):
-        app_mgr_bus.resolve_durable_request(app_bus.approval_token, "REJECTED")
+    calls_before = mock_bus.emit.call_count
+    rejected = app_mgr_bus.resolve_durable_request(app_bus.approval_token, "REJECTED")
+    assert rejected.status == "REJECTED"
+    assert mock_bus.emit.call_count == calls_before
 
     # wait_for_durable_resolution branches (lines 531-545)
     # Token unavailable -> LookupError

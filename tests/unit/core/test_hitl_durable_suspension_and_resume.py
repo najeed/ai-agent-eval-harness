@@ -339,18 +339,33 @@ async def test_runner_resumption_preserves_manifest_and_completes(
     # Setup approval store with approved request
     approval_store = FileApprovalStore(base_dir=tmp_path / ".agentv" / "approvals")
     token = "tok-resume-123"
+    checkpoints = SQLiteCheckpointStore(db_path=str(tmp_path / "checkpoints.db"))
+    checkpoint = {
+        "evaluation_run_id": run_id,
+        "task_id": "node_1",
+        "approval_token": token,
+        "action_payload": {},
+        "manifest_id": manifest.manifest_id,
+        "scenario_version_id": compute_scenario_hash(scenario),
+    }
+    checkpoints.save(run_id, "reviewed-checkpoint", checkpoint)
     approval_store.create_request(
         ApprovalRequest(
             approval_token=token,
             run_id=run_id,
             turn_index=1,
-            outbound_payload_hash="sha256:mock",
+            outbound_payload_hash="sha3_256:"
+            + hashlib.sha3_256(canonical_json_encode({})).hexdigest(),
+            checkpoint_id="reviewed-checkpoint",
+            manifest_id=manifest.manifest_id,
             status="APPROVED",
             metadata={"task_id": "node_1", "org_id": "org_test"},
         )
     )
 
-    runner = DefaultRunner(run_store=store)
+    runner = DefaultRunner(
+        run_store=store, checkpoint_store=checkpoints, approval_store=approval_store
+    )
 
     patch_store = patch(
         "eval_runner.reference.approval_store.get_default_approval_store",
@@ -484,6 +499,10 @@ async def test_cold_restart_hitl_bridge(tmp_path: Path):
             "scenario_data": scenario,
             "turn_number": 1,
             "session_state": {
+                "evaluation_run_id": run_id,
+                "task_id": "step_1",
+                "manifest_id": manifest.manifest_id,
+                "scenario_version_id": compute_scenario_hash(scenario),
                 "status": "PAUSED_FOR_APPROVAL",
                 "approval_token": token,
                 "action_payload": action_payload,
@@ -501,6 +520,7 @@ async def test_cold_restart_hitl_bridge(tmp_path: Path):
             + hashlib.sha3_256(canonical_json_encode(action_payload)).hexdigest(),
             action_payload=action_payload,
             checkpoint_id="checkpoint_turn_1",
+            manifest_id=manifest.manifest_id,
             status="APPROVED",
             metadata={"org_id": "org_corp_fin", "task_id": "step_1"},
         )
@@ -530,7 +550,9 @@ async def test_cold_restart_hitl_bridge(tmp_path: Path):
     )
 
     # Initialize a cold backend with zero in-memory state
-    backend = InProcessExecutionBackend(checkpoint_store=chk_store, run_store=run_store)
+    backend = InProcessExecutionBackend(
+        checkpoint_store=chk_store, approval_store=approval_store, run_store=run_store
+    )
     assert run_id not in backend._active_runs
 
     status = backend.status(run_id)
@@ -556,12 +578,12 @@ async def test_cold_restart_hitl_bridge(tmp_path: Path):
 @pytest.mark.parametrize(
     ("defect", "message"),
     [
-        ("missing_hash", "requires non-empty outbound_payload_hash"),
-        ("blank_hash", "requires non-empty outbound_payload_hash"),
-        ("missing_payload", "action_payload missing or invalid"),
-        ("invalid_payload", "action_payload missing or invalid"),
-        ("changed_payload", "approval payload binding is invalid"),
-        ("noncanonical_hash", "approval payload binding is invalid"),
+        ("missing_hash", "ApprovalPayloadMismatch"),
+        ("blank_hash", "ApprovalPayloadMismatch"),
+        ("missing_payload", "ApprovalCheckpointPayloadMissing"),
+        ("invalid_payload", "ApprovalCheckpointPayloadMissing"),
+        ("changed_payload", "ApprovalPayloadMismatch"),
+        ("noncanonical_hash", "ApprovalPayloadMismatch"),
     ],
 )
 def test_cold_approval_resume_rejects_unbound_payload_before_execution(
@@ -571,7 +593,13 @@ def test_cold_approval_resume_rejects_unbound_payload_before_execution(
     token = "approved-payload-token"
     payload = {"amount": 50000, "destination": {"account": "approved"}}
     expected_hash = "sha3_256:" + hashlib.sha3_256(canonical_json_encode(payload)).hexdigest()
-    checkpoint_state = {"approval_token": token, "action_payload": payload}
+    checkpoint_state = {
+        "approval_token": token,
+        "action_payload": payload,
+        "evaluation_run_id": run_id,
+        "task_id": "reviewed-task",
+        "manifest_id": "reviewed-manifest",
+    }
     if defect == "missing_hash":
         expected_hash = ""
     elif defect == "blank_hash":
@@ -605,6 +633,8 @@ def test_cold_approval_resume_rejects_unbound_payload_before_execution(
             run_id=run_id,
             status="APPROVED",
             checkpoint_id="approved-checkpoint",
+            manifest_id="reviewed-manifest",
+            metadata={"task_id": "reviewed-task"},
             action_payload=payload,
             outbound_payload_hash=expected_hash,
         )
@@ -618,6 +648,8 @@ def test_cold_approval_resume_rejects_unbound_payload_before_execution(
         checkpoint_store=checkpoints, run_store=provider, runner_callable=execute
     )
 
+    if defect == "changed_payload":
+        message = "ApprovalActionPayloadMismatch"
     with pytest.raises(PermissionError, match=message):
         backend.resume(run_id, resumption_token=token, force_recovery=force_recovery)
 
@@ -820,6 +852,9 @@ async def test_session_hitl_pause_and_resume_canonical_payload_parity(
             "scenario_data": scenario,
             "session_state": {
                 "approval_token": legacy_token,
+                "evaluation_run_id": legacy_run_id,
+                "task_id": "physician_review",
+                "manifest_id": "negative-manifest",
                 "action_payload": action_payload,
             },
         },
@@ -830,11 +865,13 @@ async def test_session_hitl_pause_and_resume_canonical_payload_parity(
             run_id=legacy_run_id,
             status="APPROVED",
             checkpoint_id="chk_legacy",
+            manifest_id="negative-manifest",
+            metadata={"task_id": "physician_review"},
             action_payload=action_payload,
             outbound_payload_hash=legacy_python_hash,
         )
     )
-    with pytest.raises(PermissionError, match="approval payload binding is invalid"):
+    with pytest.raises(PermissionError, match="ApprovalPayloadMismatch"):
         backend.resume(legacy_run_id, resumption_token=legacy_token, background=False)
 
     # 7. Rejection test: verify that a tampered action payload in checkpoint fails resume validation
@@ -851,6 +888,9 @@ async def test_session_hitl_pause_and_resume_canonical_payload_parity(
             "scenario_data": scenario,
             "session_state": {
                 "approval_token": tampered_token,
+                "evaluation_run_id": tampered_run_id,
+                "task_id": "physician_review",
+                "manifest_id": "negative-manifest",
                 "action_payload": tampered_payload,
             },
         },
@@ -861,11 +901,13 @@ async def test_session_hitl_pause_and_resume_canonical_payload_parity(
             run_id=tampered_run_id,
             status="APPROVED",
             checkpoint_id="chk_tampered",
+            manifest_id="negative-manifest",
+            metadata={"task_id": "physician_review"},
             action_payload=action_payload,
             outbound_payload_hash=authoritative_canonical_hash,
         )
     )
-    with pytest.raises(PermissionError, match="approval payload binding is invalid"):
+    with pytest.raises(PermissionError, match="ApprovalActionPayloadMismatch"):
         backend.resume(tampered_run_id, resumption_token=tampered_token, background=False)
 
 
@@ -1269,23 +1311,20 @@ async def test_session_hitl_resumption_and_gate_branches(tmp_path: Path):
         "eval_runner.reference.approval_store.get_default_approval_store",
         return_value=approval_store,
     ):
-        # Gate pre-approval via resumption token
-        assert session._should_enforce_hitl_gate(node_after, timing="after") is False
+        from eval_runner.approval_validation import ApprovalValidationError
 
-        # _handle_hitl resolves immediately via resumption token
-        res = await session._handle_hitl(
-            turn=1,
-            agent_response={"action": "hitl_pause"},
-            history=[],
-            actions={},
-            turn_ctx=TurnContext(
-                task_id="node_after",
-                turn_number=1,
-                current_message="req",
-                history=(),
-            ),
-        )
-        assert res == "Authorized by compliance officer"
+        with pytest.raises(ApprovalValidationError, match="InvocationAuthorizationRequired"):
+            session._should_enforce_hitl_gate(node_after, timing="after")
+        with pytest.raises(ApprovalValidationError, match="InvocationAuthorizationRequired"):
+            await session._handle_hitl(
+                turn=1,
+                agent_response={"action": "hitl_pause"},
+                history=[],
+                actions={},
+                turn_ctx=TurnContext(
+                    task_id="node_after", turn_number=1, current_message="req", history=()
+                ),
+            )
 
 
 def test_save_and_restore_from_checkpoint_contract(tmp_path: Path):

@@ -131,6 +131,10 @@ class TestColdRestartDurabilityContract:
                     "scenario_data": scenario,
                     "turn_number": 1,
                     "session_state": {
+                        "evaluation_run_id": run_id,
+                        "task_id": "step_1",
+                        "scope": scope_a,
+                        "scenario_version_id": compute_scenario_hash(scenario),
                         "status": "PAUSED_FOR_APPROVAL",
                         "turn_number": 1,
                         "approval_token": resumption_token,
@@ -167,7 +171,9 @@ class TestColdRestartDurabilityContract:
                 chk_store_2 = SQLiteCheckpointStore(db_path=db_path)
                 run_store_2 = LocalFileRunStore(runs_dir)
                 backend_2 = InProcessExecutionBackend(
-                    checkpoint_store=chk_store_2, run_store=run_store_2
+                    checkpoint_store=chk_store_2,
+                    run_store=run_store_2,
+                    approval_store=approval_store,
                 )
 
                 # Verify in-memory state in backend_2 is completely cold

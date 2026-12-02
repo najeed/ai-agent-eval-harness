@@ -8,8 +8,6 @@ strict execution state machine enforcement, and full dependency graph injection.
 
 from __future__ import annotations
 
-import hashlib
-import hmac
 import logging
 import threading
 from collections.abc import Callable
@@ -20,7 +18,6 @@ from eval_runner.reference.sqlite_checkpoint import SQLiteCheckpointStore
 from eval_runner.run_lifecycle import (
     RunLifecycleState,
     RunSuspendedForApproval,
-    transition_run_lifecycle,
 )
 
 logger = logging.getLogger(__name__)
@@ -52,12 +49,14 @@ class InProcessExecutionBackend(ExecutionBackend):
         signing_backend: Any | None = None,
         config_resolver: Any | None = None,
         run_store: Any | None = None,
+        approval_store: Any | None = None,
     ) -> InProcessExecutionBackend:
         """Returns the shared application singleton execution backend instance."""
         with cls._singleton_lock:
             if cls._instance is None:
                 cls._instance = cls(
                     checkpoint_store=checkpoint_store,
+                    approval_store=approval_store,
                     runner=runner,
                     artifact_store=artifact_store,
                     policy_evaluator=policy_evaluator,
@@ -69,6 +68,7 @@ class InProcessExecutionBackend(ExecutionBackend):
                 # Update any freshly provided injected dependencies
                 cls._instance.set_dependency_graph(
                     checkpoint_store=checkpoint_store,
+                    approval_store=approval_store,
                     runner=runner,
                     artifact_store=artifact_store,
                     policy_evaluator=policy_evaluator,
@@ -100,11 +100,13 @@ class InProcessExecutionBackend(ExecutionBackend):
         signing_backend: Any | None = None,
         config_resolver: Any | None = None,
         run_store: Any | None = None,
+        approval_store: Any | None = None,
     ):
         self._active_runs: dict[str, dict[str, Any]] = {}
         self._threads: dict[str, threading.Thread] = {}
         self._cancellation_events: dict[str, threading.Event] = {}
         self._checkpoint_store = checkpoint_store
+        self._approval_store = approval_store
         self._runner = runner
         self._runner_callable = runner_callable
         self._artifact_store = artifact_store
@@ -116,6 +118,7 @@ class InProcessExecutionBackend(ExecutionBackend):
         # backend can outlive multiple runs and must not re-resolve a global
         # provider while resuming one that was submitted under another scope.
         self._run_providers: dict[str, tuple[Any, dict[str, Any] | None]] = {}
+        self._run_dependencies: dict[str, dict[str, Any]] = {}
         self._lock = threading.Lock()
 
     def set_dependency_graph(
@@ -128,6 +131,7 @@ class InProcessExecutionBackend(ExecutionBackend):
         signing_backend: Any | None = None,
         config_resolver: Any | None = None,
         run_store: Any | None = None,
+        approval_store: Any | None = None,
     ) -> None:
         """Sets or updates the injected runtime dependency graph."""
         with self._lock:
@@ -137,6 +141,8 @@ class InProcessExecutionBackend(ExecutionBackend):
                 self._runner_callable = runner_callable
             if checkpoint_store is not None:
                 self._checkpoint_store = checkpoint_store
+            if approval_store is not None:
+                self._approval_store = approval_store
             if artifact_store is not None:
                 self._artifact_store = artifact_store
             if policy_evaluator is not None:
@@ -212,8 +218,33 @@ class InProcessExecutionBackend(ExecutionBackend):
         resumption_checkpoint: dict[str, Any] | None = None,
         **kwargs: Any,
     ) -> Any:
+        import copy
+
         import eval_runner.runner as runner_module
 
+        with self._lock:
+            self = copy.copy(self)
+        if self._runner is not None:
+            capture = getattr(self._runner, "_capture_invocation", None)
+            self._runner = capture() if callable(capture) else copy.copy(self._runner)
+        with self._lock:
+            pinned = self._run_dependencies.get(run_id)
+            if pinned is None:
+                pinned = {
+                    key: getattr(self, key)
+                    for key in (
+                        "_checkpoint_store",
+                        "_approval_store",
+                        "_artifact_store",
+                        "_policy_evaluator",
+                        "_signing_backend",
+                        "_config_resolver",
+                    )
+                }
+                self._run_dependencies[run_id] = pinned
+            else:
+                for key, value in pinned.items():
+                    setattr(self, key, value)
         cancel_ev = cancellation_event or threading.Event()
         requested_run_store = kwargs.pop("run_store", None)
         metadata = kwargs.get("metadata") or {}
@@ -256,6 +287,7 @@ class InProcessExecutionBackend(ExecutionBackend):
             self._runner.set_dependency_graph(
                 artifact_store=self._artifact_store,
                 checkpoint_store=self._checkpoint_store,
+                approval_store=self._approval_store,
                 policy_evaluator=self._policy_evaluator,
                 signing_backend=self._signing_backend,
                 config_resolver=self._config_resolver,
@@ -274,6 +306,7 @@ class InProcessExecutionBackend(ExecutionBackend):
                         resumption_token=effective_token,
                         artifact_store=self._artifact_store,
                         checkpoint_store=self._checkpoint_store,
+                        approval_store=self._approval_store,
                         policy_evaluator=self._policy_evaluator,
                         signing_backend=self._signing_backend,
                         config_resolver=self._config_resolver,
@@ -291,6 +324,7 @@ class InProcessExecutionBackend(ExecutionBackend):
                         runner=self._runner,
                         artifact_store=self._artifact_store,
                         checkpoint_store=self._checkpoint_store,
+                        approval_store=self._approval_store,
                         policy_evaluator=self._policy_evaluator,
                         signing_backend=self._signing_backend,
                         config_resolver=self._config_resolver,
@@ -307,6 +341,7 @@ class InProcessExecutionBackend(ExecutionBackend):
                         resumption_token=effective_token,
                         artifact_store=self._artifact_store,
                         checkpoint_store=self._checkpoint_store,
+                        approval_store=self._approval_store,
                         policy_evaluator=self._policy_evaluator,
                         signing_backend=self._signing_backend,
                         config_resolver=self._config_resolver,
@@ -465,6 +500,15 @@ class InProcessExecutionBackend(ExecutionBackend):
         # an approval credential only when the checkpoint is approval-gated;
         # treating every recovery token as an approval record broke non-HITL
         # lifecycle recovery and changed the state-machine error precedence.
+        import copy
+
+        with self._lock:
+            self = copy.copy(self)
+        with self._lock:
+            pinned = self._run_dependencies.get(run_id)
+            if pinned is not None:
+                for key, value in pinned.items():
+                    setattr(self, key, value)
         checkpoint = self.checkpoint_store.load(run_id)
         if not checkpoint and run_id in self._active_runs:
             checkpoint = self._active_runs[run_id].get("resumption_checkpoint")
@@ -603,105 +647,36 @@ class InProcessExecutionBackend(ExecutionBackend):
         )
         if requires_approval:
             if not resumption_token:
-                raise PermissionError(
-                    f"Cannot resume run '{run_id}': approval-gated checkpoint requires a token."
-                )
+                raise PermissionError("Approval-gated resumption requires a token")
+            from agentv_runtime.scope import ScopeToken
+            from eval_runner.approval_validation import _validate_resume_bindings
             from eval_runner.runtime_services import resolve_approval_store
 
-            approval_store = resolve_approval_store()
-            approval = approval_store.get_request(resumption_token)
-            if not approval or approval.run_id != run_id or approval.status != "APPROVED":
+            self._approval_store = (
+                self._approval_store
+                if self._approval_store is not None
+                else resolve_approval_store()
+            )
+            bound_context = (bound_provider[1] if bound_provider else None) or requested_context
+            if bound_context and not requested_context:
+                raise PermissionError("ApprovalVerifiedScopeRequired")
+            _validate_resume_bindings(
+                approval_store=self._approval_store,
+                checkpoint_store=self.checkpoint_store,
+                run_id=run_id,
+                token=resumption_token,
+                checkpoint=checkpoint,
+                scope=ScopeToken.from_tags(requested_context) if requested_context else None,
+            )
+            if self._runner_callable:
                 raise PermissionError(
-                    f"Cannot resume run '{run_id}': approval has not been authoritatively approved."
+                    "Approval-gated resumption requires the validating Runtime runner"
                 )
-            if not (provider and hasattr(provider, "get_lifecycle")):
-                raise RuntimeError(
-                    f"Cannot resume run '{run_id}': "
-                    "provider lifecycle capability required for approval-gated resumption."
-                )
-            if approval.checkpoint_id:
-                checkpoint_ref = str(approval.checkpoint_id)
-                checkpoint_id = checkpoint_ref.rsplit("/", 1)[-1]
-                checkpoint = self.checkpoint_store.load(run_id, checkpoint_id)
-                if not checkpoint:
-                    raise PermissionError(
-                        f"Cannot resume run '{run_id}': approval checkpoint is unavailable."
-                    )
-                checkpoint_state = checkpoint.get("session_state") or checkpoint
-                expected_token = checkpoint_state.get("approval_token")
-            if not expected_token or not hmac.compare_digest(
-                str(expected_token), str(resumption_token)
-            ):
-                raise PermissionError(
-                    f"Cannot resume run '{run_id}': approval token does not bind to checkpoint."
-                )
+            # Binding validation/atomic consumption and reopening belong solely
+            # to DefaultRunner. The backend cannot grant a session gate itself.
 
-            # Every approval must bind the checkpoint action using RFC 8785.
-            # Missing evidence must never bypass payload verification.
-            action_payload = checkpoint_state.get("action_payload")
-            expected_hash = str(approval.outbound_payload_hash or "").strip()
-            if not expected_hash:
-                raise PermissionError(
-                    f"Cannot resume run '{run_id}': approval requires "
-                    "non-empty outbound_payload_hash."
-                )
-            if not isinstance(action_payload, dict):
-                raise PermissionError(
-                    f"Cannot resume run '{run_id}': checkpoint action_payload missing or invalid."
-                )
-            from agentv_runtime.canonical import canonical_json_encode
-
-            c_hash = hashlib.sha3_256(canonical_json_encode(action_payload)).hexdigest()
-            if not any(
-                hmac.compare_digest(h, expected_hash) for h in (c_hash, f"sha3_256:{c_hash}")
-            ):
-                raise PermissionError(
-                    f"Cannot resume run '{run_id}': approval payload binding is invalid."
-                )
-
-            # Strict checkpoint manifest and scope binding verification:
-            # Require mandatory binding fields and reject omissions as well as mismatches.
-            cp_manifest_id = checkpoint_state.get("manifest_id")
-            if approval.manifest_id:
-                if not cp_manifest_id or str(cp_manifest_id) != str(approval.manifest_id):
-                    raise PermissionError(
-                        f"Cannot resume run '{run_id}': checkpoint "
-                        f"manifest_id missing or mismatched (approval manifest binding mismatch: "
-                        f"{cp_manifest_id} != {approval.manifest_id})."
-                    )
-            elif cp_manifest_id:
-                raise PermissionError(
-                    f"Cannot resume run '{run_id}': checkpoint defines "
-                    f"manifest_id '{cp_manifest_id}' "
-                    f"missing from approval record (approval manifest binding mismatch)."
-                )
-
-            cp_scope_digest = checkpoint_state.get("scope_digest")
-            if approval.scope_digest:
-                if not cp_scope_digest or str(cp_scope_digest) != str(approval.scope_digest):
-                    raise PermissionError(
-                        f"Cannot resume run '{run_id}': checkpoint scope_digest "
-                        f"missing or mismatched (approval scope binding mismatch: "
-                        f"{cp_scope_digest} != {approval.scope_digest})."
-                    )
-            elif cp_scope_digest:
-                raise PermissionError(
-                    f"Cannot resume run '{run_id}': checkpoint defines "
-                    f"scope_digest '{cp_scope_digest}' "
-                    f"missing from approval record (approval scope binding mismatch)."
-                )
-
-            consume = getattr(approval_store, "consume_request", None)
-            if not callable(consume):
-                raise PermissionError("Approval provider cannot atomically consume authorization")
-            consume(resumption_token, run_id=run_id, payload_hash=f"sha3_256:{c_hash}")
-
-        # Re-open the durable lifecycle before the background runner emits its
-        # first event.  The approval gate deliberately closes trace writes;
-        # changing only this backend's in-memory status leaves an enterprise
-        # RunStore at PAUSED_FOR_APPROVAL and rejects every resumed event.
-        # This is deliberately after approval validation, so an unapproved
-        # token can never reopen a paused evidence stream.
+        # Runtime alone validates/consumes and reopens an ordinary resume.
+        # This backend retains only provider ownership and explicit recovery.
         if provider is None:
             raise RuntimeError(
                 f"Cannot resume run '{run_id}': Provider ownership is unavailable (fail-closed)."
@@ -714,7 +689,7 @@ class InProcessExecutionBackend(ExecutionBackend):
         with self._lock:
             self._run_providers[run_id] = (provider, context or None)
 
-        if force_recovery:
+        if force_recovery and not requires_approval:
             # Explicit recovery is the sole exception to the monotonic normal
             # lifecycle: a terminal record cannot be reopened through
             # ``transition_run_lifecycle`` because FAILED is intentionally
@@ -725,10 +700,6 @@ class InProcessExecutionBackend(ExecutionBackend):
                 run_id, RunLifecycleState.OPEN.value, context=context or None
             ):
                 raise RuntimeError(f"RunStorageProvider rejected recovery for '{run_id}'.")
-        else:
-            transition_run_lifecycle(
-                run_id, RunLifecycleState.OPEN, run_store=provider, context=context or None
-            )
 
         with self._lock:
             if run_id in self._active_runs:

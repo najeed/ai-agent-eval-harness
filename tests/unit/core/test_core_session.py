@@ -2652,84 +2652,50 @@ async def test_session_pending_durable_approval_and_lifecycle(tmp_path):
 
 @pytest.mark.asyncio
 async def test_session_handle_hitl_resumption_token_and_durations(tmp_path):
-    """Verify _handle_hitl handles resumed approval tokens, wait durations, and exceptions."""
+    from tests.approval_fixtures import authorize_session
+
     sess = _session_with_local_providers(tmp_path, "run_hitl_res", {"id": "scen_hitl_res"})
-    sess.resumption_token = "valid_approved_token"
-
-    # 1. Resumption request approved with decided_at >= created_at
-    mock_req = MagicMock(
-        status="APPROVED",
+    binding = authorize_session(
+        sess,
+        tmp_path / "authorization",
+        task="task_hitl",
+        created_at=1000,
+        decided_at=1005,
         decision_reason="Approved by Lead",
-        decision="APPROVED",
-        created_at=1000.0,
-        decided_at=1005.0,
-        metadata={"task_id": "task_hitl", "pre_pause_duration_ms": 120.0},
     )
-    turn_ctx = MagicMock(task_id="task_hitl", start_time=999.0)
-
-    with patch(
-        "eval_runner.reference.approval_store.get_default_approval_store"
-    ) as mock_store_getter:
-        mock_store = MagicMock()
-        mock_store.get_request.return_value = mock_req
-        mock_store_getter.return_value = mock_store
-
-        resp = await sess._handle_hitl(1, {"prompt": "Approval required"}, [], {}, turn_ctx)
-        assert resp == "Approved by Lead"
-
-    # 2. Resumption store raises exception gracefully and falls through
-    from eval_runner.run_lifecycle import RunSuspendedForApproval
-
-    sess._current_node_start_time = 1000.0
+    assert (
+        await sess._handle_hitl(1, {}, [], {}, MagicMock(task_id="task_hitl")) == "Approved by Lead"
+    )
     with (
-        patch(
-            "eval_runner.reference.approval_store.get_default_approval_store",
-            side_effect=RuntimeError("Store error"),
-        ),
         patch.object(
-            sess.approval_manager,
-            "create_durable_request",
-            return_value=MagicMock(approval_token="app_d", checkpoint_id="ck_d"),
+            binding.approvals, "get_request", side_effect=RuntimeError("Selected store error")
         ),
-        patch.object(sess.checkpoint_manager, "load_checkpoint", return_value={"st": 1}),
+        patch("eval_runner.reference.approval_store.get_default_approval_store") as ambient,
     ):
-        with pytest.raises(RunSuspendedForApproval):
-            await sess._handle_hitl(
-                1,
-                {"prompt": "Approval required", "gate_type": "scenario_declared"},
-                [],
-                {},
-                turn_ctx,
-            )
+        with pytest.raises(RuntimeError, match="Selected store error"):
+            await sess._handle_hitl(1, {}, [], {}, MagicMock(task_id="task_hitl"))
+        ambient.assert_not_called()
 
 
 @pytest.mark.asyncio
 async def test_session_should_enforce_hitl_gate_branches(tmp_path):
-    """Verify _should_enforce_hitl_gate checks pre-approved gates and timing configurations."""
-    sess = _session_with_local_providers(tmp_path, "run_gate_branches", {"id": "scen_gb"})
+    from tests.approval_fixtures import authorize_session
 
-    # 1. Gate already in _approved_gates
+    sess = _session_with_local_providers(tmp_path, "run_gate_branches", {"id": "scen_gb"})
     sess._approved_gates = {"node_approved"}
     assert sess._should_enforce_hitl_gate({"id": "node_approved"}) is False
-
-    # 2. Resumption token pre-approved for this node
-    sess.resumption_token = "tok_pre"
-    mock_req = MagicMock(status="APPROVED", metadata={"task_id": "node_pre"})
-    with patch(
-        "eval_runner.reference.approval_store.get_default_approval_store"
-    ) as mock_store_getter:
-        mock_store = MagicMock()
-        mock_store.get_request.return_value = mock_req
-        mock_store_getter.return_value = mock_store
-
-        assert sess._should_enforce_hitl_gate({"id": "node_pre"}) is False
-        assert "node_pre" in sess._approved_gates
-
-        # Exception querying store logs debug and continues
-        mock_store.get_request.side_effect = RuntimeError("Store error")
-        node_timing = {"id": "node_time", "hitl_gate": {"timing": "after"}}
-        assert sess._should_enforce_hitl_gate(node_timing, timing="before") is False
-        assert sess._should_enforce_hitl_gate(node_timing, timing="after") is True
+    binding = authorize_session(sess, tmp_path / "authorization", task="node_pre")
+    assert sess._should_enforce_hitl_gate({"id": "node_pre"}) is False
+    assert "node_pre" in sess._approved_gates
+    with patch.object(
+        binding.approvals, "get_request", side_effect=RuntimeError("Selected store error")
+    ):
+        with pytest.raises(RuntimeError, match="Selected store error"):
+            sess._resume_approval_for_gate("node_pre")
+    sess.resumption_token = None
+    node = {"id": "node_time", "hitl_gate": {"timing": "after"}}
+    assert sess._should_enforce_hitl_gate(node, timing="before") is False
+    assert sess._should_enforce_hitl_gate(node, timing="after") is True
 
 
 @pytest.mark.asyncio
@@ -2959,98 +2925,35 @@ async def test_session_tool_intercept_rejection_and_mutation_receipt(tmp_path):
 async def test_session_hitl_resumption_token_mismatched_task_and_duration_fallbacks(
     tmp_path, monkeypatch, ci_mode, interactive
 ):
-    """
-    Verify resumption token non-approval, mismatched task IDs,
-    created_at duration fallback, and null context.
-    """
-    # This contract exercises durable suspension explicitly, independent of
-    # the host's CI flag or inherited terminal.
+    from eval_runner.approval_validation import ApprovalValidationError
+    from tests.approval_fixtures import authorize_session
+
     monkeypatch.setenv("CI", ci_mode)
-    monkeypatch.setenv("AGENTV_CLI_HITL_SUSPEND", "1")
     monkeypatch.setattr("sys.stdin.isatty", lambda: interactive)
     sess = _session_with_local_providers(tmp_path, "run_hitl_misc", {"id": "scen_hm"})
-    sess.resumption_token = "tok_misc"
-
-    # 1. res_req is not approved (PENDING)
-    mock_req_pending = MagicMock(status="PENDING", metadata={"task_id": "task_1"})
-    with (
-        patch(
-            "eval_runner.reference.approval_store.get_default_approval_store"
-        ) as mock_store_getter,
-        patch.object(sess, "_current_node_start_time", None, create=True),
-    ):
-        mock_store = MagicMock()
-        mock_store.get_request.return_value = mock_req_pending
-        mock_store_getter.return_value = mock_store
-
-        # With turn_ctx without start_time
-        from eval_runner.run_lifecycle import RunSuspendedForApproval
-
-        ctx_no_start = MagicMock(spec=[])
-        with pytest.raises(RunSuspendedForApproval) as exc_info:
-            await sess._handle_hitl(1, {"prompt": "Prompt 1"}, [], {}, ctx_no_start)
-        assert exc_info.value.prompt == "Prompt 1"
-
-    # 2. res_req approved but task_id doesn't match
-    sess2 = _session_with_local_providers(tmp_path, "run_hitl_misc_2", {"id": "scen_hm"})
-    sess2.resumption_token = "tok_misc"
-    mock_req_mismatch = MagicMock(status="APPROVED", metadata={"task_id": "other_task"})
-    with patch(
-        "eval_runner.reference.approval_store.get_default_approval_store"
-    ) as mock_store_getter:
-        mock_store = MagicMock()
-        mock_store.get_request.return_value = mock_req_mismatch
-        mock_store_getter.return_value = mock_store
-
-        with pytest.raises(RunSuspendedForApproval) as exc_info2:
-            await sess2._handle_hitl(
-                1, {"prompt": "Prompt 2"}, [], {}, MagicMock(task_id="this_task")
-            )
-        assert exc_info2.value.prompt == "Prompt 2"
-
-    # 3. res_req approved, task_id matches, but decided_at is None (created_at fallback)
-    sess3 = _session_with_local_providers(tmp_path, "run_hitl_misc_3", {"id": "scen_hm"})
-    sess3.resumption_token = "tok_misc"
-    mock_req_created_only = MagicMock(
-        status="APPROVED",
-        metadata={"task_id": "task_match"},
-        decision="APPROVED",
+    sess.resumption_token = "raw-token"
+    with pytest.raises(ApprovalValidationError, match="InvocationAuthorizationRequired"):
+        await sess._handle_hitl(1, {}, [], {}, MagicMock(task_id="task_1"))
+    authorize_session(
+        sess,
+        tmp_path / "authorized",
+        task="task_match",
+        created_at=100,
+        decided_at=None,
         decision_reason="Approved reason",
-        created_at=100.0,
-        decided_at=None,
     )
-    with patch(
-        "eval_runner.reference.approval_store.get_default_approval_store"
-    ) as mock_store_getter:
-        mock_store = MagicMock()
-        mock_store.get_request.return_value = mock_req_created_only
-        mock_store_getter.return_value = mock_store
-
-        resp = await sess3._handle_hitl(
-            1, {"prompt": "Prompt 3"}, [], {}, MagicMock(task_id="task_match")
+    assert sess._resume_approval_for_gate("foreign_task") is None
+    assert (
+        sess._should_enforce_hitl_gate(
+            {"id": "foreign_task", "interaction_mode": "manual_approval"}
         )
-        assert resp == "Approved reason"
-
-    # 4. res_req approved, task_id matches, but created_at and decided_at are both None
-    mock_req_no_timestamps = MagicMock(
-        status="APPROVED",
-        metadata={"task_id": "task_match"},
-        decision="APPROVED",
-        decision_reason="Approved no timestamps",
-        created_at=None,
-        decided_at=None,
+        is True
     )
-    with patch(
-        "eval_runner.reference.approval_store.get_default_approval_store"
-    ) as mock_store_getter:
-        mock_store = MagicMock()
-        mock_store.get_request.return_value = mock_req_no_timestamps
-        mock_store_getter.return_value = mock_store
-
-        resp = await sess3._handle_hitl(
-            1, {"prompt": "Prompt 4"}, [], {}, MagicMock(task_id="task_match")
+    with patch("eval_runner.session.time.time", return_value=103):
+        assert (
+            await sess._handle_hitl(1, {}, [], {}, MagicMock(task_id="task_match"))
+            == "Approved reason"
         )
-        assert resp == "Approved no timestamps"
 
 
 @pytest.mark.asyncio
@@ -3088,43 +2991,26 @@ async def test_session_hitl_durable_request_org_id_and_tenancy_metadata(tmp_path
 
 @pytest.mark.asyncio
 async def test_session_gate_check_resumption_token_branches_and_lazy_approved_gates(tmp_path):
-    """
-    Verify _should_enforce_hitl_gate token non-approval, node mismatch,
-    and lazy _approved_gates creation.
-    """
+    from eval_runner.approval_validation import ApprovalValidationError
+    from tests.approval_fixtures import authorize_session
+
     sess = _session_with_local_providers(tmp_path, "run_gate_extra", {"id": "scen_ge"})
-    sess.resumption_token = "tok_gate_check"
-
-    # 1. Resumption request status is PENDING
-    mock_req_pending = MagicMock(status="PENDING", metadata={"task_id": "gate_node"})
-    with patch(
-        "eval_runner.reference.approval_store.get_default_approval_store"
-    ) as mock_store_getter:
-        mock_store = MagicMock()
-        mock_store.get_request.return_value = mock_req_pending
-        mock_store_getter.return_value = mock_store
-
-        node_cfg = {"id": "gate_node", "interaction_mode": "manual_approval"}
-        assert sess._should_enforce_hitl_gate(node_cfg) is True
-
-    # 2. Resumption request status is APPROVED but task_id is mismatched
-    mock_req_mismatch = MagicMock(status="APPROVED", metadata={"task_id": "other_gate"})
-    with patch(
-        "eval_runner.reference.approval_store.get_default_approval_store"
-    ) as mock_store_getter:
-        mock_store = MagicMock()
-        mock_store.get_request.return_value = mock_req_mismatch
-        mock_store_getter.return_value = mock_store
-
-        node_cfg2 = {"id": "gate_node", "interaction_mode": "manual_approval"}
-        assert sess._should_enforce_hitl_gate(node_cfg2) is True
-
-    # 3. Fresh session lazy _approved_gates initialization
-    sess_fresh = _session_with_local_providers(tmp_path, "run_fresh_gate", {"id": "scen_fg"})
-    if hasattr(sess_fresh, "_approved_gates"):
-        delattr(sess_fresh, "_approved_gates")
-    sess_fresh._mark_gate_approved("fresh_gate_node")
-    assert "fresh_gate_node" in sess_fresh._approved_gates
+    sess.resumption_token = "raw-token"
+    with pytest.raises(ApprovalValidationError, match="InvocationAuthorizationRequired"):
+        sess._should_enforce_hitl_gate({"id": "gate_node", "interaction_mode": "manual_approval"})
+    authorize_session(sess, tmp_path / "authorization", task="gate_node")
+    assert (
+        sess._should_enforce_hitl_gate({"id": "foreign", "interaction_mode": "manual_approval"})
+        is True
+    )
+    assert (
+        sess._should_enforce_hitl_gate({"id": "gate_node", "interaction_mode": "manual_approval"})
+        is False
+    )
+    fresh = _session_with_local_providers(tmp_path, "fresh_gate", {"id": "scen_fg"})
+    del fresh._approved_gates
+    fresh._mark_gate_approved("fresh_gate_node")
+    assert "fresh_gate_node" in fresh._approved_gates
 
 
 @pytest.mark.asyncio

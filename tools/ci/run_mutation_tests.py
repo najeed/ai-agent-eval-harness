@@ -488,7 +488,7 @@ CRITICAL_MUTATION_TARGETS: tuple[CriticalMutationTarget, ...] = (
         scope_test_names={
             "_handle_hitl": (
                 "test_durable_approval_suspends_with_optional_checkpoint_handle",
-                "test_handle_hitl_resumption_token_metadata_and_decision_variants",
+                "test_handle_hitl_token_and_ambient_decision_do_not_authorize_resume",
                 "test_handle_hitl_ci_mode_and_env_suspension_guards",
                 "test_handle_hitl_non_durable_test_mode_and_tty_guards",
                 "test_handle_hitl_tty_interactive_and_env_guards",

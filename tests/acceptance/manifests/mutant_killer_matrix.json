@@ -1075,6 +1075,11 @@
       "test_file": "tests/unit/core/test_approval_store.py",
       "test_name": "test_approval_consumption_validates_every_authorization_binding"
     },
+    "eval_runner/approval_validation.py::consume_approval::39::in->not in": {
+      "nodeid": "tests/unit/core/test_approval_store.py::test_approval_consumption_validates_every_authorization_binding[pending-ApprovalNotGranted-file]",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_approval_consumption_validates_every_authorization_binding"
+    },
     "eval_runner/approval_validation.py::expire_approval::58::APPROVED->PENDING": {
       "nodeid": "tests/unit/core/test_approval_store.py::test_durable_expiry_preserves_bindings_and_cannot_be_republished[APPROVED-file]",
       "test_file": "tests/unit/core/test_approval_store.py",
@@ -1150,6 +1155,11 @@
       "test_file": "tests/unit/core/test_core_engine.py",
       "test_name": "test_agent_adapter_registry_dispatch_metadata_edge_cases"
     },
+    "eval_runner/engine.py::call_agent::365::not->": {
+      "nodeid": "tests/unit/core/test_core_engine.py::test_agent_adapter_registry_dispatch_metadata_edge_cases",
+      "test_file": "tests/unit/core/test_core_engine.py",
+      "test_name": "test_agent_adapter_registry_dispatch_metadata_edge_cases"
+    },
     "eval_runner/engine.py::call_agent::367::not->": {
       "nodeid": "tests/unit/core/test_core_engine.py::test_call_agent_preserves_existing_metadata",
       "test_file": "tests/unit/core/test_core_engine.py",
@@ -1165,7 +1175,27 @@
       "test_file": "tests/unit/core/test_core_engine.py",
       "test_name": "test_agent_adapter_registry_dispatch_metadata_edge_cases"
     },
+    "eval_runner/engine.py::call_agent::375::not->": {
+      "nodeid": "tests/unit/core/test_core_engine.py::test_call_agent_preserves_existing_metadata",
+      "test_file": "tests/unit/core/test_core_engine.py",
+      "test_name": "test_call_agent_preserves_existing_metadata"
+    },
+    "eval_runner/engine.py::call_agent::375::or->and": {
+      "nodeid": "tests/unit/core/test_core_engine.py::test_call_agent_metadata_none_initialization",
+      "test_file": "tests/unit/core/test_core_engine.py",
+      "test_name": "test_call_agent_metadata_none_initialization"
+    },
+    "eval_runner/engine.py::call_agent::382::and->or": {
+      "nodeid": "tests/unit/core/test_core_engine.py::test_agent_adapter_registry_dispatch_metadata_edge_cases",
+      "test_file": "tests/unit/core/test_core_engine.py",
+      "test_name": "test_agent_adapter_registry_dispatch_metadata_edge_cases"
+    },
     "eval_runner/engine.py::call_agent::403::in->not in": {
+      "nodeid": "tests/unit/core/test_core_engine.py::test_engine_dispatcher_otel_carrier",
+      "test_file": "tests/unit/core/test_core_engine.py",
+      "test_name": "test_engine_dispatcher_otel_carrier"
+    },
+    "eval_runner/engine.py::call_agent::411::in->not in": {
       "nodeid": "tests/unit/core/test_core_engine.py::test_engine_dispatcher_otel_carrier",
       "test_file": "tests/unit/core/test_core_engine.py",
       "test_name": "test_engine_dispatcher_otel_carrier"
@@ -1180,12 +1210,32 @@
       "test_file": "tests/unit/core/test_core_engine.py",
       "test_name": "test_call_agent_without_active_span_success_and_failure"
     },
+    "eval_runner/engine.py::call_agent::433::in->not in": {
+      "nodeid": "tests/unit/core/test_core_engine.py::test_agent_adapter_registry_dispatch_metadata_edge_cases",
+      "test_file": "tests/unit/core/test_core_engine.py",
+      "test_name": "test_agent_adapter_registry_dispatch_metadata_edge_cases"
+    },
     "eval_runner/engine.py::call_agent::437::and->or": {
       "nodeid": "tests/unit/core/test_core_engine.py::test_call_agent_without_active_span_success_and_failure",
       "test_file": "tests/unit/core/test_core_engine.py",
       "test_name": "test_call_agent_without_active_span_success_and_failure"
     },
+    "eval_runner/engine.py::call_agent::441::and->or": {
+      "nodeid": "tests/unit/core/test_core_engine.py::test_call_agent_without_active_span_success_and_failure",
+      "test_file": "tests/unit/core/test_core_engine.py",
+      "test_name": "test_call_agent_without_active_span_success_and_failure"
+    },
+    "eval_runner/engine.py::call_agent::445::and->or": {
+      "nodeid": "tests/unit/core/test_core_engine.py::test_call_agent_without_active_span_success_and_failure",
+      "test_file": "tests/unit/core/test_core_engine.py",
+      "test_name": "test_call_agent_without_active_span_success_and_failure"
+    },
     "eval_runner/engine.py::call_agent::446::and->or": {
+      "nodeid": "tests/unit/core/test_core_engine.py::test_call_agent_without_active_span_success_and_failure",
+      "test_file": "tests/unit/core/test_core_engine.py",
+      "test_name": "test_call_agent_without_active_span_success_and_failure"
+    },
+    "eval_runner/engine.py::call_agent::454::and->or": {
       "nodeid": "tests/unit/core/test_core_engine.py::test_call_agent_without_active_span_success_and_failure",
       "test_file": "tests/unit/core/test_core_engine.py",
       "test_name": "test_call_agent_without_active_span_success_and_failure"
@@ -1225,7 +1275,17 @@
       "test_file": "tests/unit/core/test_recorder_provider_binding_contract.py",
       "test_name": "test_recorder_requires_explicit_run_binding_despite_an_ambient_provider"
     },
+    "eval_runner/flight_recorder.py::_provider_for_run::181::and->or": {
+      "nodeid": "tests/unit/core/test_recorder_provider_binding_contract.py::test_recorder_requires_explicit_run_binding_despite_an_ambient_provider",
+      "test_file": "tests/unit/core/test_recorder_provider_binding_contract.py",
+      "test_name": "test_recorder_requires_explicit_run_binding_despite_an_ambient_provider"
+    },
     "eval_runner/flight_recorder.py::_provider_for_run::191::and->or": {
+      "nodeid": "tests/unit/core/test_recorder_provider_binding_contract.py::test_recorder_requires_explicit_run_binding_despite_an_ambient_provider",
+      "test_file": "tests/unit/core/test_recorder_provider_binding_contract.py",
+      "test_name": "test_recorder_requires_explicit_run_binding_despite_an_ambient_provider"
+    },
+    "eval_runner/flight_recorder.py::_provider_for_run::199::and->or": {
       "nodeid": "tests/unit/core/test_recorder_provider_binding_contract.py::test_recorder_requires_explicit_run_binding_despite_an_ambient_provider",
       "test_file": "tests/unit/core/test_recorder_provider_binding_contract.py",
       "test_name": "test_recorder_requires_explicit_run_binding_despite_an_ambient_provider"
@@ -1245,6 +1305,21 @@
       "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
       "test_name": "test_bind_and_release_run_provider_edge_cases"
     },
+    "eval_runner/flight_recorder.py::bind_run_provider::127::not->": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_bind_and_release_run_provider_edge_cases",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_bind_and_release_run_provider_edge_cases"
+    },
+    "eval_runner/flight_recorder.py::bind_run_provider::127::or->and": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_bind_and_release_run_provider_edge_cases",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_bind_and_release_run_provider_edge_cases"
+    },
+    "eval_runner/flight_recorder.py::bind_run_provider::131::and->or": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_bind_and_release_run_provider_edge_cases",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_bind_and_release_run_provider_edge_cases"
+    },
     "eval_runner/flight_recorder.py::finalize_run::397::not->": {
       "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_finalize_transitions_bound_provider",
       "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
@@ -1260,7 +1335,27 @@
       "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
       "test_name": "test_finalize_run_edge_cases_and_seals"
     },
+    "eval_runner/flight_recorder.py::finalize_run::405::not->": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_finalize_transitions_bound_provider",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_finalize_transitions_bound_provider"
+    },
+    "eval_runner/flight_recorder.py::finalize_run::410::in->not in": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_finalize_transitions_bound_provider",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_finalize_transitions_bound_provider"
+    },
+    "eval_runner/flight_recorder.py::finalize_run::411::or->and": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_finalize_run_edge_cases_and_seals",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_finalize_run_edge_cases_and_seals"
+    },
     "eval_runner/flight_recorder.py::finalize_run::412::and->or": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_finalize_transitions_bound_provider",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_finalize_transitions_bound_provider"
+    },
+    "eval_runner/flight_recorder.py::finalize_run::420::and->or": {
       "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_finalize_transitions_bound_provider",
       "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
       "test_name": "test_finalize_transitions_bound_provider"
@@ -1275,6 +1370,16 @@
       "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
       "test_name": "test_finalize_transitions_bound_provider"
     },
+    "eval_runner/flight_recorder.py::finalize_run::441::PAUSED_FOR_APPROVAL->RUNNING": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_finalize_transitions_bound_provider",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_finalize_transitions_bound_provider"
+    },
+    "eval_runner/flight_recorder.py::finalize_run::441::in->not in": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_finalize_transitions_bound_provider",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_finalize_transitions_bound_provider"
+    },
     "eval_runner/flight_recorder.py::freeze_run::445::not->": {
       "nodeid": "tests/unit/core/test_recorder_provider_binding_contract.py::test_freezing_an_unassigned_identity_preserves_its_public_recorder_state[]",
       "test_file": "tests/unit/core/test_recorder_provider_binding_contract.py",
@@ -1285,7 +1390,22 @@
       "test_file": "tests/unit/core/test_recorder_provider_binding_contract.py",
       "test_name": "test_freezing_an_unassigned_identity_preserves_its_public_recorder_state"
     },
+    "eval_runner/flight_recorder.py::freeze_run::453::not->": {
+      "nodeid": "tests/unit/core/test_recorder_provider_binding_contract.py::test_freezing_an_unassigned_identity_preserves_its_public_recorder_state[]",
+      "test_file": "tests/unit/core/test_recorder_provider_binding_contract.py",
+      "test_name": "test_freezing_an_unassigned_identity_preserves_its_public_recorder_state"
+    },
+    "eval_runner/flight_recorder.py::freeze_run::453::or->and": {
+      "nodeid": "tests/unit/core/test_recorder_provider_binding_contract.py::test_freezing_an_unassigned_identity_preserves_its_public_recorder_state[]",
+      "test_file": "tests/unit/core/test_recorder_provider_binding_contract.py",
+      "test_name": "test_freezing_an_unassigned_identity_preserves_its_public_recorder_state"
+    },
     "eval_runner/flight_recorder.py::handle_event::211::and->or": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_handle_event_unowned_and_signing_failures",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_handle_event_unowned_and_signing_failures"
+    },
+    "eval_runner/flight_recorder.py::handle_event::219::and->or": {
       "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_handle_event_unowned_and_signing_failures",
       "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
       "test_name": "test_handle_event_unowned_and_signing_failures"
@@ -1295,7 +1415,17 @@
       "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
       "test_name": "test_handle_event_run_id_collisions_and_resumption_errors"
     },
+    "eval_runner/flight_recorder.py::handle_event::230::not->": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_handle_event_run_id_collisions_and_resumption_errors",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_handle_event_run_id_collisions_and_resumption_errors"
+    },
     "eval_runner/flight_recorder.py::handle_event::232::in->not in": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_handle_event_run_id_collisions_and_resumption_errors",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_handle_event_run_id_collisions_and_resumption_errors"
+    },
+    "eval_runner/flight_recorder.py::handle_event::240::in->not in": {
       "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_handle_event_run_id_collisions_and_resumption_errors",
       "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
       "test_name": "test_handle_event_run_id_collisions_and_resumption_errors"
@@ -1310,12 +1440,32 @@
       "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
       "test_name": "test_handle_event_unowned_and_signing_failures"
     },
+    "eval_runner/flight_recorder.py::handle_event::268::in->not in": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_handle_event_unowned_and_signing_failures",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_handle_event_unowned_and_signing_failures"
+    },
+    "eval_runner/flight_recorder.py::handle_event::274::and->or": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_handle_event_unowned_and_signing_failures",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_handle_event_unowned_and_signing_failures"
+    },
     "eval_runner/flight_recorder.py::handle_event::285::not in->in": {
       "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_handle_event_unowned_and_signing_failures",
       "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
       "test_name": "test_handle_event_unowned_and_signing_failures"
     },
     "eval_runner/flight_recorder.py::handle_event::287::and->or": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_handle_event_unowned_and_signing_failures",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_handle_event_unowned_and_signing_failures"
+    },
+    "eval_runner/flight_recorder.py::handle_event::293::not in->in": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_handle_event_unowned_and_signing_failures",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_handle_event_unowned_and_signing_failures"
+    },
+    "eval_runner/flight_recorder.py::handle_event::295::and->or": {
       "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_handle_event_unowned_and_signing_failures",
       "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
       "test_name": "test_handle_event_unowned_and_signing_failures"
@@ -1335,7 +1485,27 @@
       "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
       "test_name": "test_handle_event_unowned_and_signing_failures"
     },
+    "eval_runner/flight_recorder.py::handle_event::316::and->or": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_handle_event_unowned_and_signing_failures",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_handle_event_unowned_and_signing_failures"
+    },
+    "eval_runner/flight_recorder.py::handle_event::316::not->": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_handle_event_unowned_and_signing_failures",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_handle_event_unowned_and_signing_failures"
+    },
+    "eval_runner/flight_recorder.py::handle_event::317::and->or": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_handle_event_unowned_and_signing_failures",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_handle_event_unowned_and_signing_failures"
+    },
     "eval_runner/flight_recorder.py::handle_event::327::key_id->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_handle_event_unowned_and_signing_failures",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_handle_event_unowned_and_signing_failures"
+    },
+    "eval_runner/flight_recorder.py::handle_event::335::key_id->__mutation_missing_commitment__": {
       "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_handle_event_unowned_and_signing_failures",
       "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
       "test_name": "test_handle_event_unowned_and_signing_failures"
@@ -1350,12 +1520,32 @@
       "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
       "test_name": "test_handle_event_unowned_and_signing_failures"
     },
+    "eval_runner/flight_recorder.py::handle_event::357::not->": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_handle_event_unowned_and_signing_failures",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_handle_event_unowned_and_signing_failures"
+    },
+    "eval_runner/flight_recorder.py::handle_event::357::or->and": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_handle_event_unowned_and_signing_failures",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_handle_event_unowned_and_signing_failures"
+    },
     "eval_runner/flight_recorder.py::handle_event::359::and->or": {
       "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_handle_event_unowned_and_signing_failures",
       "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
       "test_name": "test_handle_event_unowned_and_signing_failures"
     },
     "eval_runner/flight_recorder.py::handle_event::363::and->or": {
+      "nodeid": "tests/unit/core/test_recorder_provider_binding_contract.py::test_handle_event_failure_marks_custom_bound_provider_not_default",
+      "test_file": "tests/unit/core/test_recorder_provider_binding_contract.py",
+      "test_name": "test_handle_event_failure_marks_custom_bound_provider_not_default"
+    },
+    "eval_runner/flight_recorder.py::handle_event::367::and->or": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_handle_event_unowned_and_signing_failures",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_handle_event_unowned_and_signing_failures"
+    },
+    "eval_runner/flight_recorder.py::handle_event::371::and->or": {
       "nodeid": "tests/unit/core/test_recorder_provider_binding_contract.py::test_handle_event_failure_marks_custom_bound_provider_not_default",
       "test_file": "tests/unit/core/test_recorder_provider_binding_contract.py",
       "test_name": "test_handle_event_failure_marks_custom_bound_provider_not_default"
@@ -3041,54 +3231,54 @@
       "test_name": "test_run_lifecycle_edge_branches"
     },
     "eval_runner/session.py::_handle_hitl::2969::APPROVED->PENDING": {
-      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_resumption_token_metadata_and_decision_variants",
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_token_and_ambient_decision_do_not_authorize_resume",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
-      "test_name": "test_handle_hitl_resumption_token_metadata_and_decision_variants"
+      "test_name": "test_handle_hitl_token_and_ambient_decision_do_not_authorize_resume"
     },
     "eval_runner/session.py::_handle_hitl::2969::and->or": {
-      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_resumption_token_metadata_and_decision_variants",
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_token_and_ambient_decision_do_not_authorize_resume",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
-      "test_name": "test_handle_hitl_resumption_token_metadata_and_decision_variants"
+      "test_name": "test_handle_hitl_token_and_ambient_decision_do_not_authorize_resume"
     },
     "eval_runner/session.py::_handle_hitl::2970::APPROVED->PENDING": {
-      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_resumption_token_metadata_and_decision_variants",
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_token_and_ambient_decision_do_not_authorize_resume",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
-      "test_name": "test_handle_hitl_resumption_token_metadata_and_decision_variants"
+      "test_name": "test_handle_hitl_token_and_ambient_decision_do_not_authorize_resume"
     },
     "eval_runner/session.py::_handle_hitl::2970::and->or": {
-      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_resumption_token_metadata_and_decision_variants",
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_token_and_ambient_decision_do_not_authorize_resume",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
-      "test_name": "test_handle_hitl_resumption_token_metadata_and_decision_variants"
+      "test_name": "test_handle_hitl_token_and_ambient_decision_do_not_authorize_resume"
     },
     "eval_runner/session.py::_handle_hitl::2971::not->": {
-      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_resumption_token_metadata_and_decision_variants",
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_token_and_ambient_decision_do_not_authorize_resume",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
-      "test_name": "test_handle_hitl_resumption_token_metadata_and_decision_variants"
+      "test_name": "test_handle_hitl_token_and_ambient_decision_do_not_authorize_resume"
     },
     "eval_runner/session.py::_handle_hitl::2971::or->and": {
-      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_resumption_token_metadata_and_decision_variants",
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_token_and_ambient_decision_do_not_authorize_resume",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
-      "test_name": "test_handle_hitl_resumption_token_metadata_and_decision_variants"
+      "test_name": "test_handle_hitl_token_and_ambient_decision_do_not_authorize_resume"
     },
     "eval_runner/session.py::_handle_hitl::2972::APPROVED->PENDING": {
-      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_resumption_token_metadata_and_decision_variants",
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_token_and_ambient_decision_do_not_authorize_resume",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
-      "test_name": "test_handle_hitl_resumption_token_metadata_and_decision_variants"
+      "test_name": "test_handle_hitl_token_and_ambient_decision_do_not_authorize_resume"
     },
     "eval_runner/session.py::_handle_hitl::2972::not->": {
-      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_resumption_token_metadata_and_decision_variants",
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_token_and_ambient_decision_do_not_authorize_resume",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
-      "test_name": "test_handle_hitl_resumption_token_metadata_and_decision_variants"
+      "test_name": "test_handle_hitl_token_and_ambient_decision_do_not_authorize_resume"
     },
     "eval_runner/session.py::_handle_hitl::2972::or->and": {
-      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_resumption_token_metadata_and_decision_variants",
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_token_and_ambient_decision_do_not_authorize_resume",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
-      "test_name": "test_handle_hitl_resumption_token_metadata_and_decision_variants"
+      "test_name": "test_handle_hitl_token_and_ambient_decision_do_not_authorize_resume"
     },
     "eval_runner/session.py::_handle_hitl::2973::APPROVED->PENDING": {
-      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_resumption_token_metadata_and_decision_variants",
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_token_and_ambient_decision_do_not_authorize_resume",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
-      "test_name": "test_handle_hitl_resumption_token_metadata_and_decision_variants"
+      "test_name": "test_handle_hitl_token_and_ambient_decision_do_not_authorize_resume"
     },
     "eval_runner/session.py::_handle_hitl::2984::and->or": {
       "nodeid": "tests/unit/core/test_hitl_resumption_timing_contract.py::test_hitl_resumption_wait_uses_decision_time_only_when_available_and_ordered[999-3000.0]",
@@ -3116,9 +3306,9 @@
       "test_name": "test_handle_hitl_ci_mode_and_env_suspension_guards"
     },
     "eval_runner/session.py::_handle_hitl::3021::not->": {
-      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_resumption_token_metadata_and_decision_variants",
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_token_and_ambient_decision_do_not_authorize_resume",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
-      "test_name": "test_handle_hitl_resumption_token_metadata_and_decision_variants"
+      "test_name": "test_handle_hitl_token_and_ambient_decision_do_not_authorize_resume"
     },
     "eval_runner/session.py::_handle_hitl::3022::and->or": {
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_ci_mode_and_env_suspension_guards",
@@ -3126,9 +3316,9 @@
       "test_name": "test_handle_hitl_ci_mode_and_env_suspension_guards"
     },
     "eval_runner/session.py::_handle_hitl::3022::not->": {
-      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_resumption_token_metadata_and_decision_variants",
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_token_and_ambient_decision_do_not_authorize_resume",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
-      "test_name": "test_handle_hitl_resumption_token_metadata_and_decision_variants"
+      "test_name": "test_handle_hitl_token_and_ambient_decision_do_not_authorize_resume"
     },
     "eval_runner/session.py::_handle_hitl::3022::or->and": {
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_ci_mode_and_env_suspension_guards",
@@ -3250,22 +3440,232 @@
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
       "test_name": "test_durable_approval_suspends_with_optional_checkpoint_handle"
     },
+    "eval_runner/session.py::_handle_hitl::3148::APPROVED->PENDING": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_token_and_ambient_decision_do_not_authorize_resume",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_token_and_ambient_decision_do_not_authorize_resume"
+    },
+    "eval_runner/session.py::_handle_hitl::3148::and->or": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_token_and_ambient_decision_do_not_authorize_resume",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_token_and_ambient_decision_do_not_authorize_resume"
+    },
+    "eval_runner/session.py::_handle_hitl::3150::not->": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_token_and_ambient_decision_do_not_authorize_resume",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_token_and_ambient_decision_do_not_authorize_resume"
+    },
+    "eval_runner/session.py::_handle_hitl::3150::or->and": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_token_and_ambient_decision_do_not_authorize_resume",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_token_and_ambient_decision_do_not_authorize_resume"
+    },
+    "eval_runner/session.py::_handle_hitl::3151::APPROVED->PENDING": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_token_and_ambient_decision_do_not_authorize_resume",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_token_and_ambient_decision_do_not_authorize_resume"
+    },
     "eval_runner/session.py::_handle_hitl::3153::and->or": {
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_durable_approval_suspends_with_optional_checkpoint_handle[]",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
       "test_name": "test_durable_approval_suspends_with_optional_checkpoint_handle"
+    },
+    "eval_runner/session.py::_handle_hitl::3154::APPROVED->PENDING": {
+      "nodeid": "tests/unit/core/test_hitl_resumption_timing_contract.py::test_hitl_resumption_without_optional_decision_text_reports_approved",
+      "test_file": "tests/unit/core/test_hitl_resumption_timing_contract.py",
+      "test_name": "test_hitl_resumption_without_optional_decision_text_reports_approved"
     },
     "eval_runner/session.py::_handle_hitl::3154::and->or": {
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_durable_approval_suspends_with_optional_checkpoint_handle[]",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
       "test_name": "test_durable_approval_suspends_with_optional_checkpoint_handle"
     },
+    "eval_runner/session.py::_handle_hitl::3163::and->or": {
+      "nodeid": "tests/unit/core/test_hitl_resumption_timing_contract.py::test_hitl_resumption_wait_uses_decision_time_only_when_available_and_ordered[999-3000.0]",
+      "test_file": "tests/unit/core/test_hitl_resumption_timing_contract.py",
+      "test_name": "test_hitl_resumption_wait_uses_decision_time_only_when_available_and_ordered"
+    },
+    "eval_runner/session.py::_handle_hitl::3166::and->or": {
+      "nodeid": "tests/unit/core/test_hitl_resumption_timing_contract.py::test_hitl_resumption_wait_uses_decision_time_only_when_available_and_ordered[999-3000.0]",
+      "test_file": "tests/unit/core/test_hitl_resumption_timing_contract.py",
+      "test_name": "test_hitl_resumption_wait_uses_decision_time_only_when_available_and_ordered"
+    },
+    "eval_runner/session.py::_handle_hitl::3195::and->or": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_durable_approval_suspends_with_optional_checkpoint_handle[None]",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_durable_approval_suspends_with_optional_checkpoint_handle"
+    },
+    "eval_runner/session.py::_handle_hitl::3196::and->or": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_durable_approval_suspends_with_optional_checkpoint_handle[None]",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_durable_approval_suspends_with_optional_checkpoint_handle"
+    },
+    "eval_runner/session.py::_handle_hitl::3200::and->or": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_ci_mode_and_env_suspension_guards",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_ci_mode_and_env_suspension_guards"
+    },
+    "eval_runner/session.py::_handle_hitl::3200::not->": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_token_and_ambient_decision_do_not_authorize_resume",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_token_and_ambient_decision_do_not_authorize_resume"
+    },
     "eval_runner/session.py::_handle_hitl::3201::APPROVED->PENDING": {
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_non_durable_test_mode_and_tty_guards",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
       "test_name": "test_handle_hitl_non_durable_test_mode_and_tty_guards"
     },
+    "eval_runner/session.py::_handle_hitl::3201::and->or": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_ci_mode_and_env_suspension_guards",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_ci_mode_and_env_suspension_guards"
+    },
+    "eval_runner/session.py::_handle_hitl::3201::not->": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_ci_mode_and_env_suspension_guards",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_ci_mode_and_env_suspension_guards"
+    },
+    "eval_runner/session.py::_handle_hitl::3201::or->and": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_ci_mode_and_env_suspension_guards",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_ci_mode_and_env_suspension_guards"
+    },
     "eval_runner/session.py::_handle_hitl::3202::APPROVED->PENDING": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_non_durable_test_mode_and_tty_guards",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_non_durable_test_mode_and_tty_guards"
+    },
+    "eval_runner/session.py::_handle_hitl::3202::or->and": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_ci_mode_and_env_suspension_guards",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_ci_mode_and_env_suspension_guards"
+    },
+    "eval_runner/session.py::_handle_hitl::3218::and->or": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_non_durable_test_mode_and_tty_guards",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_non_durable_test_mode_and_tty_guards"
+    },
+    "eval_runner/session.py::_handle_hitl::3218::not->": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_tty_interactive_and_env_guards",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_tty_interactive_and_env_guards"
+    },
+    "eval_runner/session.py::_handle_hitl::3219::and->or": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_non_durable_test_mode_and_tty_guards",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_non_durable_test_mode_and_tty_guards"
+    },
+    "eval_runner/session.py::_handle_hitl::3219::not->": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_tty_interactive_and_env_guards",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_tty_interactive_and_env_guards"
+    },
+    "eval_runner/session.py::_handle_hitl::3220::and->or": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_durable_approval_suspends_with_optional_checkpoint_handle[None]",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_durable_approval_suspends_with_optional_checkpoint_handle"
+    },
+    "eval_runner/session.py::_handle_hitl::3220::not->": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_tty_interactive_and_env_guards",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_tty_interactive_and_env_guards"
+    },
+    "eval_runner/session.py::_handle_hitl::3220::or->and": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_tty_interactive_and_env_guards",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_tty_interactive_and_env_guards"
+    },
+    "eval_runner/session.py::_handle_hitl::3221::or->and": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_tty_interactive_and_env_guards",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_tty_interactive_and_env_guards"
+    },
+    "eval_runner/session.py::_handle_hitl::3256::or->and": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_tty_interactive_and_env_guards",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_tty_interactive_and_env_guards"
+    },
+    "eval_runner/session.py::_handle_hitl::3257::or->and": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_tty_interactive_and_env_guards",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_tty_interactive_and_env_guards"
+    },
+    "eval_runner/session.py::_handle_hitl::3258::not->": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_non_durable_test_mode_and_tty_guards",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_non_durable_test_mode_and_tty_guards"
+    },
+    "eval_runner/session.py::_handle_hitl::3258::or->and": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_tty_interactive_and_env_guards",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_tty_interactive_and_env_guards"
+    },
+    "eval_runner/session.py::_handle_hitl::3259::not->": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_non_durable_test_mode_and_tty_guards",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_non_durable_test_mode_and_tty_guards"
+    },
+    "eval_runner/session.py::_handle_hitl::3259::or->and": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_non_durable_test_mode_and_tty_guards",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_non_durable_test_mode_and_tty_guards"
+    },
+    "eval_runner/session.py::_handle_hitl::3266::not->": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_durable_approval_suspends_with_optional_checkpoint_handle[None]",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_durable_approval_suspends_with_optional_checkpoint_handle"
+    },
+    "eval_runner/session.py::_handle_hitl::3267::not->": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_durable_approval_suspends_with_optional_checkpoint_handle[None]",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_durable_approval_suspends_with_optional_checkpoint_handle"
+    },
+    "eval_runner/session.py::_handle_hitl::3279::and->or": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_correlation_id_inheritance",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_correlation_id_inheritance"
+    },
+    "eval_runner/session.py::_handle_hitl::3279::not->": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_correlation_id_inheritance",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_correlation_id_inheritance"
+    },
+    "eval_runner/session.py::_handle_hitl::3280::and->or": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_correlation_id_inheritance",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_correlation_id_inheritance"
+    },
+    "eval_runner/session.py::_handle_hitl::3280::not->": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_correlation_id_inheritance",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_correlation_id_inheritance"
+    },
+    "eval_runner/session.py::_handle_hitl::3319::PAUSED_FOR_APPROVAL->RUNNING": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_durable_approval_suspends_with_optional_checkpoint_handle[None]",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_durable_approval_suspends_with_optional_checkpoint_handle"
+    },
+    "eval_runner/session.py::_handle_hitl::3320::PAUSED_FOR_APPROVAL->RUNNING": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_durable_approval_suspends_with_optional_checkpoint_handle[None]",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_durable_approval_suspends_with_optional_checkpoint_handle"
+    },
+    "eval_runner/session.py::_handle_hitl::3332::and->or": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_durable_approval_suspends_with_optional_checkpoint_handle[]",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_durable_approval_suspends_with_optional_checkpoint_handle"
+    },
+    "eval_runner/session.py::_handle_hitl::3333::and->or": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_durable_approval_suspends_with_optional_checkpoint_handle[]",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_durable_approval_suspends_with_optional_checkpoint_handle"
+    },
+    "eval_runner/session.py::_handle_hitl::3380::APPROVED->PENDING": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_non_durable_test_mode_and_tty_guards",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_non_durable_test_mode_and_tty_guards"
+    },
+    "eval_runner/session.py::_handle_hitl::3381::APPROVED->PENDING": {
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_non_durable_test_mode_and_tty_guards",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
       "test_name": "test_handle_hitl_non_durable_test_mode_and_tty_guards"
@@ -3296,6 +3696,36 @@
       "test_name": "test_raise_if_pending_durable_approval_empty_checkpoint_id"
     },
     "eval_runner/session.py::_raise_if_pending_durable_approval::2925::PAUSED_FOR_APPROVAL->RUNNING": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_raise_if_pending_durable_approval_empty_checkpoint_id",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_raise_if_pending_durable_approval_empty_checkpoint_id"
+    },
+    "eval_runner/session.py::_raise_if_pending_durable_approval::3073::not->": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_raise_if_pending_durable_approval_empty_checkpoint_id",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_raise_if_pending_durable_approval_empty_checkpoint_id"
+    },
+    "eval_runner/session.py::_raise_if_pending_durable_approval::3082::not->": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_raise_if_pending_durable_approval_empty_checkpoint_id",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_raise_if_pending_durable_approval_empty_checkpoint_id"
+    },
+    "eval_runner/session.py::_raise_if_pending_durable_approval::3087::and->or": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_raise_if_pending_durable_approval_empty_checkpoint_id",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_raise_if_pending_durable_approval_empty_checkpoint_id"
+    },
+    "eval_runner/session.py::_raise_if_pending_durable_approval::3096::and->or": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_raise_if_pending_durable_approval_empty_checkpoint_id",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_raise_if_pending_durable_approval_empty_checkpoint_id"
+    },
+    "eval_runner/session.py::_raise_if_pending_durable_approval::3103::PAUSED_FOR_APPROVAL->RUNNING": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_raise_if_pending_durable_approval_empty_checkpoint_id",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_raise_if_pending_durable_approval_empty_checkpoint_id"
+    },
+    "eval_runner/session.py::_raise_if_pending_durable_approval::3112::PAUSED_FOR_APPROVAL->RUNNING": {
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_raise_if_pending_durable_approval_empty_checkpoint_id",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
       "test_name": "test_raise_if_pending_durable_approval_empty_checkpoint_id"
@@ -3400,6 +3830,111 @@
       "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
       "test_name": "test_save_and_restore_from_checkpoint_contract"
     },
+    "eval_runner/session.py::restore_from_checkpoint::772::not->": {
+      "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
+      "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
+      "test_name": "test_save_and_restore_from_checkpoint_contract"
+    },
+    "eval_runner/session.py::restore_from_checkpoint::781::not->": {
+      "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
+      "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
+      "test_name": "test_save_and_restore_from_checkpoint_contract"
+    },
+    "eval_runner/session.py::restore_from_checkpoint::785::not->": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_restore_from_checkpoint_rejects_missing_or_unsupported_composition_before_effects[None]",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_restore_from_checkpoint_rejects_missing_or_unsupported_composition_before_effects"
+    },
+    "eval_runner/session.py::restore_from_checkpoint::785::or->and": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_restore_from_checkpoint_rejects_missing_or_unsupported_composition_before_effects[None]",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_restore_from_checkpoint_rejects_missing_or_unsupported_composition_before_effects"
+    },
+    "eval_runner/session.py::restore_from_checkpoint::798::or->and": {
+      "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
+      "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
+      "test_name": "test_save_and_restore_from_checkpoint_contract"
+    },
+    "eval_runner/session.py::restore_from_checkpoint::807::or->and": {
+      "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
+      "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
+      "test_name": "test_save_and_restore_from_checkpoint_contract"
+    },
+    "eval_runner/session.py::restore_from_checkpoint::817::and->or": {
+      "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
+      "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
+      "test_name": "test_save_and_restore_from_checkpoint_contract"
+    },
+    "eval_runner/session.py::restore_from_checkpoint::817::in->not in": {
+      "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
+      "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
+      "test_name": "test_save_and_restore_from_checkpoint_contract"
+    },
+    "eval_runner/session.py::restore_from_checkpoint::819::and->or": {
+      "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
+      "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
+      "test_name": "test_save_and_restore_from_checkpoint_contract"
+    },
+    "eval_runner/session.py::restore_from_checkpoint::819::in->not in": {
+      "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
+      "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
+      "test_name": "test_save_and_restore_from_checkpoint_contract"
+    },
+    "eval_runner/session.py::restore_from_checkpoint::821::and->or": {
+      "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
+      "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
+      "test_name": "test_save_and_restore_from_checkpoint_contract"
+    },
+    "eval_runner/session.py::restore_from_checkpoint::821::in->not in": {
+      "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
+      "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
+      "test_name": "test_save_and_restore_from_checkpoint_contract"
+    },
+    "eval_runner/session.py::restore_from_checkpoint::824::not->": {
+      "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
+      "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
+      "test_name": "test_save_and_restore_from_checkpoint_contract"
+    },
+    "eval_runner/session.py::restore_from_checkpoint::826::and->or": {
+      "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
+      "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
+      "test_name": "test_save_and_restore_from_checkpoint_contract"
+    },
+    "eval_runner/session.py::restore_from_checkpoint::826::in->not in": {
+      "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
+      "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
+      "test_name": "test_save_and_restore_from_checkpoint_contract"
+    },
+    "eval_runner/session.py::restore_from_checkpoint::828::and->or": {
+      "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
+      "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
+      "test_name": "test_save_and_restore_from_checkpoint_contract"
+    },
+    "eval_runner/session.py::restore_from_checkpoint::828::in->not in": {
+      "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
+      "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
+      "test_name": "test_save_and_restore_from_checkpoint_contract"
+    },
+    "eval_runner/session.py::restore_from_checkpoint::830::and->or": {
+      "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
+      "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
+      "test_name": "test_save_and_restore_from_checkpoint_contract"
+    },
+    "eval_runner/session.py::restore_from_checkpoint::830::in->not in": {
+      "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
+      "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
+      "test_name": "test_save_and_restore_from_checkpoint_contract"
+    },
+    "eval_runner/session.py::restore_from_checkpoint::833::not->": {
+      "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
+      "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
+      "test_name": "test_save_and_restore_from_checkpoint_contract"
+    },
+    "eval_runner/session.py::restore_from_checkpoint::839::in->not in": {
+      "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
+      "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
+      "test_name": "test_save_and_restore_from_checkpoint_contract"
+    },
     "eval_runner/session_components/security_evidence.py::security_rejection_oracles::30::REJECTED->APPROVED": {
       "nodeid": "tests/unit/core/test_fault_delivery_guard_contracts.py::test_security_denial_evidence_records_rejected_not_approved_for_every_oracle[False]",
       "test_file": "tests/unit/core/test_fault_delivery_guard_contracts.py",
@@ -3486,7 +4021,7 @@
       "test_name": "test_policy_evidence_target_is_a_nonempty_string_before_dispatch"
     },
     "eval_runner/session_components/state_parity.py::_resolve_target::455::not->": {
-      "nodeid": "tests/unit/core/test_ci_mutation_boundary_contracts.py::test_policy_evidence_target_is_a_nonempty_string_before_dispatch[42]",
+      "nodeid": "tests/unit/core/test_ci_mutation_boundary_contracts.py::test_policy_evidence_target_is_a_nonempty_string_before_dispatch[]",
       "test_file": "tests/unit/core/test_ci_mutation_boundary_contracts.py",
       "test_name": "test_policy_evidence_target_is_a_nonempty_string_before_dispatch"
     },
@@ -3801,7 +4336,7 @@
       "test_name": "test_policy_denial_without_detailed_violations_still_blocks_the_write"
     },
     "eval_runner/tool_sandbox.py::_execute_core::558::in->not in": {
-      "nodeid": "tests/unit/core/test_sandbox_policy_commit_contract.py::test_policy_denial_without_detailed_violations_still_blocks_the_write[violations2]",
+      "nodeid": "tests/unit/core/test_sandbox_policy_commit_contract.py::test_policy_denial_without_detailed_violations_still_blocks_the_write[violations1]",
       "test_file": "tests/unit/core/test_sandbox_policy_commit_contract.py",
       "test_name": "test_policy_denial_without_detailed_violations_still_blocks_the_write"
     },
@@ -4926,9 +5461,9 @@
       "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
     },
     "eval_runner/verifier.py::verify_certification_artifact::4086::and->or": {
-      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_coverage_booster",
-      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
-      "test_name": "test_verify_certification_artifact_coverage_booster"
+      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
+      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
+      "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
     },
     "eval_runner/verifier.py::verify_certification_artifact::4086::not->": {
       "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
@@ -5041,7 +5576,7 @@
       "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
     },
     "eval_runner/verifier.py::verify_package::3009::and->or": {
-      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package-altered-False]",
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package-matching-True]",
       "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
       "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
     },
@@ -5401,7 +5936,7 @@
       "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
     },
     "eval_runner/verifier.py::verify_package_artifacts::2303::and->or": {
-      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-altered-False]",
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
       "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
       "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
     },
@@ -6839,7 +7374,7 @@
       "test_name": "test_certificate_integrity_accepts_declared_scenario_hash_locations"
     }
   },
-  "total_mutants": 1243,
+  "total_mutants": 1350,
   "total_scopes": 124,
   "version": 1
 }

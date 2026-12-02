@@ -1191,7 +1191,7 @@ def test_revoked_approval_cannot_resume_execution(tmp_path, monkeypatch, kind):
         checkpoint_store=checkpoints,
         runner_callable=execute,
     )
-    with pytest.raises(PermissionError, match="not been authoritatively approved"):
+    with pytest.raises(PermissionError, match="ApprovalNotGranted"):
         backend.resume("fault-run", resumption_token="revoked-token", background=False)
     execute.assert_not_called()
 

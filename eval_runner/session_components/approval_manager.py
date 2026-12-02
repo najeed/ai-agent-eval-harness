@@ -13,7 +13,6 @@ from agentv_runtime.interfaces import (
     ScopeMismatchError,
 )
 from agentv_runtime.scope import ScopeToken, get_active_scope_policy
-from eval_runner.events import EvidenceDeliveryError
 from eval_runner.runtime_services import resolve_approval_store
 
 logger = logging.getLogger(__name__)
@@ -484,28 +483,12 @@ class SessionApprovalManager:
         if runtime_fault is not None and pending is not None:
             self._deliver_approval_fault(runtime_fault, pending, active_scope)
 
-        capture_bus = None
-        already_resolved = False
-        if self.run_store is not None:
-            run_context = _provider_context(active_scope)
-            run_record = self.run_store.get_run(self.run_id, context=run_context) or {}
-            capture = (run_record.get("status_details") or {}).get("evidence_capture")
-            if isinstance(capture, Mapping):
-                pending_record = self.approval_store.get_request(approval_token, scope=active_scope)
-                if (
-                    not isinstance(pending_record, ApprovalRequest)
-                    or pending_record.run_id != self.run_id
-                ):
-                    raise ApprovalBoundaryRejected(
-                        "Approval capture ownership mismatch", phase="resolution"
-                    )
-                already_resolved = str(pending_record.status).upper() != "PENDING"
-                if not already_resolved and capture.get("complete") is False:
-                    from eval_runner.events import EventEmitter
-
-                    capture_bus = EventEmitter.get_global()
-                    capture_bus.resume_capture(self.run_id, self.run_store, context=run_context)
-
+        pending_record = self.approval_store.get_request(approval_token, scope=active_scope)
+        if pending_record is None or pending_record.run_id != self.run_id:
+            raise ApprovalBoundaryRejected(
+                "Approval resolution ownership mismatch", phase="resolution"
+            )
+        already_resolved = str(pending_record.status).upper() != "PENDING"
         resolved = self.approval_store.resolve_request(
             approval_token=approval_token,
             decision=decision,
@@ -514,32 +497,10 @@ class SessionApprovalManager:
             scope=active_scope,
         )
 
-        # Approval resolution is part of the run's evidence stream.  Reopen
-        # only an approved run, through its bound provider, before emitting
-        # that event; a paused provider correctly rejects ordinary trace
-        # writes.  Rejected decisions remain durably recorded in the approval
-        # ledger and leave the execution trace closed.
+        # Persisting a review decision does not grant execution or reopen its
+        # trace. DefaultRunner validates and consumes before doing either.
         if already_resolved:
             return resolved
-        from eval_runner.flight_recorder import FlightRecorderPlugin
-        from eval_runner.run_lifecycle import RunLifecycleState, transition_run_lifecycle
-        from eval_runner.runtime_services import resolve_run_store
-
-        effective_store = self.run_store or resolve_run_store()
-        run_context = _provider_context(active_scope)
-        if effective_store is not None:
-            if effective_store.get_run(self.run_id, context=run_context) is None:
-                effective_store.create_run(self.run_id, "approval_resolution", context=run_context)
-            FlightRecorderPlugin.bind_active_recorder(
-                self.run_id, effective_store, context=run_context
-            )
-            if str(resolved.status).upper() == "APPROVED":
-                transition_run_lifecycle(
-                    self.run_id,
-                    RunLifecycleState.OPEN,
-                    run_store=effective_store,
-                    context=run_context,
-                )
 
         # Trigger on_approval_resolved hook (best-effort, fail-safe)
         if self.plugin_manager:
@@ -551,23 +512,10 @@ class SessionApprovalManager:
                     exc,
                 )
 
-        try:
-            from eval_runner.events import CoreEvents, EventEmitter
-
-            bus = self.event_bus or EventEmitter.get_global()
-            bus.emit(CoreEvents.APPROVAL_RESOLVED, resolved.to_dict())
-            if capture_bus is not None:
-                capture_bus.finalize_capture(
-                    self.run_id, self.run_store, context=run_context, complete=False
-                )
-        except EvidenceDeliveryError:
-            raise
-        except Exception as exc:
-            logger.warning(
-                "[SessionApprovalManager] Failed to emit APPROVAL_RESOLVED event: %s",
-                exc,
-            )
-
+        # The approval ledger and policy hook are the immediate decision audit.
+        # Canonical APPROVAL_RESOLVED evidence is emitted by the resumed runner
+        # only after complete validation and atomic consumption, never by
+        # opening or manufacturing an execution trace during review.
         return resolved
 
     def get_durable_request(

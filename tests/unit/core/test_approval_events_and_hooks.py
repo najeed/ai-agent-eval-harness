@@ -227,15 +227,9 @@ class TestSessionApprovalManagerDispatch:
         assert hook_req.decided_by == "admin_user"
         assert hook_req.decision_reason == "Legitimate request"
 
-        # Verify APPROVAL_RESOLVED event was emitted
-        resolved_events = [e for e in emitted_events if e.name == CoreEvents.APPROVAL_RESOLVED]
-        assert len(resolved_events) == 1
-        res_evt = resolved_events[0]
-        assert res_evt.data["approval_token"] == created.approval_token
-        assert res_evt.data["status"] == "APPROVED"
-        assert res_evt.data["decision"] == "APPROVED"
-        assert res_evt.data["decided_by"] == "admin_user"
-        assert res_evt.data["decision_reason"] == "Legitimate request"
+        # Review is durably audited without reopening or fabricating a trace.
+        assert not [e for e in emitted_events if e.name == CoreEvents.APPROVAL_RESOLVED]
+        assert store.get_request(created.approval_token).decision == "APPROVED"
 
     def test_fail_safe_isolation_when_bus_emit_fails(self, tmp_path: Path):
         failing_bus = MagicMock()
@@ -440,9 +434,9 @@ class TestHitlResumeChannelsDispatch:
             if e.name == CoreEvents.APPROVAL_RESOLVED
             and e.data.get("approval_token") == "tok_resume_dispatch"
         ]
-        assert len(resolved_evts) >= 1
-        assert resolved_evts[0].data["decision"] == "REJECTED"
-        assert resolved_evts[0].data["decided_by"] == "ops_team"
+        assert resolved_evts == []
+        assert store.get_request("tok_resume_dispatch").decision == "REJECTED"
+        assert store.get_request("tok_resume_dispatch").decided_by == "ops_team"
 
     def test_console_resume_run_triggers_hook_and_emits_event(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
@@ -508,9 +502,9 @@ class TestHitlResumeChannelsDispatch:
             if e.name == CoreEvents.APPROVAL_RESOLVED
             and e.data.get("approval_token") == "tok_console_resume"
         ]
-        assert len(resolved_evts) >= 1
-        assert resolved_evts[0].data["decision"] == "APPROVED"
-        assert resolved_evts[0].data["decided_by"] == "compliance_lead"
+        assert resolved_evts == []
+        assert store.get_request("tok_console_resume").decision == "APPROVED"
+        assert store.get_request("tok_console_resume").decided_by == "compliance_lead"
 
     @pytest.mark.asyncio
     async def test_handle_hitl_resume_hook_exception_isolation(self):

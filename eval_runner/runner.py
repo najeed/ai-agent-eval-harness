@@ -217,6 +217,7 @@ class DefaultRunner(BaseRunner):
         execution_backend: Any | None = None,
         revision_service: Any | None = None,
         *,
+        approval_store: Any | None = None,
         plugin_registry: Any | None = None,
         session_pool: Any | None = None,
         adapters: Mapping[str, Any] | None = None,
@@ -228,14 +229,18 @@ class DefaultRunner(BaseRunner):
         # launches may originate from the UI directory.
         (config.PROJECT_ROOT / ".aes").mkdir(exist_ok=True)
 
+        import threading
+
         from eval_runner.config_resolver import ConfigResolver
         from eval_runner.runtime_services import resolve_artifact_store, resolve_run_store
 
+        self._dependency_lock = threading.RLock()
         self.run_store = resolve_run_store(explicit=run_store)
         self.config_resolver = config_resolver or ConfigResolver
         self.resolved_config = self.config_resolver.resolve()
         self.artifact_store = resolve_artifact_store(explicit=artifact_store)
         self.checkpoint_store = checkpoint_store
+        self.approval_store = approval_store
         self.policy_evaluator = policy_evaluator
         self.signing_backend = signing_backend
         self.execution_backend = execution_backend
@@ -268,6 +273,7 @@ class DefaultRunner(BaseRunner):
                 runner=self,
                 artifact_store=self.artifact_store,
                 checkpoint_store=self.checkpoint_store,
+                approval_store=self.approval_store,
                 policy_evaluator=self.policy_evaluator,
                 signing_backend=self.signing_backend,
                 config_resolver=self.config_resolver,
@@ -283,27 +289,37 @@ class DefaultRunner(BaseRunner):
         config_resolver: Any | None = None,
         run_store: Any | None = None,
         resolved_config: Any | None = None,
+        approval_store: Any | None = None,
     ) -> None:
         """Dynamically configures or updates the runner's extension dependency graph."""
-        if artifact_store is not None:
-            self.artifact_store = artifact_store
-        if checkpoint_store is not None:
-            self.checkpoint_store = checkpoint_store
-        if policy_evaluator is not None:
-            self.policy_evaluator = policy_evaluator
-        if signing_backend is not None:
-            self.signing_backend = signing_backend
-        if config_resolver is not None:
-            self.config_resolver = config_resolver
-        if run_store is not None:
-            self.run_store = run_store
-        if resolved_config is not None:
-            from agentv_runtime.config import ResolvedRuntimeConfig
+        with self._dependency_lock:
+            if artifact_store is not None:
+                self.artifact_store = artifact_store
+            if checkpoint_store is not None:
+                self.checkpoint_store = checkpoint_store
+            if approval_store is not None:
+                self.approval_store = approval_store
+            if policy_evaluator is not None:
+                self.policy_evaluator = policy_evaluator
+            if signing_backend is not None:
+                self.signing_backend = signing_backend
+            if config_resolver is not None:
+                self.config_resolver = config_resolver
+            if run_store is not None:
+                self.run_store = run_store
+            if resolved_config is not None:
+                from agentv_runtime.config import ResolvedRuntimeConfig
 
-            if isinstance(resolved_config, dict):
-                self.resolved_config = ResolvedRuntimeConfig(**resolved_config)
-            elif isinstance(resolved_config, ResolvedRuntimeConfig):
-                self.resolved_config = resolved_config
+                if isinstance(resolved_config, dict):
+                    self.resolved_config = ResolvedRuntimeConfig(**resolved_config)
+                elif isinstance(resolved_config, ResolvedRuntimeConfig):
+                    self.resolved_config = resolved_config
+
+    def _capture_invocation(self):
+        import copy
+
+        with self._dependency_lock:
+            return copy.copy(self)
 
     async def run(
         self,
@@ -318,9 +334,10 @@ class DefaultRunner(BaseRunner):
         resumption_token: str | None = None,
         provider_submission: bool = False,
     ) -> EvaluationResult:
-        import copy
         from types import SimpleNamespace
 
+        invocation = self._capture_invocation()
+        invocation._resume_authorization = None
         call = dict(
             scenario=scenario,
             attempts=attempts,
@@ -333,8 +350,8 @@ class DefaultRunner(BaseRunner):
             resumption_token=resumption_token,
             provider_submission=provider_submission,
         )
-        if self.plugin_registry is None:
-            return await self._run(**call)
+        if invocation.plugin_registry is None:
+            return await invocation._run(**call)
         run_id = run_id or new_run_id(
             str(scenario.get("id") or (scenario.get("metadata") or {}).get("id") or "unknown")
         )
@@ -342,16 +359,18 @@ class DefaultRunner(BaseRunner):
         from .adapters.common import AdapterSessionPool
         from .flight_recorder import FlightRecorderPlugin
 
-        registry = self.plugin_registry.instantiate()
+        registry = invocation.plugin_registry.instantiate()
         bus = events.EventEmitter(async_mode=False)
-        pool = self.session_pool if self.session_pool is not None else AdapterSessionPool()
+        pool = (
+            invocation.session_pool if invocation.session_pool is not None else AdapterSessionPool()
+        )
         recorder = None
         telemetry = None
         try:
             recorder = FlightRecorderPlugin(
-                run_store=self.run_store,
-                artifact_store=self.artifact_store,
-                signing_backend=self.signing_backend,
+                run_store=invocation.run_store,
+                artifact_store=invocation.artifact_store,
+                signing_backend=invocation.signing_backend,
                 event_bus=bus,
             )
             from .otel_bridge import OTelTelemetryBridge
@@ -362,14 +381,13 @@ class DefaultRunner(BaseRunner):
                 recorder=recorder,
                 event_bus=bus,
                 session_pool=pool,
-                adapters=self.adapters,
+                adapters=invocation.adapters,
                 prior_attempt_results=[],
                 total_attempts=attempts,
             )
             # Per-run configuration reconciliation may replace the resolved snapshot;
             # it must not mutate another concurrent invocation of this runner.
-            executing = copy.copy(self)
-            return await executing._run(**call, composition=execution)
+            return await invocation._run(**call, composition=execution)
         except BaseException as exc:
             if run_id and bus.has_open_capture(run_id):
                 context = (metadata or {}).get("runtime_context")
@@ -380,8 +398,8 @@ class DefaultRunner(BaseRunner):
                 )
                 bus.emit(events.CoreEvents.ERROR, {"run_id": run_id, "error": type(exc).__name__})
                 bus.emit(events.CoreEvents.RUN_END, {"run_id": run_id, "status": status})
-                bus.finalize_capture(run_id, self.run_store, context=context)
-                self.run_store.update_run_status(run_id, status, context=context)
+                bus.finalize_capture(run_id, invocation.run_store, context=context)
+                invocation.run_store.update_run_status(run_id, status, context=context)
             raise
         finally:
             try:
@@ -393,7 +411,7 @@ class DefaultRunner(BaseRunner):
                     if recorder is not None:
                         recorder.cleanup()
                 finally:
-                    if self.session_pool is None:
+                    if invocation.session_pool is None:
                         await pool.close()
 
     async def _run(
@@ -974,6 +992,22 @@ class DefaultRunner(BaseRunner):
         exec_manifest_hash = exec_manifest.compute_manifest_hash()
 
         is_resume = (resumption_checkpoint is not None) or bool(resumption_token)
+        if is_resume and resumption_checkpoint is None:
+            from eval_runner.runtime_services import resolve_checkpoint_store
+
+            context = dict(runtime_context) if isinstance(runtime_context, Mapping) else None
+            owned = self.run_store.get_run(effective_run_id, context=context)
+            bound = (owned or {}).get("context") or ((owned or {}).get("metadata") or {}).get(
+                "runtime_context"
+            )
+            if bound and (context is None or dict(bound) != context):
+                raise PermissionError("ApprovalVerifiedScopeRequired")
+            self.checkpoint_store = (
+                self.checkpoint_store
+                if self.checkpoint_store is not None
+                else resolve_checkpoint_store()
+            )
+            resumption_checkpoint = self.checkpoint_store.load(effective_run_id)
         if composition is not None and is_resume and not isinstance(resumption_checkpoint, dict):
             raise ValueError("ExecutionCompositionCheckpointRequired")
         start_attempt = 1
@@ -1063,12 +1097,7 @@ class DefaultRunner(BaseRunner):
                         f"ResumptionError: cannot resume run '{effective_run_id}' in terminal "
                         f"lifecycle state '{lf_state.value}'"
                     )
-                transition_run_lifecycle(
-                    effective_run_id,
-                    RunLifecycleState.OPEN,
-                    run_store=self.run_store,
-                    context=run_context,
-                )
+
         elif is_resume:
             raise RuntimeError(
                 "ResumptionArtifactMissing: provider has no immutable execution record for resume."
@@ -1169,6 +1198,58 @@ class DefaultRunner(BaseRunner):
             object.__setattr__(ctx, "scenario_data", _freeze_dict(scenario_snapshot))
             object.__setattr__(ctx, "metadata", _freeze_dict(new_meta))
 
+        if is_resume:
+            from agentv_runtime.scope import ScopeToken
+            from eval_runner.approval_validation import (
+                ApprovalValidationError,
+                authorize_resume_invocation,
+            )
+            from eval_runner.runtime_services import (
+                resolve_approval_store,
+                resolve_checkpoint_store,
+            )
+
+            from .execution_ir import ExecutionIdentity
+
+            checkpoint_state = (resumption_checkpoint or {}).get("session_state") or (
+                resumption_checkpoint or {}
+            )
+            approval_required = (
+                bool(checkpoint_state.get("approval_token"))
+                or lf_state == RunLifecycleState.PAUSED_FOR_APPROVAL
+            )
+            if approval_required:
+                bound_context = existing_run.get("context") or (
+                    existing_run.get("metadata") or {}
+                ).get("runtime_context")
+                if bound_context and (run_context is None or dict(bound_context) != run_context):
+                    raise ApprovalValidationError("ApprovalVerifiedScopeRequired")
+                self.approval_store = (
+                    self.approval_store
+                    if self.approval_store is not None
+                    else resolve_approval_store()
+                )
+                self.checkpoint_store = (
+                    self.checkpoint_store
+                    if self.checkpoint_store is not None
+                    else resolve_checkpoint_store()
+                )
+                self._resume_authorization = authorize_resume_invocation(
+                    approval_store=self.approval_store,
+                    checkpoint_store=self.checkpoint_store,
+                    run_id=effective_run_id,
+                    token=resumption_token or checkpoint_state.get("approval_token"),
+                    checkpoint=resumption_checkpoint,
+                    scope=ScopeToken.from_tags(run_context) if run_context else None,
+                    scenario_version_id=ExecutionIdentity.scenario_version_hash(scenario_snapshot),
+                )
+            transition_run_lifecycle(
+                effective_run_id,
+                RunLifecycleState.OPEN,
+                run_store=self.run_store,
+                context=run_context,
+            )
+
         # Establish provider ownership before emitting RUN_START.  The
         # recorder is allowed to append only to a provider-owned run; creating
         # it afterwards caused the reference provider to create an ``unknown``
@@ -1211,6 +1292,11 @@ class DefaultRunner(BaseRunner):
                     effective_run_id,
                     self.run_store,
                     context=dict(runtime_context) if isinstance(runtime_context, Mapping) else None,
+                )
+            if is_resume and getattr(self, "_resume_authorization", None) is not None:
+                emit(
+                    events.CoreEvents.APPROVAL_RESOLVED,
+                    self._resume_authorization._request.to_dict(),
                 )
             emit(
                 events.CoreEvents.RUN_START,
@@ -1302,16 +1388,20 @@ class DefaultRunner(BaseRunner):
                     seed=current_seed,
                     cancellation_event=cancellation_event,
                     resumption_checkpoint=resumption_checkpoint if k == start_attempt else None,
-                    resumption_token=resumption_token,
+                    resumption_token=resumption_token if k == start_attempt else None,
                     resolved_config=self.resolved_config,
                     artifact_store=self.artifact_store,
                     checkpoint_store=self.checkpoint_store,
+                    approval_store=self.approval_store,
                     policy_evaluator=self.policy_evaluator,
                     signing_backend=self.signing_backend,
                     run_store=self.run_store,
                     plugin_registry=plugin_registry if composition is not None else None,
                     execution=composition,
                     attempt_number=k,
+                    resume_authorization=getattr(self, "_resume_authorization", None)
+                    if k == start_attempt
+                    else None,
                 )
                 try:
                     attempt_results = await session.execute_tasks(k)
@@ -2059,6 +2149,7 @@ def run_scenario(
     policy_evaluator: Any | None = None,
     signing_backend: Any | None = None,
     execution_backend: Any | None = None,
+    approval_store: Any | None = None,
 ) -> EvaluationResult:
     """
     Synchronous entry point that orchestrates evaluation via DefaultRunner.
@@ -2070,16 +2161,23 @@ def run_scenario(
             config_resolver=config_resolver,
             artifact_store=artifact_store,
             checkpoint_store=checkpoint_store,
+            approval_store=approval_store,
             policy_evaluator=policy_evaluator,
             signing_backend=signing_backend,
             execution_backend=execution_backend,
         )
     elif hasattr(runner, "set_dependency_graph"):
+        import copy
+
+        runner = (
+            runner._capture_invocation() if isinstance(runner, DefaultRunner) else copy.copy(runner)
+        )
         runner.set_dependency_graph(
             run_store=run_store,
             config_resolver=config_resolver,
             artifact_store=artifact_store,
             checkpoint_store=checkpoint_store,
+            approval_store=approval_store,
             policy_evaluator=policy_evaluator,
             signing_backend=signing_backend,
         )

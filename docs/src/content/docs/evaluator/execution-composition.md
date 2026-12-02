@@ -21,7 +21,7 @@ plugins.register_factory(
 plugins.seal()
 runner = DefaultRunner(
     run_store=run_store, artifact_store=artifact_store,
-    checkpoint_store=checkpoint_store, plugin_registry=plugins,
+    checkpoint_store=checkpoint_store, approval_store=approval_store, plugin_registry=plugins,
     adapters={"http": approved_http_adapter},
 )
 status = await handle_run(args, runtime_metadata=runtime_metadata, runner=runner)
@@ -107,3 +107,41 @@ handler, engine, runner and session with distinct stores; isolated seed baseline
 native HTTP cancellation/failure with owned and borrowed pools; declared fork state;
 and a fresh-process JSON checkpoint resume. It does not establish deployed tenant
 isolation, production HA or external-provider acceptance.
+
+
+## Approval ownership and resume
+
+Inject the public `ApprovalStore` together with `CheckpointStore`. The runner captures
+both for each invocation; dependency updates apply to later invocations. Sessions,
+attempts and forks keep the captured providers. The convenience `run_scenario` helper
+forwards them whether it creates a runner or updates a supplied runner. Borrowed
+stores remain open after completion, failure and cancellation. Reconstruct providers
+from trusted application configuration in a new process; never serialize live stores,
+connections, credentials or telemetry tokens into checkpoints.
+
+The runner owns approval-gated resume. Before reopening the run or executing work it
+validates the run, verified scope, exact persisted checkpoint, approval token, task,
+manifest, scenario and canonical action-payload bindings, decision, expiry, revocation
+and prior consumption. It then uses the selected provider's existing atomic
+`consume_request` method once. Missing/error results never select another provider.
+Scoped reads and consumption receive the verified `ScopeToken` explicitly.
+
+Both session gate checks require the private authorization from that invocation.
+A raw token or an `APPROVED` status cannot authorize a gate. The authorization matches
+its own successful consumption; another invocation, attempt, fork or action cannot
+reuse it. The in-process backend delegates consumption and ordinary lifecycle reopening
+to the same runner boundary. Review decisions are immediately durable in the approval
+ledger and policy hooks; canonical `approval_resolved` trace evidence is emitted by
+the authorized resumed runner, rather than manufacturing or opening a trace during review.
+
+A new resume request after consumption is a replay and fails. A later failure never
+clears consumption. A crash after consumption requires a newly reviewed authorization
+and explicit recovery; automatic replay is intentionally unavailable. Applications may
+replay their own durable transport receipt without invoking Runtime again.
+
+`tests/unit/core/test_approval_composition.py` verifies real selected stores with
+identical token names and conflicting decisions, an ambient approved decoy, binding
+rejection before consumption, concurrent single consumption, captured providers across
+overlapping attempts/forks and dependency updates, and cancellation ownership. The
+explicit-composition suite resumes a native approved checkpoint in a fresh process.
+These are controlled Runtime checks, not deployed infrastructure qualification.

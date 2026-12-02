@@ -118,11 +118,13 @@ class SessionManager:
         run_store: Any | None = None,
         scenario_contract: dict | None = None,
         *,
+        approval_store: Any | None = None,
         plugin_registry: Any | None = None,
         execution: Any | None = None,
         plugin_state: dict | None = None,
         branch_id: str = "root",
         attempt_number: int = 1,
+        resume_authorization: Any | None = None,
     ):
         try:
             self._initialize(
@@ -137,6 +139,7 @@ class SessionManager:
                 resolved_config=resolved_config,
                 artifact_store=artifact_store,
                 checkpoint_store=checkpoint_store,
+                approval_store=approval_store,
                 policy_evaluator=policy_evaluator,
                 signing_backend=signing_backend,
                 run_store=run_store,
@@ -146,6 +149,7 @@ class SessionManager:
                 plugin_state=plugin_state,
                 branch_id=branch_id,
                 attempt_number=attempt_number,
+                resume_authorization=resume_authorization,
             )
         except BaseException:
             manager = getattr(self, "plugin_manager", None)
@@ -171,11 +175,13 @@ class SessionManager:
         run_store: Any | None = None,
         scenario_contract: dict | None = None,
         *,
+        approval_store: Any | None = None,
         plugin_registry: Any | None = None,
         execution: Any | None = None,
         plugin_state: dict | None = None,
         branch_id: str = "root",
         attempt_number: int = 1,
+        resume_authorization: Any | None = None,
     ):
         from .runtime_services import resolve_plugin_registry
 
@@ -208,6 +214,8 @@ class SessionManager:
             )
         self.artifact_store = artifact_store
         self.checkpoint_store = checkpoint_store
+        self.approval_store = approval_store
+        self._resume_authorization = resume_authorization
         self.policy_evaluator = policy_evaluator
         self.signing_backend = signing_backend
         self.run_store = run_store
@@ -394,6 +402,7 @@ class SessionManager:
         self.approval_manager = SessionApprovalManager(
             run_id=self.run_id,
             checkpoint_manager=self.checkpoint_manager,
+            approval_store=self.approval_store,
             state_provider=self._execution_checkpoint_state,
             plugin_manager=self.plugin_manager,
             event_bus=self.event_bus,
@@ -3139,51 +3148,43 @@ class SessionManager:
         raw_task_id = getattr(turn_ctx, "task_id", None) if turn_ctx else None
         task_id = str(raw_task_id) if raw_task_id is not None else "unknown"
 
-        # Check if already authoritatively approved via resumption token
         if getattr(self, "resumption_token", None):
-            try:
-                from eval_runner.runtime_services import resolve_approval_store
-
-                res_req = resolve_approval_store().get_request(self.resumption_token)
-                if res_req and res_req.status == "APPROVED":
-                    req_task = res_req.metadata.get("task_id") if res_req.metadata else None
-                    if req_task == task_id or not req_task:
-                        resolved_msg = res_req.decision_reason or res_req.decision or "APPROVED"
-                        wait_duration_ms = None
-                        created_ts = (
-                            res_req.created_at.timestamp()
-                            if isinstance(res_req.created_at, datetime)
-                            else float(res_req.created_at or 0.0)
-                        )
-                        decided_ts = (
-                            res_req.decided_at.timestamp()
-                            if isinstance(res_req.decided_at, datetime)
-                            else float(res_req.decided_at or 0.0)
-                        )
-                        if created_ts and decided_ts and decided_ts >= created_ts:
-                            wait_duration_ms = round((decided_ts - created_ts) * 1000, 2)
-                        elif created_ts:
-                            wait_duration_ms = round((time.time() - created_ts) * 1000, 2)
-                        stored_pre_dur = (
-                            res_req.metadata.get("pre_pause_duration_ms")
-                            if isinstance(res_req.metadata, dict)
-                            else None
-                        )
-                        self.event_bus.emit(
-                            CoreEvents.HITL_RESUME,
-                            {
-                                "task_id": task_id,
-                                "response": resolved_msg,
-                                "approval_token": self.resumption_token,
-                                "resume_ts": decided_ts or time.time(),
-                                "pause_start_ts": created_ts,
-                                "wait_duration_ms": wait_duration_ms,
-                                "pre_pause_duration_ms": stored_pre_dur,
-                            },
-                        )
-                        return resolved_msg
-            except Exception as _chk_err:
-                logger.debug("Resumption approval store check failed: %s", _chk_err, exc_info=True)
+            res_req = self._resume_approval_for_gate(task_id)
+            if res_req is not None:
+                resolved_msg = res_req.decision_reason or res_req.decision or "APPROVED"
+                wait_duration_ms = None
+                created_ts = (
+                    res_req.created_at.timestamp()
+                    if isinstance(res_req.created_at, datetime)
+                    else float(res_req.created_at or 0.0)
+                )
+                decided_ts = (
+                    res_req.decided_at.timestamp()
+                    if isinstance(res_req.decided_at, datetime)
+                    else float(res_req.decided_at or 0.0)
+                )
+                if created_ts and decided_ts and decided_ts >= created_ts:
+                    wait_duration_ms = round((decided_ts - created_ts) * 1000, 2)
+                elif created_ts:
+                    wait_duration_ms = round((time.time() - created_ts) * 1000, 2)
+                stored_pre_dur = (
+                    res_req.metadata.get("pre_pause_duration_ms")
+                    if isinstance(res_req.metadata, dict)
+                    else None
+                )
+                self.event_bus.emit(
+                    CoreEvents.HITL_RESUME,
+                    {
+                        "task_id": task_id,
+                        "response": resolved_msg,
+                        "approval_token": self.resumption_token,
+                        "resume_ts": decided_ts or time.time(),
+                        "pause_start_ts": created_ts,
+                        "wait_duration_ms": wait_duration_ms,
+                        "pre_pause_duration_ms": stored_pre_dur,
+                    },
+                )
+                return resolved_msg
 
         # Calculate pause timing up front, but do not emit a pause until an
         # approval is actually accepted.  A policy/mutation rejection here is
@@ -3439,29 +3440,33 @@ class SessionManager:
         )
         return response
 
+    def _resume_approval_for_gate(self, task_id):
+        from .approval_validation import ApprovalValidationError, _InvocationResumeAuthorization
+
+        authorization = self._resume_authorization
+        if not isinstance(authorization, _InvocationResumeAuthorization):
+            raise ApprovalValidationError("ApprovalInvocationAuthorizationRequired")
+        return authorization.for_gate(
+            store=self.approval_manager.approval_store,
+            run_id=self.run_id,
+            scope=self.approval_manager.scope,
+            checkpoint=self.resumption_checkpoint,
+            task_id=task_id,
+            attempt=self.attempt_number,
+            branch=self.branch_id,
+        )
+
     def _should_enforce_hitl_gate(self, node: dict[str, Any], timing: str = "before") -> bool:
         """Determines if a scenario-declared HITL governance gate should trigger (P0-5)."""
         node_id = str(node.get("id", "unknown"))
         if getattr(self, "_approved_gates", None) and node_id in self._approved_gates:
             return False
 
-        # If resumed with an approved request matching this node, gate is pre-approved
         if getattr(self, "resumption_token", None):
-            try:
-                from eval_runner.runtime_services import resolve_approval_store
-
-                req = resolve_approval_store().get_request(self.resumption_token)
-                if req and req.status == "APPROVED":
-                    req_node = req.metadata.get("task_id") if req.metadata else None
-                    if req_node == node_id or not req_node:
-                        self._mark_gate_approved(node_id)
-                        return False
-            except Exception as _chk_err:
-                logger.debug(
-                    "Failed checking resumption token approval in gate check: %s",
-                    _chk_err,
-                    exc_info=True,
-                )
+            request = self._resume_approval_for_gate(node_id)
+            if request is not None:
+                self._mark_gate_approved(node_id)
+                return False
 
         mode = str(node.get("interaction_mode") or "").strip().lower()
         has_gate = mode in ("manual_approval", "hitl", "approval") or bool(node.get("hitl_gate"))
@@ -3607,6 +3612,7 @@ class SessionManager:
             else None,
             artifact_store=self.artifact_store,
             checkpoint_store=self.checkpoint_store,
+            approval_store=self.approval_store,
             policy_evaluator=self.policy_evaluator,
             signing_backend=self.signing_backend,
             run_store=self.run_store,

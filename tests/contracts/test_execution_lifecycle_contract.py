@@ -176,7 +176,7 @@ class TestExecutionLifecycleContract:
             "scenario_data": _STUB_SCENARIO,
         }
 
-        with pytest.raises(PermissionError, match="authoritatively approved"):
+        with pytest.raises(PermissionError, match="ApprovalCheckpointRequired"):
             backend.resume(run_id, resumption_token="tok_approval")
 
     def test_background_submit_failure_records_failed_status_without_unhandled_exception(
