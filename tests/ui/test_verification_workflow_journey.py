@@ -464,7 +464,9 @@ def test_verification_workflow_journey_playwright(journey_console_server):
                 page.get_by_test_id(f"rf__node-{node_id}").wait_for(
                     state="visible", timeout=JOURNEY_UI_TIMEOUT_MS
                 )
-            assert page.locator(".react-flow__edge").count() == 3
+            expect(page.locator(".react-flow__edge")).to_have_count(
+                3, timeout=JOURNEY_UI_TIMEOUT_MS
+            )
 
             # Executed topology derives solely from execution_graph evidence.
             page.get_by_role("button", name="executed").click()
@@ -478,7 +480,9 @@ def test_verification_workflow_journey_playwright(journey_console_server):
                 state="hidden", timeout=JOURNEY_UI_TIMEOUT_MS
             )
             assert not page.get_by_test_id("rf__node-notify").is_visible()
-            assert page.locator(".react-flow__edge").count() == 2
+            expect(page.locator(".react-flow__edge")).to_have_count(
+                2, timeout=JOURNEY_UI_TIMEOUT_MS
+            )
             page.get_by_test_id("rf__node-decision").get_by_text(
                 "STATE_DIVERGENCE", exact=True
             ).wait_for(state="visible", timeout=JOURNEY_UI_TIMEOUT_MS)

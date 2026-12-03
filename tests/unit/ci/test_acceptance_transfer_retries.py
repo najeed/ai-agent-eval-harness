@@ -1,6 +1,5 @@
 import json
 from unittest.mock import MagicMock
-from urllib.error import HTTPError
 
 import pytest
 
@@ -23,14 +22,14 @@ def test_transfer_retry_requires_independent_confirmation(monkeypatch, receipt):
         "different": [{**row, "amount": 400}],
         "duplicate": [row, dict(row)],
     }[receipt]
-    response = MagicMock()
-    response.__enter__.return_value = response
-    response.read.return_value = json.dumps({"state": {"transfers": transfers}}).encode()
     transport = MagicMock(
-        side_effect=[HTTPError("http://oracle/transfers", 409, "Conflict", {}, None), response]
+        side_effect=[
+            (409, b""),
+            (200, json.dumps({"state": {"transfers": transfers}}).encode()),
+        ]
     )
     monkeypatch.setenv("AGENTV_ACCEPTANCE_ORACLE_URL", "http://oracle")
-    monkeypatch.setattr(actor, "urlopen", transport)
+    monkeypatch.setattr(actor, "_http_request", transport)
 
     if receipt == "exact":
         actor.commit_external_acceptance_transfer()
@@ -42,11 +41,9 @@ def test_transfer_retry_requires_independent_confirmation(monkeypatch, receipt):
 
 
 def test_transfer_retry_does_not_hide_authority_failure(monkeypatch):
-    transport = MagicMock(
-        side_effect=HTTPError("http://oracle/transfers", 503, "Unavailable", {}, None)
-    )
+    transport = MagicMock(return_value=(503, b"Unavailable"))
     monkeypatch.setenv("AGENTV_ACCEPTANCE_ORACLE_URL", "http://oracle")
-    monkeypatch.setattr(actor, "urlopen", transport)
-    with pytest.raises(HTTPError):
+    monkeypatch.setattr(actor, "_http_request", transport)
+    with pytest.raises(RuntimeError, match="rejected approved transfer"):
         actor.commit_external_acceptance_transfer()
     assert transport.call_count == 1
