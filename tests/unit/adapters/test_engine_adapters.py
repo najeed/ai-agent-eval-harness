@@ -11,6 +11,8 @@ from eval_runner.engine import (
     _internal_adapter_payload,
 )
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.asyncio
 async def test_registry_discovery():

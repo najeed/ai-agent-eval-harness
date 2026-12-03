@@ -9,6 +9,8 @@ from eval_runner.reference.local_artifact import LocalFileArtifactStore
 from eval_runner.reference.local_run_store import LocalFileRunStore
 from eval_runner.runtime_services import NullSigningBackend
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def test_recorder_requires_explicit_run_binding_despite_an_ambient_provider(tmp_path, monkeypatch):
     store = LocalFileRunStore(tmp_path / "runs")

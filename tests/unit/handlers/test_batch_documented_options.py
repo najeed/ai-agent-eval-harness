@@ -6,6 +6,8 @@ import pytest
 
 from eval_runner.handlers.evaluation import handle_evaluate
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(

@@ -22,6 +22,8 @@ from eval_runner.session_components.metrics_calculator import (
     SessionMetricsCalculator,
 )
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def _scenario_with_node(node: dict[str, Any]) -> dict[str, Any]:
     return {

@@ -15,6 +15,8 @@ from flask import Flask
 
 import eval_runner.console.routes.runs as runs
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def event(seq: int, name: str, **extra):
     return {"event": name, "_seq": seq, **extra}

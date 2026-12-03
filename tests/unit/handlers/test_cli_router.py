@@ -4,6 +4,8 @@ import pytest
 
 from eval_runner import cli
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 # Test simple synchronous or asynchronous command routes by patching the ultimate handler.
 # Forensic Alignment: Handlers have moved from eval_runner.cli to eval_runner.handlers.*

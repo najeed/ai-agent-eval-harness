@@ -1,4 +1,8 @@
+import pytest
+
 from eval_runner.engine import AgentAdapterRegistry
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def test_adapter_discovery():

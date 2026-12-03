@@ -33,6 +33,8 @@ from eval_runner.verifier import (
     verify_trace_certificate,
 )
 
+pytestmark = pytest.mark.trust_root("shared")
+
 
 def test_core_trace_signer_private_key_material_missing():
     signer = CoreTraceSigner()

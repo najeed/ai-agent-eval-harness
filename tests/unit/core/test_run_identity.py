@@ -1,6 +1,10 @@
 import re
 
+import pytest
+
 from eval_runner.runner import new_run_id
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def test_new_run_id_shape_and_uniqueness():

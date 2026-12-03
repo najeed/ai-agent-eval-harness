@@ -8,6 +8,8 @@ from eval_runner import config
 from eval_runner.handlers import evaluation, scenarios
 from eval_runner.reference.local_run_store import LocalFileRunStore
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.fixture
 def mock_env_config(tmp_path, monkeypatch):

@@ -19,6 +19,8 @@ from eval_runner.statistics import (
     wilson_interval,
 )
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 class _NullBus:
     def emit(self, *args, **kwargs):

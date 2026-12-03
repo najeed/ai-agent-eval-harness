@@ -34,7 +34,7 @@ dependencies = [
     "httpx==0.29.0",
     "sqlalchemy==2.1.9",
     "python-dotenv==1.2.4",
-    "Authlib==1.9.10",
+    "Authlib==1.9.11",
     "Pillow==13.0.0",
     "idna==3.20",
 ]
@@ -78,13 +78,13 @@ langchain-ollama = [
     "langchain-ollama>=1.2.0",
 ]
 langsmith = [
-    "langsmith==0.16.4",
+    "langsmith==0.16.6",
 ]
 
 # 4. Domain & Task Extras
 nlp = [
     "sentence-transformers==6.3.0",
-    "transformers==5.25.0",
+    "transformers==5.25.1",
     "datasets==5.2.0",
 ]
 docs = [
@@ -117,12 +117,12 @@ langchain-all = [
     "langchain-anthropic>=1.7.13",
     "langchain-google-genai>=4.5.4",
     "langchain-ollama>=1.2.0",
-    "langsmith==0.16.4",
+    "langsmith==0.16.6",
 ]
 
 all = [
     "sentence-transformers==6.3.0",
-    "transformers==5.25.0",
+    "transformers==5.25.1",
     "datasets==5.2.0",
     "google-genai==3.6.1",
     "langchain==1.5.2",
@@ -135,7 +135,7 @@ all = [
     "langchain-anthropic>=1.7.13",
     "langchain-google-genai>=4.5.4",
     "langchain-ollama>=1.2.0",
-    "langsmith==0.16.4",
+    "langsmith==0.16.6",
     "pypdf==7.2.0",
     "python-docx==1.2.0",
     "lxml==6.2.1",
@@ -174,6 +174,7 @@ pythonpath = ["."]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 markers = [
+    "trust_root(mode): shared, private, empty, or provisioning synthetic test trust setup",
     "ui: UI tests using playwright",
     "asyncio: mark test as an asyncio test",
     "live: environment-gated integration tests running against CycleCore",

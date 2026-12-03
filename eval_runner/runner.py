@@ -34,6 +34,29 @@ from .statistics import compute_attempt_statistics  # noqa: E402
 logger = logging.getLogger(__name__)
 
 
+async def _configuration_io(operation):
+    """Off-loop storage/reload work retains borrowed owners through cancellation."""
+    task = asyncio.create_task(asyncio.to_thread(operation))
+    cancelled = False
+    while not task.done():
+        try:
+            await asyncio.shield(task)
+        except asyncio.CancelledError:
+            cancelled = True
+        except Exception:
+            logger.debug("Configuration operation failed while draining", exc_info=True)
+            break
+    if cancelled:
+        failure = asyncio.CancelledError()
+        try:
+            task.result()
+        except Exception as exc:
+            logger.debug("Cancelled configuration operation retained a failure", exc_info=True)
+            failure.configuration_error = exc
+        raise failure
+    return task.result()
+
+
 def new_run_id(scenario_id: str) -> str:
     """
     [P0-12] Globally-unique, time-ordered run ID: UUIDv7 suffix (UUID4
@@ -888,6 +911,84 @@ class DefaultRunner(BaseRunner):
             if submission and isinstance(submission.get("context"), Mapping):
                 runtime_context = submission["context"]
 
+        is_resume = (resumption_checkpoint is not None) or bool(resumption_token)
+        if is_resume and resumption_checkpoint is None:
+            from eval_runner.runtime_services import resolve_checkpoint_store
+
+            context = dict(runtime_context) if isinstance(runtime_context, Mapping) else None
+            owned = self.run_store.get_run(effective_run_id, context=context)
+            bound = (owned or {}).get("context") or ((owned or {}).get("metadata") or {}).get(
+                "runtime_context"
+            )
+            if bound and (context is None or dict(bound) != context):
+                raise PermissionError("ApprovalVerifiedScopeRequired")
+            self.checkpoint_store = (
+                self.checkpoint_store
+                if self.checkpoint_store is not None
+                else resolve_checkpoint_store()
+            )
+            resumption_checkpoint = self.checkpoint_store.load(effective_run_id)
+        if composition is not None and is_resume and not isinstance(resumption_checkpoint, dict):
+            raise ValueError("ExecutionCompositionCheckpointRequired")
+
+        pending_configuration_adoption = None
+        captured_provider_manifest = None
+        scope = None
+
+        async def configuration_failure(rev_err, *, authorized=False):
+            failure = RuntimeError(
+                "ScopedConfigurationAdoptionFailed: unable to adopt and "
+                "bind the active scoped configuration revision"
+            )
+            failure.recovery_evidence = getattr(rev_err, "recovery_evidence", None)
+            failed_revision = getattr(rev_err, "configuration_revision", None)
+            failed_manifest = {
+                "run_id": effective_run_id,
+                "status": "FAILED",
+                "error": "ScopedConfigurationAdoptionFailed",
+                "context": dict(scope) if scope is not None else None,
+            }
+            if failed_revision is not None:
+                bind_revision_to_evidence(failed_manifest, failed_revision)
+            if failure.recovery_evidence is not None:
+                failed_manifest["configuration_reconciliation"] = failure.recovery_evidence
+            try:
+                if scope is not None and not is_resume:
+                    await _configuration_io(
+                        lambda: self.run_store.save_run_manifest(
+                            effective_run_id,
+                            failed_manifest,
+                            context=scope,
+                        )
+                    )
+                elif scope is not None and authorized:
+                    evidence = failure.recovery_evidence or {
+                        "scope": dict(scope),
+                        "failure_type": type(rev_err).__name__,
+                        "authorization_consumed": getattr(self, "_resume_authorization", None)
+                        is not None,
+                        "runtime_effect_reverted": False,
+                    }
+                    # Trace prefixes remain immutable while paused. Publish
+                    # recovery through the provider's existing manifest mechanism,
+                    # retaining every original execution/configuration binding.
+                    recovery = copy.deepcopy(captured_provider_manifest)
+                    recovery["configuration_reconciliation"] = evidence
+                    recovery["status"] = "FAILED"
+                    failure.recovery_locator = await _configuration_io(
+                        lambda: self.run_store.save_run_manifest(
+                            effective_run_id,
+                            recovery,
+                            context=scope,
+                        )
+                    )
+            except Exception as evidence_error:
+                logger.debug(
+                    "Configuration recovery evidence could not be persisted", exc_info=True
+                )
+                failure.evidence_error = evidence_error
+            raise failure from rev_err
+
         if isinstance(runtime_context, Mapping) and all(
             bool(runtime_context.get(k))
             for k in ("org_id", "tenant_id", "workspace_id", "active_environment")
@@ -895,7 +996,9 @@ class DefaultRunner(BaseRunner):
             try:
                 from agentv_runtime.config import (
                     ConfigResolver as AgentVConfigResolver,
+                    ConfigurationRevisionRecord,
                     RuntimeWorkerConfigConsumer,
+                    resolve_revision_configuration,
                 )
                 from eval_runner.services.config_revision import (
                     ConfigurationRevisionService,
@@ -904,55 +1007,161 @@ class DefaultRunner(BaseRunner):
                 )
 
                 scope = derive_verified_scope(runtime_context)
-                revision_service = (
-                    getattr(self, "revision_service", None) or ConfigurationRevisionService()
-                )
+                revision_service = self.revision_service
+                if revision_service is None:
+                    revision_service = ConfigurationRevisionService()
                 adapter = revision_service.get_deployment_adapter()
-
+                resolver_inst = (
+                    self.config_resolver
+                    if hasattr(self.config_resolver, "resolve_detailed")
+                    else AgentVConfigResolver()
+                )
                 worker_instance_id = (
                     os.getenv("AGENTV_WORKER_INSTANCE_ID")
                     or getattr(self, "worker_instance_id", None)
                     or f"worker_{platform.node() or 'node'}_{os.getpid()}"
                 )
-
-                target_rev = adapter.get_pending_or_active_revision(
-                    scope, instance_id=worker_instance_id
+                expected_effective_hash = None
+                configuration_input = (
+                    copy.deepcopy(cfg_obj) if isinstance(cfg_obj, dict) and cfg_obj else None
                 )
-                if target_rev is not None:
-                    resolver_inst = (
-                        self.config_resolver
-                        if hasattr(self.config_resolver, "resolve_detailed")
-                        else AgentVConfigResolver()
+                if is_resume:
+                    captured_provider_manifest = copy.deepcopy(
+                        self.run_store.get_manifest(effective_run_id, context=scope) or {}
                     )
-                    consumer = RuntimeWorkerConfigConsumer(
-                        instance_id=worker_instance_id,
-                        resolver=resolver_inst,
-                    )
-                    observation = consumer.consume_and_reload(
-                        target_rev,
-                        config_dict=cfg_obj if (isinstance(cfg_obj, dict) and cfg_obj) else None,
-                    )
-                    if consumer.last_resolved_config is not None:
-                        self.resolved_config = consumer.last_resolved_config
-                        resolved_runtime_config["evaluator_config_hash"] = (
-                            consumer.last_resolved_config.config_hash
+                    original_manifest = captured_provider_manifest.get("execution_manifest")
+                    original_scenario = captured_provider_manifest.get("scenario_data")
+                    if not isinstance(original_manifest, dict) or not isinstance(
+                        original_scenario, dict
+                    ):
+                        raise ValueError("ResumptionArtifactMissing")
+                    binding = (original_manifest.get("metadata") or {}).get("config_revision")
+                    summary_binding = captured_provider_manifest.get("config_revision")
+                    if summary_binding is not None and (
+                        not isinstance(summary_binding, dict)
+                        or not isinstance(binding, dict)
+                        or any(
+                            summary_binding.get(key) != binding.get(key)
+                            for key in (
+                                "revision_id",
+                                "desired_fingerprint",
+                                "target_scope",
+                            )
                         )
-                    observed_revision_record = adapter.report_worker_observation(
-                        scope,
-                        target_rev.revision_id,
-                        observation,
+                    ):
+                        raise ValueError("ResumptionConfigurationBindingMismatch")
+                    target_rev = None
+                    if binding is not None:
+                        if (
+                            not isinstance(binding, dict)
+                            or binding.get("target_scope") != scope
+                            or original_manifest.get("scope") != scope
+                        ):
+                            raise ValueError("ResumptionConfigurationScopeMismatch")
+                        target_rev = await _configuration_io(
+                            lambda: revision_service.get_revision(scope, binding.get("revision_id"))
+                        )
+                        if (
+                            target_rev is None
+                            or target_rev.target_scope != scope
+                            or target_rev.revision_id != binding.get("revision_id")
+                            or target_rev.desired_fingerprint != binding.get("desired_fingerprint")
+                        ):
+                            raise ValueError("ResumptionConfigurationBindingMismatch")
+                        target_rev = ConfigurationRevisionRecord.from_dict(
+                            copy.deepcopy(target_rev.to_dict())
+                        )
+                        configuration_input = (
+                            copy.deepcopy(
+                                original_scenario.get("config")
+                                or original_scenario.get("agent_config")
+                                or {}
+                            )
+                            or None
+                        )
+                        detailed, consumed_fingerprint = await _configuration_io(
+                            lambda: resolve_revision_configuration(
+                                target_rev,
+                                resolver=resolver_inst,
+                                config_dict=configuration_input,
+                            )
+                        )
+                        if (
+                            detailed.errors
+                            or consumed_fingerprint != target_rev.desired_fingerprint
+                            or detailed.effective_snapshot is None
+                        ):
+                            raise ValueError("ResumptionConfigurationResolutionFailed")
+                        expected_effective_hash = detailed.snapshot_fingerprint
+                        if resumption_checkpoint.get("config_hash") != expected_effective_hash:
+                            raise ValueError("ExecutionCompositionConfigMismatch")
+                        self.resolved_config = detailed.effective_snapshot
+                        resolved_runtime_config["evaluator_config_hash"] = expected_effective_hash
+                else:
+                    target_rev = await _configuration_io(
+                        lambda: adapter.get_pending_or_active_revision(
+                            scope, instance_id=worker_instance_id
+                        )
                     )
-                    bind_revision_to_evidence(manifest_metadata, observed_revision_record)
+
+                if target_rev is not None:
+
+                    def adopt_revision():
+                        consumer = RuntimeWorkerConfigConsumer(
+                            instance_id=worker_instance_id, resolver=resolver_inst
+                        )
+                        observation = consumer.consume_and_reload(
+                            target_rev, config_dict=configuration_input
+                        )
+                        actual_hash = getattr(consumer.last_resolved_config, "config_hash", None)
+                        reconciliation = None
+                        if expected_effective_hash is not None and (
+                            actual_hash != expected_effective_hash
+                            or observation.consumed_fingerprint != target_rev.desired_fingerprint
+                        ):
+                            observation.reload_status = "failed"
+                            observation.failure_reason = (
+                                "Actual consumption differs from the authorized configuration"
+                            )
+                            reconciliation = {
+                                "scope": dict(scope),
+                                "revision_id": target_rev.revision_id,
+                                "observation": observation.to_dict(),
+                                "expected_effective_hash": expected_effective_hash,
+                                "actual_effective_hash": actual_hash,
+                                "authorization_consumed": getattr(
+                                    self, "_resume_authorization", None
+                                )
+                                is not None,
+                                "runtime_effect_reverted": False,
+                            }
+                        record = adapter.report_worker_observation(
+                            scope, target_rev.revision_id, observation
+                        )
+                        if observation.reload_status == "failed" or observation.failure_reason:
+                            failure = RuntimeError("Scoped configuration reload was not successful")
+                            failure.configuration_revision = record
+                            failure.recovery_evidence = reconciliation
+                            raise failure
+                        return record, consumer.last_resolved_config
+
+                    if is_resume:
+                        # Validated revision, inputs, resolver and expected hash
+                        # stay captured until the existing authorization owner succeeds.
+                        pending_configuration_adoption = adopt_revision
+                    else:
+                        observed_revision_record, consumed_config = await _configuration_io(
+                            adopt_revision
+                        )
+                        if consumed_config is not None:
+                            self.resolved_config = consumed_config
+                            resolved_runtime_config["evaluator_config_hash"] = (
+                                consumed_config.config_hash
+                            )
+                        bind_revision_to_evidence(manifest_metadata, observed_revision_record)
             except Exception as rev_err:
-                # A scoped runtime context declares that configuration is part
-                # of the execution contract.  Continuing after a failed
-                # adoption would produce evidence for a configuration the
-                # worker did not prove it used.
-                logger.debug("run failed", extra={"operation": "run"}, exc_info=True)
-                raise RuntimeError(
-                    "ScopedConfigurationAdoptionFailed: unable to adopt and "
-                    "bind the active scoped configuration revision"
-                ) from rev_err
+                logger.debug("Scoped configuration preparation/adoption failed", exc_info=True)
+                await configuration_failure(rev_err)
 
         # Defense-in-depth: Ensure metadata values (including nested CLI args dicts)
         # do not retain dispatch callbacks or opaque runtime callables
@@ -991,25 +1200,6 @@ class DefaultRunner(BaseRunner):
         )
         exec_manifest_hash = exec_manifest.compute_manifest_hash()
 
-        is_resume = (resumption_checkpoint is not None) or bool(resumption_token)
-        if is_resume and resumption_checkpoint is None:
-            from eval_runner.runtime_services import resolve_checkpoint_store
-
-            context = dict(runtime_context) if isinstance(runtime_context, Mapping) else None
-            owned = self.run_store.get_run(effective_run_id, context=context)
-            bound = (owned or {}).get("context") or ((owned or {}).get("metadata") or {}).get(
-                "runtime_context"
-            )
-            if bound and (context is None or dict(bound) != context):
-                raise PermissionError("ApprovalVerifiedScopeRequired")
-            self.checkpoint_store = (
-                self.checkpoint_store
-                if self.checkpoint_store is not None
-                else resolve_checkpoint_store()
-            )
-            resumption_checkpoint = self.checkpoint_store.load(effective_run_id)
-        if composition is not None and is_resume and not isinstance(resumption_checkpoint, dict):
-            raise ValueError("ExecutionCompositionCheckpointRequired")
         start_attempt = 1
         all_attempt_results = []
         if composition is not None and is_resume:
@@ -1109,7 +1299,9 @@ class DefaultRunner(BaseRunner):
         # or inconsistent with the other.
         if is_resume:
             provider_manifest = (
-                self.run_store.get_manifest(effective_run_id, context=run_context) or {}
+                captured_provider_manifest
+                if captured_provider_manifest is not None
+                else self.run_store.get_manifest(effective_run_id, context=run_context) or {}
             )
             loaded_m_data = provider_manifest.get("execution_manifest")
             loaded_snapshot = provider_manifest.get("scenario_data")
@@ -1243,6 +1435,16 @@ class DefaultRunner(BaseRunner):
                     scope=ScopeToken.from_tags(run_context) if run_context else None,
                     scenario_version_id=ExecutionIdentity.scenario_version_hash(scenario_snapshot),
                 )
+            if pending_configuration_adoption is not None:
+                try:
+                    observed_revision_record, consumed_config = await _configuration_io(
+                        pending_configuration_adoption
+                    )
+                    if consumed_config is not None:
+                        self.resolved_config = consumed_config
+                except Exception as rev_err:
+                    logger.debug("Authorized configuration consumption failed", exc_info=True)
+                    await configuration_failure(rev_err, authorized=True)
             transition_run_lifecycle(
                 effective_run_id,
                 RunLifecycleState.OPEN,

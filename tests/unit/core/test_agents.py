@@ -18,7 +18,11 @@ Example:
     pytest tests/test_agents.py -v
 """
 
+import pytest
+
 from sample_agent import agent_app
+
+pytestmark = pytest.mark.trust_root("empty")
 
 app = agent_app.app
 

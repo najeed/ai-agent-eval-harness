@@ -11,6 +11,8 @@ import pytest
 
 from eval_runner import config
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.fixture(autouse=True)
 def _reset_registry_cache():

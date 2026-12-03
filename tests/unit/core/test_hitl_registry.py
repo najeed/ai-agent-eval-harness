@@ -5,7 +5,11 @@ Unit tests for the HITL Strategy Registry, focusing on factory instantiation
 and strategy lookup to close coverage gaps in eval_runner/hitl/registry.py.
 """
 
+import pytest
+
 from eval_runner.hitl.registry import BaseHitlStrategy, HitlRegistry
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 class MockStrategy(BaseHitlStrategy):

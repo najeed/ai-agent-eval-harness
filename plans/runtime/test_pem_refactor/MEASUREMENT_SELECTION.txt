@@ -1,0 +1,7 @@
+tests/unit/core/test_rfc8785_canonicalization.py
+tests/unit/core/test_schema_validation.py
+tests/unit/core/test_config_diagnostics_contract.py
+tests/unit/core/test_signing_snapshot_contract.py
+tests/unit/core/test_signing_finalization_contract.py
+tests/unit/core/test_verification_envelope.py
+tests/unit/core/test_reference_implementations.py

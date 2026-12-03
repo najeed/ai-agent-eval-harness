@@ -8,6 +8,8 @@ import pytest
 from eval_runner import config
 from eval_runner.adapters.ag2 import AG2AdapterPlugin
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.asyncio
 async def test_ag2_dispatches_explicit_a2a_endpoint() -> None:

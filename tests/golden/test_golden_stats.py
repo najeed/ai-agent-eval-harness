@@ -3,8 +3,12 @@ tests/golden/test_golden_stats.py
 Golden Verification Corpus: Percentile Index Bounds & Failure Denominator
 """
 
+import pytest
+
 from eval_runner.context import EvaluationContext
 from eval_runner.publication_plugin import PublicationPlugin
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def test_golden_percentile_boundary_at_p100():

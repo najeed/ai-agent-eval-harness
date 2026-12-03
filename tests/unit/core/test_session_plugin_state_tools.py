@@ -13,6 +13,8 @@ from eval_runner.reference.local_run_store import LocalFileRunStore
 from eval_runner.session import ExecutionMode, NodeVerdict, SessionManager, _InterpreterEventBridge
 from eval_runner.workflow_interpreter import WorkflowOutcome, WorkflowStatus
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.fixture
 def base_scenario():

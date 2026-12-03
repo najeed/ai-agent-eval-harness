@@ -29,6 +29,8 @@ from eval_runner.execution_ir import (
     resolve_predicate_path,
 )
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def _oracle(nid: str) -> dict:
     return {

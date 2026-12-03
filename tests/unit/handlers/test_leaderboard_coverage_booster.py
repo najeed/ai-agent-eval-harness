@@ -1,6 +1,10 @@
 from unittest.mock import mock_open, patch
 
+import pytest
+
 from eval_runner.leaderboard_generator import LeaderboardGenerator, run_leaderboard
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 class FakeRunStore:

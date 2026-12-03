@@ -1,5 +1,9 @@
+import pytest
+
 from eval_runner.forensics import ForensicCollector
 from eval_runner.reference.local_artifact import LocalFileArtifactStore
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def test_forensic_plugin_archiving(tmp_path):

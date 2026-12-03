@@ -5,6 +5,8 @@ import pytest
 from eval_runner.metrics.accuracy import calculate_luna_judge_score
 from eval_runner.metrics.core import calculate_generic_accuracy
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.asyncio
 async def test_generic_accuracy_no_expected():

@@ -7,8 +7,12 @@ Ensures that sensitive credentials are masked in traces while preserving forensi
 
 import json
 
+import pytest
+
 from eval_runner import config
 from eval_runner.tool_sandbox import ToolSandbox
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def test_recursive_redaction_logic():

@@ -18,6 +18,8 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
+import pytest
+
 from eval_runner.utils.crypto import (
     CHECKSUM_LENGTH,
     DIGEST_LENGTH,
@@ -29,6 +31,8 @@ from eval_runner.utils.crypto import (
     record_id,
     shake256_digest,
 )
+
+pytestmark = pytest.mark.trust_root("empty")
 
 # ---------------------------------------------------------------------------
 # content_hash()

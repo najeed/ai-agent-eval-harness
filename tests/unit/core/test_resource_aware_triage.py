@@ -1,5 +1,9 @@
+import pytest
+
 from eval_runner.taxonomy import FailureCategory
 from eval_runner.triage import TriageEngine
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def test_resource_aware_triage():

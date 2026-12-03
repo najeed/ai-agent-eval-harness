@@ -22,6 +22,8 @@ from eval_runner.console.auth_manager import (
     set_active_scope_policy,
 )
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 class TestScopeToken:
     def test_empty_and_none_tags(self):

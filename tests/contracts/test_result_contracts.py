@@ -24,6 +24,8 @@ from agentv_runtime.results import (
     VerificationResult,
 )
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 class TestResultContracts:
     """

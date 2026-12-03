@@ -5,6 +5,8 @@ import requests
 
 from eval_runner.live_bridge_plugin import RemoteBridgePlugin
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.fixture
 def mock_config():

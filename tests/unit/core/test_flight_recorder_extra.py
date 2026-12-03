@@ -6,6 +6,8 @@ from eval_runner.events import CoreEvents, Event
 from eval_runner.flight_recorder import FlightRecorderPlugin
 from eval_runner.reference.local_run_store import LocalFileRunStore
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def test_recorder_rejects_provider_affinity_change(tmp_path):
     recorder = FlightRecorderPlugin()

@@ -5,6 +5,8 @@ import pytest
 from eval_runner.handlers.analysis import handle_trend
 from eval_runner.trend import RunTrendAnalyzer
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 class FakeRunStore:
     def __init__(self, records, manifests, events):

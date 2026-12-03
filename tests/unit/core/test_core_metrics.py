@@ -22,6 +22,8 @@ from eval_runner.metrics.technical import calculate_technical_correctness
 from eval_runner.metrics.utils import extract_numbers
 from eval_runner.session import SessionManager as _SessionManager
 
+pytestmark = pytest.mark.trust_root("empty")
+
 # --- 1. Core Heuristics & Accuracy ---
 
 

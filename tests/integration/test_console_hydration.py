@@ -1,7 +1,11 @@
 import json
 
+import pytest
+
 from eval_runner.console.app import create_app
 from eval_runner.console.auth_manager import Permission
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def test_scenario_index_hydration_on_load(tmp_path):

@@ -5,6 +5,8 @@ import yaml
 
 from eval_runner.linter import ScenarioLinter, run_lint
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.fixture
 def linter():

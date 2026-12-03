@@ -5,6 +5,8 @@ import pytest
 from eval_runner.events import CoreEvents
 from eval_runner.session import SessionManager
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.fixture
 def minimal_scenario():

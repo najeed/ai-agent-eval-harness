@@ -5,6 +5,8 @@ import pytest
 from eval_runner.context import EvaluationContext
 from eval_runner.reporting_plugin import ReportingPlugin
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.fixture
 def mock_context():

@@ -35,6 +35,8 @@ from eval_runner.reference.local_run_store import LocalFileRunStore
 from eval_runner.session_components.approval_manager import SessionApprovalManager
 from eval_runner.tool_sandbox import ToolSandbox
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.parametrize(
     "declaration",

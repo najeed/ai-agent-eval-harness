@@ -1,6 +1,7 @@
 import os
 import unittest.mock as mock
 
+import pytest
 from flask import Flask, jsonify
 
 from eval_runner.console.auth_manager import (
@@ -9,6 +10,8 @@ from eval_runner.console.auth_manager import (
     extract_credentials_from_context,
     require_permission,
 )
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def test_extract_credentials():

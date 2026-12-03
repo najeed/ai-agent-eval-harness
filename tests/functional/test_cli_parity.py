@@ -1,8 +1,12 @@
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 import eval_runner
 import eval_runner.handlers.evaluation
 from eval_runner import cli
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def test_run_parser_parity():

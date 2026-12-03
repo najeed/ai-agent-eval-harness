@@ -14,6 +14,8 @@ import pytest
 
 from eval_runner import config
 
+pytestmark = pytest.mark.trust_root("empty")
+
 PROJECT_ROOT = Path(__file__).parent.parent.parent.parent
 EVAL_RUNNER_DIR = PROJECT_ROOT / "eval_runner"
 

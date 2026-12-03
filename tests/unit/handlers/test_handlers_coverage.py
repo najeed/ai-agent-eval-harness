@@ -5,6 +5,8 @@ import pytest
 
 from eval_runner.handlers import environment, evaluation
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.fixture
 def mock_args():

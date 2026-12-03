@@ -25,6 +25,7 @@ from eval_runner.state_authority import (
 def observation_identity(tmp_path, monkeypatch):
     root = tmp_path / "trust"
     monkeypatch.setattr(config, "TRUST_ROOT", root)
+    monkeypatch.setenv("TRUST_ROOT", str(root))
     for variable in (
         "AGENTV_STATE_AUTHORITY_KEY",
         "STATE_AUTHORITY_KEY",

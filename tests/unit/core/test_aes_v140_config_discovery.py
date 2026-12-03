@@ -5,6 +5,8 @@ import pytest
 
 from eval_runner import config
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.fixture
 def isolated_config(tmp_path, monkeypatch):

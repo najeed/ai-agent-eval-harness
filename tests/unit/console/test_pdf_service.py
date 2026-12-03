@@ -12,6 +12,8 @@ import pytest
 
 from eval_runner.console.pdf_service import generate_bundle_pdf, generate_run_pdf
 
+pytestmark = pytest.mark.trust_root("empty")
+
 # ---------------------------------------------------------------------------
 # generate_run_pdf
 # ---------------------------------------------------------------------------

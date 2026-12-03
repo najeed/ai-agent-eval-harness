@@ -3,7 +3,11 @@ tests/golden/test_golden_multi_attempt.py
 Golden Verification Corpus: Multi-Attempt Result Representation Validation
 """
 
+import pytest
+
 from eval_runner import reporter
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def test_golden_multi_attempt_report_aggregation(capsys):

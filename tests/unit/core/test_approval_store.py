@@ -25,6 +25,8 @@ from eval_runner.reference.inprocess_backend import InProcessExecutionBackend
 from eval_runner.reference.local_run_store import LocalFileRunStore
 from eval_runner.session_components.approval_manager import SessionApprovalManager
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.parametrize("kind", ["file", "sqlite"])
 @pytest.mark.parametrize(

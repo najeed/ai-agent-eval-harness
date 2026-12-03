@@ -8,6 +8,8 @@ import pytest
 
 from eval_runner import catalog
 
+pytestmark = pytest.mark.trust_root("empty")
+
 ScenarioCatalog = catalog.ScenarioCatalog
 _archive_existing_pack = catalog._archive_existing_pack
 _parse_pack_string = catalog._parse_pack_string

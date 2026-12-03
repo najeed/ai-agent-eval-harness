@@ -7,6 +7,8 @@ import pytest
 
 from eval_runner.adapters.openapi import OpenAPIAdapterPlugin, OpenAPIResolutionError
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 class MockResponse:
     def __init__(self, status=200, json_data=None, headers=None):

@@ -6,6 +6,8 @@ import pytest
 
 from eval_runner.playground import run_playground
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.asyncio
 async def test_run_playground_flow(monkeypatch, adapter_stub, capsys):

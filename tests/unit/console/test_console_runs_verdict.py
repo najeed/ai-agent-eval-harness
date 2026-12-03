@@ -7,6 +7,8 @@ from flask import Flask
 
 from eval_runner.console.routes.runs import run_bp
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 class FakeRunStore:
     def __init__(self, runs):

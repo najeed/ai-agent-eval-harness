@@ -2,8 +2,12 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock
 
+import pytest
+
 from eval_runner.context import EvaluationContext
 from eval_runner.reporting_plugin import ReportingPlugin
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 class TestReportingPlugin(unittest.TestCase):

@@ -15,6 +15,8 @@ from agentv_runtime.signatures import (
 )
 from tests.unit.core.test_digest_signature_contract import remote as remote
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.parametrize("identity", ["", "x" * 5000])
 def test_invalid_or_oversized_signer_identity_never_reaches_remote(remote, identity):

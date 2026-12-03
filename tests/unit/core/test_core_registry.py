@@ -2,8 +2,12 @@ import json
 import unittest
 from unittest.mock import mock_open, patch
 
+import pytest
+
 import eval_runner.config as config
 import eval_runner.registry_sync as registry_sync
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 class TestRegistrySyncConsolidated(unittest.TestCase):

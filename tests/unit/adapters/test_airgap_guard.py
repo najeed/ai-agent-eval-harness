@@ -24,6 +24,8 @@ from eval_runner.llm_providers import (
     OpenAIProvider,
 )
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 class TestAirgapSafeHost:
     """Verifies host and CIDR classification for airgap safety."""

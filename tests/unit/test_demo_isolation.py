@@ -20,6 +20,8 @@ import pytest
 import eval_runner.config as harness_config
 from eval_runner.console.app import create_app
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.fixture()
 def isolated_app(tmp_path, monkeypatch):

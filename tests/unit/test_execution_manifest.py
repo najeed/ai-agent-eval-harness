@@ -14,6 +14,8 @@ from agentv_runtime.manifest import (
     resolve_artifact_scope,
 )
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def test_compute_scenario_hash_deterministic():
     scenario_a = {

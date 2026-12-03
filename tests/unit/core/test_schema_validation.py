@@ -4,6 +4,8 @@ import pytest
 
 from eval_runner.loader import load_scenario, reset_universal_registry
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.fixture(autouse=True)
 def cleanup_loader():

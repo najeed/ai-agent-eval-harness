@@ -3,6 +3,8 @@ import pytest
 from eval_runner import config
 from eval_runner.identity import IdentityService
 
+pytestmark = pytest.mark.trust_root("provisioning")
+
 
 def test_identity_service_key_generation(tmp_path):
     """Verify that IdentityService auto-generates keys in the trust root."""

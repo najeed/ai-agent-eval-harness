@@ -8,6 +8,8 @@ import pytest
 from eval_runner.adapters import crewai
 from eval_runner.adapters.crewai import CrewAIAdapterPlugin
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def test_crewai_registers_current_protocols() -> None:
     adapter = CrewAIAdapterPlugin()

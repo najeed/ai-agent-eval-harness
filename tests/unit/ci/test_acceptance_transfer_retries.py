@@ -6,6 +6,8 @@ import pytest
 
 from tests.acceptance.fixtures.agents import compliant_transfer_agent as actor
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.parametrize("receipt", ["exact", "missing", "different", "duplicate"])
 def test_transfer_retry_requires_independent_confirmation(monkeypatch, receipt):

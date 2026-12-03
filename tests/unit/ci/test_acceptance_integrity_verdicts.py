@@ -4,6 +4,8 @@ import pytest
 
 from tests.acceptance.support.artifact_reader import normalize_actual_result
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.parametrize(
     ("gate_exit", "verify_exit", "admitted", "integrity_valid"),

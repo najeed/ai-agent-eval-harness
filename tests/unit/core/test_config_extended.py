@@ -1,6 +1,10 @@
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from eval_runner import config
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def test_get_project_version_failure(tmp_path):

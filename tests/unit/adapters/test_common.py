@@ -50,6 +50,8 @@ from eval_runner.adapters.common import (
     validate_http_endpoint,
 )
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def test_common_serialization_and_timeout_utilities() -> None:
     class Model:
@@ -925,7 +927,7 @@ def test_provider_retry_attempts_require_explicit_replay_safety(payload, stream,
 
 def test_common_adapter_extended_edge_cases():
     import builtins
-    import importlib
+    import importlib.util
 
     import eval_runner.adapters.common as common_mod
     from eval_runner.adapters.common import (
@@ -941,14 +943,19 @@ def test_common_adapter_extended_edge_cases():
             raise ImportError("simulated missing langchain_core")
         return orig_import(name, *args, **kwargs)
 
-    orig_session_mgr = common_mod.SessionManager
+    # Loading a private probe must not replace live class identities. Reloading
+    # common_mod here makes already imported adapters reject supplied session pools.
+    original_pool = common_mod.AdapterSessionPool
+    original_session_manager = common_mod.SessionManager
+    specification = importlib.util.spec_from_file_location(
+        "eval_runner.adapters._optional_dependency_probe", common_mod.__file__
+    )
+    probe = importlib.util.module_from_spec(specification)
     with patch("builtins.__import__", side_effect=mock_import):
-        importlib.reload(common_mod)
-        assert hasattr(common_mod, "BaseCallbackHandler")
-    common_mod.SessionManager = orig_session_mgr
-    import eval_runner.adapters
-
-    eval_runner.adapters.SessionManager = orig_session_mgr
+        specification.loader.exec_module(probe)
+    assert probe.BaseCallbackHandler.__module__ == probe.__name__
+    assert common_mod.AdapterSessionPool is original_pool
+    assert common_mod.SessionManager is original_session_manager
 
     # Traceparent flags length mismatch
     invalid_tp = traceparent_from_payload(

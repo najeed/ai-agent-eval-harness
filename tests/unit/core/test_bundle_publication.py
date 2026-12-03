@@ -1,6 +1,10 @@
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from eval_runner.publication_suite.bundle import Bundler
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def test_bundler_create_bundle_success(tmp_path):

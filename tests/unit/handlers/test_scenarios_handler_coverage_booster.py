@@ -4,6 +4,8 @@ import pytest
 
 from eval_runner.handlers import scenarios
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def test_classify_scenario_explicit():
     """Exercises explicit industry mapping."""

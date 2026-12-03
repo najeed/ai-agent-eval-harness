@@ -5,6 +5,8 @@ import pytest
 from eval_runner import config
 from eval_runner.handlers import evaluation, scenarios
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.fixture
 def mock_env_config(tmp_path, monkeypatch):

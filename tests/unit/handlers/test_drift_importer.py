@@ -20,6 +20,8 @@ from eval_runner.drift_importer import (
 from eval_runner.handlers.scenarios import handle_import_drift
 from eval_runner.loader import get_scenario_validator, load_scenario
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def _sample_recording() -> list[dict]:
     return [

@@ -6,7 +6,11 @@ and schema compliance for synthetic evaluation PRDs.
 
 import json
 
+import pytest
+
 from eval_runner import scaffold
+
+pytestmark = pytest.mark.trust_root("empty")
 
 # --- 1. Interactive Generation & Schema Compliance ---
 

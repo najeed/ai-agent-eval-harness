@@ -33,6 +33,8 @@ from eval_runner.llm_resilience import (
     extract_retry_after,
 )
 
+pytestmark = pytest.mark.trust_root("empty")
+
 # =====================================================================
 # 1. Error Classification Unit Tests
 # =====================================================================

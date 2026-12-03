@@ -10,6 +10,8 @@ import pytest
 from eval_runner import loader
 from eval_runner.catalog import ScenarioCatalog
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.fixture
 def mock_catalog():

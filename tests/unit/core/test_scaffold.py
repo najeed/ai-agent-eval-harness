@@ -1,6 +1,8 @@
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent))
 
 import unittest
@@ -8,6 +10,8 @@ from unittest.mock import mock_open, patch
 
 # SUT
 import eval_runner.scaffold as scaffold
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 class TestScaffold(unittest.TestCase):

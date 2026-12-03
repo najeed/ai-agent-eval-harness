@@ -1,6 +1,10 @@
 """Failure-corpus searches operate on the caller's run provider."""
 
+import pytest
+
 from eval_runner import failure_corpus
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 class FakeRunStore:

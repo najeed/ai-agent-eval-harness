@@ -5,6 +5,8 @@ import pytest
 
 from eval_runner.adapters.langchain import LangChainAdapterPlugin
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.asyncio
 async def test_langchain_adapter_requires_execution_target():

@@ -3,8 +3,12 @@ tests/golden/test_golden_fingerprint.py
 Golden Verification Corpus: Deterministic Provenance Fingerprint Validation
 """
 
+import pytest
+
 from eval_runner.context import EvaluationContext
 from eval_runner.publication_plugin import PublicationPlugin
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def test_golden_deterministic_fingerprint_across_time():

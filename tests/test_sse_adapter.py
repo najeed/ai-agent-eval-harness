@@ -7,6 +7,8 @@ from aiohttp import web
 
 from eval_runner.adapters import sse_http_adapter
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 async def mock_sse_agent(request):
     response = web.StreamResponse(

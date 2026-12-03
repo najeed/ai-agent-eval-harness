@@ -9,6 +9,8 @@ from eval_runner.flight_recorder import FlightRecorderPlugin
 from eval_runner.reference.local_run_store import LocalFileRunStore
 from eval_runner.run_lifecycle import RunLifecycleState, transition_run_lifecycle
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def test_recorder_persistence_failure_survives_bus_delivery_and_blocks_sealing(tmp_path):
     from eval_runner.events import EventEmitter, EvidenceDeliveryError

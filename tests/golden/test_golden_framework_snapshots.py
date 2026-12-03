@@ -8,6 +8,8 @@ import pytest
 
 from eval_runner.engine import AgentAdapterRegistry
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def test_golden_framework_adapter_registration_and_taxonomy():
     AgentAdapterRegistry.reset()

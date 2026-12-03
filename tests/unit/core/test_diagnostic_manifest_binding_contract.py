@@ -9,6 +9,8 @@ from agentv_runtime.manifest import ExecutionManifest, compute_scenario_hash
 from agentv_runtime.package import VerificationPackage
 from eval_runner.verifier import VerificationAuthority
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.parametrize(
     ("binding", "expected_valid"), [("matching", True), ("omitted", True), ("altered", False)]

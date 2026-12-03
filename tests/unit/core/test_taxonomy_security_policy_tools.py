@@ -1,6 +1,8 @@
 import importlib
 import logging
 
+import pytest
+
 from eval_runner import taxonomy
 from eval_runner.taxonomy import (
     DiagnosticResult,
@@ -9,6 +11,8 @@ from eval_runner.taxonomy import (
     PIIAnalyzer,
     ProtocolAnalyzer,
 )
+
+pytestmark = pytest.mark.trust_root("empty")
 
 # Reload taxonomy under coverage to ensure all definition lines are counted
 importlib.reload(taxonomy)

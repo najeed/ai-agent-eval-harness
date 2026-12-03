@@ -7,6 +7,8 @@ from eval_runner.events import CoreEvents, Event
 from eval_runner.flight_recorder import FlightRecorderPlugin as FlightRecorder
 from eval_runner.reference.local_run_store import LocalFileRunStore
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.asyncio
 async def test_parallel_flight_recorder_forensics(tmp_path, monkeypatch):

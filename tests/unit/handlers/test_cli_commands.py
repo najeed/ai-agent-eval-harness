@@ -8,6 +8,8 @@ import pytest
 from eval_runner import cli
 from eval_runner.handlers import analysis, environment, evaluation, scenarios
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.fixture
 def mock_argv():

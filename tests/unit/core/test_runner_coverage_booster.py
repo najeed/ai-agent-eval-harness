@@ -321,7 +321,14 @@ async def test_scoped_configuration_adoption_success(tmp_path):
 
     mock_consumer = MagicMock()
     mock_consumer.last_resolved_config = MagicMock(config_hash="sha3_256:abc123hash")
-    mock_consumer.consume_and_reload.return_value = {"status": "reloaded"}
+    from agentv_runtime.config import InstanceObservation
+
+    mock_consumer.consume_and_reload.return_value = InstanceObservation(
+        instance_id="worker",
+        consumed_fingerprint="observed",
+        reload_status="reloaded",
+        observed_at="2026-12-02T00:00:00Z",
+    )
 
     mock_run_store = MagicMock()
     mock_run_store.get_run.return_value = None
@@ -599,7 +606,14 @@ async def test_signing_error_persists_scoped_failed_manifest():
 
     mock_consumer = MagicMock()
     mock_consumer.last_resolved_config = MagicMock(config_hash="sha3_256:abc123hash")
-    mock_consumer.consume_and_reload.return_value = {"status": "reloaded"}
+    from agentv_runtime.config import InstanceObservation
+
+    mock_consumer.consume_and_reload.return_value = InstanceObservation(
+        instance_id="worker",
+        consumed_fingerprint="observed",
+        reload_status="reloaded",
+        observed_at="2026-12-02T00:00:00Z",
+    )
 
     mock_run_store = MagicMock()
     mock_run_store.get_run.return_value = None

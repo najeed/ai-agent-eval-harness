@@ -3,6 +3,8 @@ from aiohttp import web
 
 from eval_runner.adapters import sse_http_adapter
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.asyncio
 async def test_sse_http_adapter_malformed_json(aiohttp_server):

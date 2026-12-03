@@ -12,8 +12,12 @@ import tempfile
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from eval_runner import cli, config, discovery, failure_corpus, loader, utils
 from eval_runner.utils import PathResolver
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 class _FailureRunStore:

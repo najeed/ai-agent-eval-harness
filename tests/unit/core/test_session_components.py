@@ -30,6 +30,8 @@ from eval_runner.session_components import (
     TurnStateManager,
 )
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.asyncio
 async def test_session_metrics_calculator_comprehensive():

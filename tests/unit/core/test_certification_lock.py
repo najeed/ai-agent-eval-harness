@@ -5,6 +5,8 @@ import pytest
 from eval_runner.certification_lock import PerRunCertificationLock
 from eval_runner.reference.local_run_store import LocalFileRunStore
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def test_provider_lease_is_fenced_and_released(tmp_path):
     store = LocalFileRunStore(tmp_path)

@@ -11,6 +11,8 @@ from eval_runner.tool_sandbox import (
     ToolSandbox,
 )
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.fixture
 def base_scenario():

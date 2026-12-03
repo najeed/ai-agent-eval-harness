@@ -5,6 +5,8 @@ import pytest
 from eval_runner.context import EvaluationContext
 from eval_runner.publication_plugin import PublicationPlugin
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.fixture
 def plugin(tmp_path, monkeypatch):

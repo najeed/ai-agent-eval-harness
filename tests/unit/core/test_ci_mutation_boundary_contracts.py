@@ -16,6 +16,8 @@ from eval_runner.mutations.tool_contracts import FORBIDDEN_PROPERTY
 from eval_runner.mutations.tool_faults import ToolFaultExecutor
 from eval_runner.session_components.state_parity import SessionStateParityVerifier
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mismatch", ["node_id", "execution_instance_id", "tool"])

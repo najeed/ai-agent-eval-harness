@@ -6,6 +6,8 @@ import pytest
 from eval_runner.adapters.langgraph import LangGraphAdapterPlugin
 from eval_runner.events import subscribe, unsubscribe
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.asyncio
 async def test_langgraph_adapter_real_integration():

@@ -4,6 +4,8 @@ import pytest
 
 from eval_runner.cli import main
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.fixture
 def mock_sys_exit():

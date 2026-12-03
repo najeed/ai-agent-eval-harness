@@ -10,6 +10,8 @@ from tests.acceptance.conftest import acceptance_aggregator
 from tests.acceptance.result import AcceptanceResult
 from tools.ci.acceptance_gate import evaluate_summary
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.parametrize("destination", ["temporary", "relative", "absolute"])
 def test_acceptance_fixture_publishes_gate_input(

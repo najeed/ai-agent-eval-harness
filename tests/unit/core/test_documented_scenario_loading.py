@@ -5,6 +5,8 @@ import yaml
 
 from eval_runner.loader import load_dataset, load_scenario
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def scenario(identifier):
     return {

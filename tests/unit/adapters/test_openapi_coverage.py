@@ -7,6 +7,8 @@ import pytest
 from eval_runner.adapters.common import DualNormalizationHub
 from eval_runner.adapters.openapi import OpenAPIAdapterPlugin, OpenAPIResolutionError
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def test_normalization_hub_invalid_action(caplog: pytest.LogCaptureFixture) -> None:
     result = DualNormalizationHub.normalize(

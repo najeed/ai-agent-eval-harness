@@ -29,6 +29,8 @@ from eval_runner.storage_resolver import (
     set_active_run_storage_provider,
 )
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def test_run_store_corrupt_json_retains_failure_diagnostics(tmp_path, monkeypatch, caplog):
     path = tmp_path / "corrupt.json"

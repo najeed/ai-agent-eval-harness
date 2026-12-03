@@ -37,6 +37,8 @@ from eval_runner.mutations.mutator import (
     sequence,
 )
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.fixture
 def sample_scenario() -> dict:

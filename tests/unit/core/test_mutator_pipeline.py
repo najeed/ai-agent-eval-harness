@@ -16,6 +16,8 @@ from eval_runner.mutations.mutator import (
     mutation_service,
 )
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 class EnterpriseStressorMutator(ScenarioMutator):
     """Mocks an Enterprise-level mutator that preempts standard core handling."""

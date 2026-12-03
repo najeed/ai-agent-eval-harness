@@ -10,6 +10,8 @@ import pytest
 
 from eval_runner import loader
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def test_load_valid_scenario(tmp_path):
     """Test loading a valid scenario file with proper v1.4 JSON structure."""

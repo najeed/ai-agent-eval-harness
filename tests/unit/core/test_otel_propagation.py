@@ -13,6 +13,8 @@ from eval_runner.context import EvaluationContext, TurnContext
 from eval_runner.events import CoreEvents, Event, emit
 from eval_runner.otel_bridge import OTelTelemetryBridge
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.fixture
 def otel_setup():

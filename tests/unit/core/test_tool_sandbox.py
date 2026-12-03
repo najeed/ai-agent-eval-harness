@@ -12,6 +12,8 @@ import pytest
 
 from eval_runner.tool_sandbox import ToolSandbox
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("failure_stage", ["selection", "enforcement"])

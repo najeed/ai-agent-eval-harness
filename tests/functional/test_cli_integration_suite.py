@@ -4,6 +4,8 @@ import pytest
 
 from eval_runner import cli
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def test_evaluate_protocol_propagation():
     """Verifies that 'evaluate' correctly parses and propagates protocols."""

@@ -9,6 +9,8 @@ from eval_runner.reference.local_run_store import LocalFileRunStore
 from eval_runner.routing import RoutingRegistry
 from eval_runner.session import SessionManager
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def _session(tmp_path, run_id, scenario, **kwargs):
     run_store = LocalFileRunStore(tmp_path / "run-store")

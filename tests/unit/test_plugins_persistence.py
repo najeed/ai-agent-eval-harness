@@ -6,6 +6,8 @@ import pytest
 from eval_runner import config
 from eval_runner.plugins import PluginManager
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def test_plugin_registration_modern_schema(tmp_path, monkeypatch):
     """Verify that plugin registration follows the modern dictionary schema."""

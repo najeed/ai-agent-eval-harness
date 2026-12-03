@@ -2,7 +2,11 @@ import sys
 import unittest
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from eval_runner import cli
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 class TestCLIExtensions(unittest.TestCase):

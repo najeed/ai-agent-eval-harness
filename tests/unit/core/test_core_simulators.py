@@ -377,20 +377,22 @@ async def test_database_simulator_db_uri_in_config(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_database_simulator_non_select_row_returning_query():
+async def test_database_simulator_non_select_row_returning_query(tmp_path):
     from eval_runner.simulators import DatabaseSimulator
 
     sim = DatabaseSimulator()
+    sim.terminal_jail = tmp_path
     # PRAGMA returns rows but does not start with SELECT (618->623 branch)
     res = await sim.handle_database_query({"query": "PRAGMA table_info(users)"})
     assert res["status"] == "success"
 
 
 @pytest.mark.asyncio
-async def test_database_simulator_delete_untracked_and_multiple_rows():
+async def test_database_simulator_delete_untracked_and_multiple_rows(tmp_path):
     from eval_runner.simulators import DatabaseSimulator
 
     sim = DatabaseSimulator()
+    sim.terminal_jail = tmp_path
 
     # Initialize engine first
     engine = sim._get_engine()
@@ -427,6 +429,11 @@ async def test_database_simulator_delete_untracked_and_multiple_rows():
 
     snapshot = await sim.get_snapshot()
     assert len(snapshot["tables"]["users"]) == 2
+    assert {row["username"] for row in snapshot["tables"]["users"]} == {"alice", "bob"}
+    assert any(
+        entry["action"] == "DELETE" and entry["row_identity"] == "999"
+        for entry in snapshot["audit_log"]
+    )
 
 
 @pytest.mark.asyncio

@@ -22,6 +22,6 @@ psutil==7.2.2
 httpx==0.29.0
 sqlalchemy==2.1.9
 python-dotenv==1.2.4
-Authlib==1.9.10
+Authlib==1.9.11
 Pillow==13.0.0
 idna==3.20

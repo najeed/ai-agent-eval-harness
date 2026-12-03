@@ -4,22 +4,24 @@ import pytest
 
 from agentv_runtime.manifest import ExecutionManifest
 from eval_runner import config
-from eval_runner.identity import IdentityService
 from eval_runner.reference.local_run_store import LocalFileRunStore
 from eval_runner.services.certification import execute_industrial_certification
 from eval_runner.verifier import TraceVerifier, VerificationAuthority
+from tests.trust_support import seed_trust_root
 from tests.unit.core.test_certification_service_and_trust_boundary import _seed_run
 
 
 @pytest.fixture
-def finalization_source(tmp_path, monkeypatch):
+def finalization_source(tmp_path, monkeypatch, test_key_material):
     root = tmp_path / "project"
     trust = root / ".aes" / "keys"
     trust.mkdir(parents=True)
     monkeypatch.setattr(config, "PROJECT_ROOT", root)
     monkeypatch.setattr(config, "TRUST_ROOT", trust)
-    for identity in ("system_id", "eval_kernel"):
-        IdentityService._provision_local_identity(identity)
+    monkeypatch.setenv("TRUST_ROOT", str(trust))
+    seed_trust_root(
+        trust, test_key_material, ("system_id", "eval_kernel"), fallback=False, state_secret=None
+    )
     provider = LocalFileRunStore(tmp_path / "provider")
     scenario = _seed_run(provider, "run-a")
     return provider, scenario

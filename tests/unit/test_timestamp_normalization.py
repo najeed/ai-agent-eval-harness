@@ -1,6 +1,10 @@
 import json
 from datetime import datetime
 
+import pytest
+
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def test_timestamp_normalization_stability():
     """

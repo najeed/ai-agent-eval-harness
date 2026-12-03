@@ -6,6 +6,8 @@ import pytest
 from eval_runner.console.app import create_app
 from eval_runner.console.routes import DebuggerStateStore
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):

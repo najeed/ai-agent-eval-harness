@@ -14,6 +14,8 @@ import pytest  # noqa: E402
 
 from eval_runner import cli  # noqa: E402
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def parse_args(cmd_list):
     """Helper to get a real argparse Namespace for a command."""

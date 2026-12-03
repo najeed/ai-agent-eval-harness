@@ -23,6 +23,8 @@ from eval_runner.utils.pipeline import (
     PipelineService,
 )
 
+pytestmark = pytest.mark.trust_root("empty")
+
 # =====================================================================
 # 1. Mutator Service Concurrency, Shielding, and Exception Hardening
 # =====================================================================

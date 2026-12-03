@@ -17,6 +17,8 @@ import pytest
 from eval_runner.publication_suite import aggregator
 from eval_runner.publication_suite.aggregator import Aggregator
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 class FakeRunStore:
     """Explicit provider fixture; publication tests never seed JSONL traces."""

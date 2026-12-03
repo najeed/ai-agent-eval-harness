@@ -1,0 +1,19 @@
+{
+  "protocol_records": 1313,
+  "paired_cases": 1313,
+  "before_pem_writes": 40703,
+  "after_pem_writes": 0,
+  "totals": {
+    "pem_writes": 0,
+    "pem_copies": 0,
+    "root_reads": 0,
+    "root_writes": 0,
+    "automatic_setup_pem_writes": 0,
+    "setup_seconds": 151.64445930090733,
+    "call_seconds": 272.83104149624705,
+    "teardown_seconds": 404.641921403585
+  },
+  "generation_calls": {
+    "rsa": 10
+  }
+}

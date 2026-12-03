@@ -8,6 +8,8 @@ from eval_runner.adapters.gemini import GeminiAdapterPlugin
 from eval_runner.adapters.grok import GrokAdapterPlugin
 from eval_runner.adapters.ollama import OllamaAdapterPlugin
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 class MockResponse:
     def __init__(self, status=200, json_data=None, text_data=""):

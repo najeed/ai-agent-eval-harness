@@ -25,15 +25,14 @@ def repo_root() -> Path:
 def signing_identity():
     """Name used by each worker-isolated acceptance trust root.
 
-    The per-test fixture provisions the key under its own temporary trust
-    root.  Do not write a shared key below the repository: xdist workers can
-    race there and OneDrive can retain a transient file lock.
+    Each test writes worker-cached synthetic material into its own temporary
+    trust root. Subprocesses can provision there without touching shared files.
     """
     return "system_id"
 
 
 @pytest.fixture()
-def isolated_acceptance_env(tmp_path, monkeypatch, signing_identity):
+def isolated_acceptance_env(tmp_path, monkeypatch, signing_identity, test_key_material):
     """
     Provides an isolated execution environment for acceptance runs, redirecting
     RUN_LOG_DIR, REPORTS_DIR, and TRUST_ROOT into tmp_path while inheriting repo root.
@@ -45,21 +44,10 @@ def isolated_acceptance_env(tmp_path, monkeypatch, signing_identity):
     for d in (runs_dir, reports_dir, trust_dir):
         d.mkdir(parents=True, exist_ok=True)
 
-    from cryptography.hazmat.primitives import serialization
-    from cryptography.hazmat.primitives.asymmetric import ed25519
-
     sys_key_dir = trust_dir / "system_id"
     sys_key_dir.mkdir(parents=True, exist_ok=True)
-    priv_key = ed25519.Ed25519PrivateKey.generate()
-    priv_bytes = priv_key.private_bytes(
-        encoding=serialization.Encoding.PEM,
-        format=serialization.PrivateFormat.PKCS8,
-        encryption_algorithm=serialization.NoEncryption(),
-    )
-    pub_bytes = priv_key.public_key().public_bytes(
-        encoding=serialization.Encoding.PEM,
-        format=serialization.PublicFormat.SubjectPublicKeyInfo,
-    )
+    material = test_key_material(signing_identity)
+    priv_bytes, pub_bytes = material.private_pem, material.public_pem
     (sys_key_dir / "private_key.pem").write_bytes(priv_bytes)
     (sys_key_dir / "public_key.pem").write_bytes(pub_bytes)
     (trust_dir / "state_authority.key").write_bytes(b"acceptance_state_authority_key_1234")

@@ -17,6 +17,8 @@ from eval_runner.llm_providers import (
     OpenAIProvider,
 )
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(

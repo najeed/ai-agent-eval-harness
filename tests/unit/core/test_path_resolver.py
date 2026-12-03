@@ -4,7 +4,11 @@ test_path_resolver.py
 Industrial test suite for the PathResolver resolution engine.
 """
 
+import pytest
+
 from eval_runner.utils import PathResolver
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def test_resolve_simple_dot():

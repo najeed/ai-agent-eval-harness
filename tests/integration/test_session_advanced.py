@@ -7,6 +7,8 @@ from eval_runner.reference.local_artifact import LocalFileArtifactStore
 from eval_runner.reference.local_run_store import LocalFileRunStore
 from eval_runner.session import SessionManager
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 class MockDiscoveryPlugin(BaseEvalPlugin):
     def on_discover_adapters(self, registry):

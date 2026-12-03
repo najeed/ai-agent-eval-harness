@@ -1,8 +1,12 @@
 from __future__ import annotations
 
+import pytest
+
 from eval_runner.events import CoreEvents, Event
 from eval_runner.flight_recorder import FlightRecorderPlugin
 from eval_runner.reference.local_run_store import LocalFileRunStore
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def test_recorder_does_not_reconfigure_storage_from_environment(tmp_path, monkeypatch):

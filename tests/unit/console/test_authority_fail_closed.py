@@ -11,6 +11,8 @@ from eval_runner.console.auth_manager import StaticKeyProvider
 from eval_runner.interfaces.auth import AuthorizationBackend, AuthPrincipal
 from eval_runner.reference.auth import OIDCAuthorizationBackend, SimpleAPIKeyAuthBackend
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.parametrize(
     "result",

@@ -19,6 +19,8 @@ Covers:
 
 from __future__ import annotations
 
+import pytest
+
 from agentv_runtime.contracts import (
     CONTRACTS_VERSION,
     AssertionResult,
@@ -31,6 +33,8 @@ from agentv_runtime.contracts import (
     VerificationResult,
     _now,
 )
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 class TestNowHelper:

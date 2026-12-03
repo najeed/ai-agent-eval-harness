@@ -4,6 +4,8 @@ import pytest
 
 from eval_runner.plugins import PluginManager
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.fixture
 def clean_pm():

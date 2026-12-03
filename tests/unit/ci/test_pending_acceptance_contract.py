@@ -2,6 +2,8 @@ import pytest
 
 from tests.acceptance.support.oracle import compare_expectations
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.parametrize(
     ("forbidden", "observed"),

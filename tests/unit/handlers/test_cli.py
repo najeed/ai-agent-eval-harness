@@ -12,6 +12,8 @@ import pytest
 from eval_runner import cli
 from eval_runner.handlers import environment
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def test_detect_framework_langgraph(tmp_path):
     """Verifies LangGraph detection logic."""

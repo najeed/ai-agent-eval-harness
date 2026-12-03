@@ -1,0 +1,52 @@
+{
+  "protocol_records": 214,
+  "totals": {
+    "pem_writes": 158,
+    "pem_copies": 0,
+    "root_reads": 201,
+    "root_writes": 6,
+    "automatic_setup_pem_writes": 93,
+    "setup_seconds": 106.2198567991145,
+    "call_seconds": 487.64194409921765,
+    "teardown_seconds": 155.8742690985091
+  },
+  "generation_calls": {
+    "ed25519": 71,
+    "rsa": 2,
+    "ec": 1
+  },
+  "shared_profile_writes": 0,
+  "shared_profile_roots": [
+    "C:/Users/najee/AppData/Local/Temp/agentv-pem-guard-4b0228a75fc24fd8a6a08e656f41301d/popen-gw0/shared-trust0",
+    "C:/Users/najee/AppData/Local/Temp/agentv-pem-guard-4b0228a75fc24fd8a6a08e656f41301d/popen-gw1/shared-trust0",
+    "C:/Users/najee/AppData/Local/Temp/agentv-pem-guard-4b0228a75fc24fd8a6a08e656f41301d/popen-gw2/shared-trust0",
+    "C:/Users/najee/AppData/Local/Temp/agentv-pem-guard-4b0228a75fc24fd8a6a08e656f41301d/popen-gw3/shared-trust0"
+  ],
+  "modules": {
+    "tests/unit/core/test_test_trust_fixtures.py": {
+      "tests": 15,
+      "pem_writes": 60,
+      "automatic_setup_pem_writes": 0
+    },
+    "tests/unit/core/test_reference_implementations.py": {
+      "tests": 63,
+      "pem_writes": 96,
+      "automatic_setup_pem_writes": 93
+    },
+    "tests/unit/core/test_core_engine.py": {
+      "tests": 48,
+      "pem_writes": 0,
+      "automatic_setup_pem_writes": 0
+    },
+    "tests/unit/core/test_analyzer.py": {
+      "tests": 47,
+      "pem_writes": 0,
+      "automatic_setup_pem_writes": 0
+    },
+    "tests/unit/core/test_verifier_coverage_booster.py": {
+      "tests": 41,
+      "pem_writes": 2,
+      "automatic_setup_pem_writes": 0
+    }
+  }
+}

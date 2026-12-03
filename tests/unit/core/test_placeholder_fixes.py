@@ -8,6 +8,8 @@ from eval_runner.exporter import HFExporter
 from eval_runner.reporting_plugin import ReportingPlugin
 from eval_runner.session import SessionManager
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.asyncio
 async def test_hitl_interactive_input():

@@ -13,6 +13,8 @@ import requests
 
 from eval_runner.live_bridge_plugin import RemoteBridgePlugin, is_safe_url
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.fixture(autouse=True)
 def isolate_auth_provider(monkeypatch):

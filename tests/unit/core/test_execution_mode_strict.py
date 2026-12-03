@@ -10,6 +10,8 @@ import pytest
 from eval_runner.execution_ir import ExecutionMode
 from eval_runner.session import SessionManager
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.fixture
 def base_scenario():

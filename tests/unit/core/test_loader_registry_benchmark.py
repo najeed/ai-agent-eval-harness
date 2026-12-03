@@ -7,6 +7,8 @@ from jsonschema import ValidationError
 
 from eval_runner import config, loader
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def test_loader_reset_registry(tmp_path):
     """Exercises reset_universal_registry when project root changes."""

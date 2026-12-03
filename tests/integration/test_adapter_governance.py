@@ -4,6 +4,8 @@ import pytest
 
 from eval_runner.engine import AgentAdapterRegistry
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.fixture
 def clean_registry(tmp_path, monkeypatch):

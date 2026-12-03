@@ -1,6 +1,10 @@
 import json
 
+import pytest
+
 from eval_runner.trace_utils import load_events
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def test_load_events_robustness(tmp_path):

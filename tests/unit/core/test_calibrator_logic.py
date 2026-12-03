@@ -2,7 +2,11 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 from eval_runner.calibrator import run_calibration
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def test_calibrator_file_not_found(capsys):

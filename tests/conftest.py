@@ -17,8 +17,12 @@ from typing import Any
 
 import pytest
 import pytest_asyncio
-from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric import ed25519
+
+from tests.trust_support import (
+    SHARED_TRUST_GUARD,
+    TestKeyMaterial,
+    seed_trust_root,
+)
 
 # Enforce repository isolation in test execution (never load external unisolated entry-points)
 os.environ.setdefault("AGENTV_DISABLE_EXTERNAL_PLUGINS", "1")
@@ -339,6 +343,9 @@ def pytest_configure(config):
     """Register custom markers and configure pytest-asyncio for Python 3.14+."""
     config.addinivalue_line("markers", "asyncio: mark test as an asyncio test")
     config.addinivalue_line(
+        "markers", "trust_root(mode): shared, private, empty, or provisioning test trust setup"
+    )
+    config.addinivalue_line(
         "markers", "live: environment-gated integration tests running against CycleCore"
     )
     config.addinivalue_line(
@@ -357,10 +364,11 @@ def pytest_configure(config):
             logging.getLogger(__name__).warning("Memory forensics recorder disabled: %s", error)
 
 
-@pytest.hookimpl(hookwrapper=True)
+@pytest.hookimpl(hookwrapper=True, tryfirst=True)
 def pytest_runtest_teardown(item, nextitem):
     """Record worker memory after fixture teardown when explicitly enabled."""
     yield
+    SHARED_TRUST_GUARD.finish()
     recorder = getattr(item.config, "_agentv_memory_forensics", None)
     if recorder is None:
         return
@@ -400,84 +408,119 @@ def isolate_plugin_registry(tmp_path, monkeypatch):
     return registry_file
 
 
-def _generate_test_identity_bytes():
-    priv = ed25519.Ed25519PrivateKey.generate()
-    priv_pem = priv.private_bytes(
-        encoding=serialization.Encoding.PEM,
-        format=serialization.PrivateFormat.PKCS8,
-        encryption_algorithm=serialization.NoEncryption(),
-    )
-    pub_pem = priv.public_key().public_bytes(
-        encoding=serialization.Encoding.PEM,
-        format=serialization.PublicFormat.SubjectPublicKeyInfo,
-    )
-    return priv_pem, pub_pem
+@pytest.fixture(scope="session")
+def test_key_material():
+    """Generate each requested role/algorithm lazily, once per worker."""
+    return TestKeyMaterial()
 
 
-_BASELINE_TEST_IDENTITIES = [
-    "system_id",
-    "eval_kernel",
-    "authoritative_evaluator",
-    "test_signer",
-    "eval_runner.runner.EvaluationKernel",
-    "dev_publisher",
-    "contract_test_signer",
-    "fp_contract_signer",
-    "schema_contract_signer",
-    "test_evaluator",
-    "test-identity",
-    "chaos_verifier",
-    "strict_mode_test_id",
-    "pqc_test_signing_id",
-    "pqc_disabled_fallback_id",
-]
+@pytest.fixture(scope="session")
+def shared_test_trust_root(tmp_path_factory, test_key_material):
+    root = seed_trust_root(tmp_path_factory.mktemp("shared-trust"), test_key_material)
+    SHARED_TRUST_GUARD.protect(root)
+    try:
+        yield root
+    finally:
+        SHARED_TRUST_GUARD.release(root)
 
-_CACHED_TEST_KEYS: dict[str, tuple[bytes, bytes]] = {
-    ident: _generate_test_identity_bytes() for ident in _BASELINE_TEST_IDENTITIES
-}
+
+@pytest.fixture
+def isolated_test_trust_root(tmp_path, test_key_material, monkeypatch):
+    """Create and bind fresh private profiles; omitted identities preserve the baseline."""
+
+    from tests.trust_support import BASELINE_IDENTITIES, STATE_AUTHORITY_SECRET
+
+    sequence = 0
+
+    def create(
+        identities=None, *, fallback=True, state_secret=STATE_AUTHORITY_SECRET, public_only=False
+    ):
+        nonlocal sequence
+        from eval_runner import config
+
+        sequence += 1
+        root = seed_trust_root(
+            tmp_path / (".isolated_keys" if sequence == 1 else f".isolated_keys-{sequence}"),
+            test_key_material,
+            BASELINE_IDENTITIES if identities is None else identities,
+            fallback=fallback,
+            state_secret=state_secret,
+            public_only=public_only,
+        )
+        monkeypatch.setattr(config, "TRUST_ROOT", root)
+        monkeypatch.setenv("TRUST_ROOT", str(root))
+        return root
+
+    return create
+
+
+@pytest.fixture
+def empty_test_trust_root(tmp_path):
+    root = tmp_path / ".isolated_keys"
+    root.mkdir(parents=True, exist_ok=True)
+    return root
 
 
 @pytest.fixture(autouse=True)
-def isolate_trust_root(tmp_path, monkeypatch):
-    """
-    Global Safety Net: Automatically isolates TRUST_ROOT for all tests.
-    Copies existing workspace keys to a temporary directory and redirects config.TRUST_ROOT,
-    preventing any test from ever clobbering or overwriting workspace keys.
-    Seeds baseline test identities in CI or fresh environments where .aes/keys does not exist.
-    """
-    import shutil
+def isolate_trust_root(request, monkeypatch):
+    """Bind synthetic credentials before any dependent fixture or test runs.
 
+    trust_root modes: shared (audited readers), private (default), empty (no
+    provisioning), provisioning (empty with the real generator available).
+    """
     from eval_runner import config
+    from eval_runner.identity import IdentityService
 
-    isolated_keys_dir = tmp_path / ".isolated_keys"
-    isolated_keys_dir.mkdir(parents=True, exist_ok=True)
-    if config.TRUST_ROOT.exists():
-        shutil.copytree(config.TRUST_ROOT, isolated_keys_dir, dirs_exist_ok=True)
+    monkeypatch.setattr(IdentityService, "_pqc_client", None)
 
-    # Seed baseline test identities if not already present
-    for ident, (priv_bytes, pub_bytes) in _CACHED_TEST_KEYS.items():
-        ident_dir = isolated_keys_dir / ident
-        priv_file = ident_dir / "private_key.pem"
-        pub_file = ident_dir / "public_key.pem"
-        if not priv_file.exists():
-            ident_dir.mkdir(parents=True, exist_ok=True)
-            priv_file.write_bytes(priv_bytes)
-        if not pub_file.exists():
-            pub_file.write_bytes(pub_bytes)
+    for name in tuple(os.environ):
+        if name.startswith(("CORE_ARTIFACT_SIGNING_PEM_", "AES_PUBLIC_KEY_")) or name in {
+            "CORE_ARTIFACT_SIGNING_PEM",
+            "FLIGHT_RECORDER_KEY_PATH",
+            "AGENTV_STATE_AUTHORITY_KEY",
+            "STATE_AUTHORITY_KEY",
+        }:
+            monkeypatch.delenv(name)
 
-    # Also write system_id.pem fallback if absent
-    system_id_pem = isolated_keys_dir / "system_id.pem"
-    if not system_id_pem.exists():
-        system_id_pem.write_bytes(_CACHED_TEST_KEYS["system_id"][0])
+    marker = request.node.get_closest_marker("trust_root")
+    # These explicit fixtures own a private trust profile, including subprocesses.
+    owns_profile = {
+        "isolated_acceptance_env",
+        "finalization_source",
+        "observation_identity",
+        "isolated_test_trust_root",
+    }
+    if marker:
+        mode = marker.args[0]
+    elif "shared_test_trust_root" in request.fixturenames:
+        mode = "shared"
+    elif "empty_test_trust_root" in request.fixturenames:
+        mode = "empty"
+    else:
+        mode = "provisioning" if owns_profile.intersection(request.fixturenames) else "private"
+    if mode == "shared":
+        root = request.getfixturevalue("shared_test_trust_root")
+        SHARED_TRUST_GUARD.start(root)
+    elif mode in {"empty", "provisioning"}:
+        root = request.getfixturevalue("empty_test_trust_root")
+    elif mode == "private":
+        root = request.getfixturevalue("isolated_test_trust_root")()
+    else:
+        raise ValueError(f"Unknown trust_root mode: {mode}")
 
-    # Seed baseline test state_authority.key if absent
-    state_auth_key = isolated_keys_dir / "state_authority.key"
-    if not state_auth_key.exists():
-        state_auth_key.write_bytes(b"test_state_authority_secret_key_32_bytes_long!!")
+    if mode in {"shared", "empty"}:
 
-    monkeypatch.setattr(config, "TRUST_ROOT", isolated_keys_dir)
-    monkeypatch.setenv("TRUST_ROOT", str(isolated_keys_dir))
-    return isolated_keys_dir
+        def unexpected_provisioning(identity_id):
+            pytest.fail(
+                f"Unexpected provisioning of {identity_id!r} in {mode} trust mode; "
+                "request a private or provisioning root"
+            )
+
+        monkeypatch.setattr(IdentityService, "_provision_local_identity", unexpected_provisioning)
+
+    monkeypatch.setattr(config, "TRUST_ROOT", root)
+    monkeypatch.setenv("TRUST_ROOT", str(root))
+    return root
 
 
 @pytest.fixture

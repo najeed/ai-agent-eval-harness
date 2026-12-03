@@ -17,6 +17,8 @@ from eval_runner.mutations.mutation_rules import (
 from eval_runner.mutations.tool_contracts import FORBIDDEN_PROPERTY, contract_violation
 from eval_runner.session_components.security_evidence import record_security_rejection
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.parametrize("left,right", [(None, "digest"), ("digest", None), (42, "42"), ("42", 42)])
 def test_payload_hash_requires_two_string_values(left, right):

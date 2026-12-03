@@ -1,6 +1,10 @@
 from unittest.mock import MagicMock
 
+import pytest
+
 from eval_runner.explainer import explain_events, explain_run
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def test_explain_events_returns_triage_diagnosis(monkeypatch):

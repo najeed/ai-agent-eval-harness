@@ -5,6 +5,8 @@ import pytest
 from eval_runner import config
 from eval_runner.tool_sandbox import ToolSandbox
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.asyncio
 async def test_tool_sandbox_metadata_captures_snapshot():

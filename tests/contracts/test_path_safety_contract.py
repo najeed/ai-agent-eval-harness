@@ -11,6 +11,8 @@ from eval_runner.reference.local_catalog import LocalFileCatalogStore
 from eval_runner.reference.local_run_store import LocalFileRunStore
 from eval_runner.utils.safe_path import SafeRunPathResolver
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def test_safe_run_path_resolver_validation():
     # Valid identifiers

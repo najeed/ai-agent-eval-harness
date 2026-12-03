@@ -12,6 +12,8 @@ import pytest
 
 from eval_runner.reconciliation import build_reconciliation_record
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def test_matching_expectations_reconcile():
     before = {"balance": 100}

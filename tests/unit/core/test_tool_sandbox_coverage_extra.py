@@ -4,6 +4,8 @@ import pytest
 
 from eval_runner.tool_sandbox import ResourceRegistry, ToolSandbox
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 # --- ResourceRegistry ---
 def test_resource_registry_cleanup_exception(tmp_path):

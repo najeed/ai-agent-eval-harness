@@ -6,6 +6,8 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from agentv_runtime.finalization import EvaluatorFinalizationRecord
 from agentv_runtime.interfaces import SigningBackend
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def draft_record(finalization_hash=""):
     return EvaluatorFinalizationRecord(

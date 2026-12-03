@@ -4,6 +4,8 @@ import pytest
 
 from eval_runner import cli, tool_sandbox
 
+pytestmark = pytest.mark.trust_root("empty")
+
 # ==============================================================================
 # CLI.PY - FINAL COVERAGE BRIDGE
 # ==============================================================================

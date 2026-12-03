@@ -9,6 +9,8 @@ import pytest
 
 from agentv_runtime.canonical import canonical_json_dumps, canonical_json_encode
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def test_rfc8785_utf16_code_unit_property_ordering():
     """

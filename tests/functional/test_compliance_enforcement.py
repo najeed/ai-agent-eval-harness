@@ -4,6 +4,8 @@ from pathlib import Path
 import jsonschema
 import pytest
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.fixture
 def scenario_schema():

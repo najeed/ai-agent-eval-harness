@@ -10,6 +10,8 @@ from flask import Flask
 import eval_runner.console.routes.runs as runs
 from eval_runner.services.run_summary import RunSummaryService
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.fixture
 def app():

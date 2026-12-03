@@ -3,7 +3,11 @@ Unit tests for shared derive_oracle_id helper across execution_ir and session.
 Asserts that explicit IDs and synthesized fallback IDs match exactly under all input types.
 """
 
+import pytest
+
 from eval_runner.execution_ir import derive_oracle_id
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def test_derive_oracle_id_explicit():

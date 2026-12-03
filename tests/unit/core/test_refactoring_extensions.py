@@ -8,6 +8,8 @@ from eval_runner.simulators import (
 )
 from eval_runner.triage import TriageContext, TriageEngine, TriageReport
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 # 1. Test Simulator Middleware
 class DummyMiddleware(SimulatorMiddleware):

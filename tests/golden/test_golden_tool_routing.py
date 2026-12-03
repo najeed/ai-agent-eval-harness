@@ -7,6 +7,8 @@ import pytest
 
 from eval_runner.tool_sandbox import ToolSandbox
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.asyncio
 async def test_golden_empty_tool_def_not_routed_to_simulator(tmp_path):

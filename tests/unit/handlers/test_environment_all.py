@@ -10,6 +10,8 @@ import pytest
 import eval_runner.handlers.environment as handlers
 from eval_runner.utils import rmtree_resilient
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.fixture
 def args():

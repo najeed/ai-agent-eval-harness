@@ -5,7 +5,11 @@ Validation for ResolvedRuntimeConfig and ConfigResolver.
 
 import json
 
+import pytest
+
 from eval_runner.config_resolver import ConfigResolver, ResolvedRuntimeConfig
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def test_resolved_runtime_config_defaults_and_hash():

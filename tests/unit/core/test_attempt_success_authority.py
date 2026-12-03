@@ -13,6 +13,8 @@ import pytest
 
 from eval_runner.runner import DefaultRunner
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def _completed_attempt():
     return [

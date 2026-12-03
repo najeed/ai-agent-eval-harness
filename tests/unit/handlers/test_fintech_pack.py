@@ -5,6 +5,8 @@ import pytest
 from eval_runner import config, loader
 from eval_runner.linter import ScenarioLinter
 
+pytestmark = pytest.mark.trust_root("empty")
+
 FINTECH_DIR = (config.PROJECT_ROOT / "scenarios" / "fintech").absolute()
 
 

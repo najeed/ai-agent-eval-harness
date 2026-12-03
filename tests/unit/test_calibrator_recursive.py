@@ -1,6 +1,10 @@
 import json
 
+import pytest
+
 from eval_runner.calibrator import run_calibration
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def test_calibrator_recursive_directory(tmp_path):

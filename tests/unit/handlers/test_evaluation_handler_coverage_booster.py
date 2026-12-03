@@ -5,6 +5,8 @@ import pytest
 
 from eval_runner.handlers import evaluation
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.asyncio
 async def test_handle_replay_fails_closed_when_provider_is_unavailable():

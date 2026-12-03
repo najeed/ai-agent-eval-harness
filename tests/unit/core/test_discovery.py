@@ -14,6 +14,8 @@ from agentv_runtime.discovery import (
     set_extension,
 )
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.fixture(autouse=True)
 def clean_registry():

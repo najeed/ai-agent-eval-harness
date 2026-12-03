@@ -11,6 +11,8 @@ import pytest
 from eval_runner.interfaces.policy import PolicyEvaluationResult, PolicyEvaluator
 from eval_runner.tool_sandbox import ToolSandbox
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 class FixedPolicy(PolicyEvaluator):
     def __init__(self, allowed, violations=None):

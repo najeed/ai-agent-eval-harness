@@ -16,6 +16,8 @@ from jsonschema import ValidationError
 import eval_runner.config as config
 from eval_runner.loader import get_universal_registry, load_scenario, reset_universal_registry
 
+pytestmark = pytest.mark.trust_root("empty")
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Minimal AES v1.4 compliant scenario structure (public contract)
 # ─────────────────────────────────────────────────────────────────────────────

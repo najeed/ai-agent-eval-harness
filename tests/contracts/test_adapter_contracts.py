@@ -22,6 +22,8 @@ from eval_runner.adapters.ollama import OllamaAdapterPlugin
 from eval_runner.adapters.openai import OpenAIAdapterPlugin
 from eval_runner.adapters.openapi import OpenAPIAdapterPlugin
 
+pytestmark = pytest.mark.trust_root("empty")
+
 # Narrow set of exception types that a well-behaved adapter is permitted to raise
 # when given mock credentials (no live network/API key available).
 # Any exception outside this set indicates a structural defect in the adapter

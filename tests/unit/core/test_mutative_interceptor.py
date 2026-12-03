@@ -11,6 +11,8 @@ from eval_runner.reference.local_artifact import LocalFileArtifactStore
 from eval_runner.reference.local_run_store import LocalFileRunStore
 from eval_runner.session import SessionManager
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 class MutativeRedirectionPlugin(BaseEvalPlugin):
     """Mocks a plugin that redirects 'old_tool' to 'database_query'."""

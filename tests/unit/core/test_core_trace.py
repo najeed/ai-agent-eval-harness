@@ -12,6 +12,8 @@ from eval_runner import trace_recorder, trace_utils
 from eval_runner.events import CoreEvents, Event
 from eval_runner.flight_recorder import FlightRecorderPlugin as FlightRecorder
 
+pytestmark = pytest.mark.trust_root("empty")
+
 # --- 1. Trace Recorder & Masking ---
 
 

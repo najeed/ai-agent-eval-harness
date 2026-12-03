@@ -20,6 +20,8 @@ from eval_runner.console.routes.agent_targets import (
     agent_targets_bp,
 )
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.fixture
 def targets_jail(tmp_path, monkeypatch):

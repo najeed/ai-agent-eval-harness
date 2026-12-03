@@ -1,6 +1,10 @@
 from datetime import UTC, datetime, timedelta
 
+import pytest
+
 from eval_runner.cleaner import cleanup_traces
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 class FakeRunStore:

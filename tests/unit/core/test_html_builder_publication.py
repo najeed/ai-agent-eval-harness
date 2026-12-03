@@ -5,6 +5,8 @@ import pytest
 
 from eval_runner.publication_suite.html_builder import HTMLBuilder
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.fixture
 def mock_aggregated_data(tmp_path):

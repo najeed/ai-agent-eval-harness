@@ -34,6 +34,8 @@ from eval_runner.session_components.approval_manager import (
     SessionApprovalManager,
 )
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 class DummyAuditPlugin(BaseEvalPlugin):
     """Test plugin that captures approval lifecycle hooks."""

@@ -5,6 +5,8 @@ import pytest
 
 from eval_runner.handlers.analysis import handle_calibrate
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("plot", [True, False])

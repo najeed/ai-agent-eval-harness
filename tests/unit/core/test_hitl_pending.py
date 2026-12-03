@@ -7,6 +7,8 @@ import pytest
 from agentv_runtime.interfaces import ApprovalRequest
 from eval_runner.reference.approval_store import FileApprovalStore
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def _request(token: str = "token-1", run_id: str = "run-1") -> ApprovalRequest:
     return ApprovalRequest(

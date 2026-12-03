@@ -12,6 +12,8 @@ from tools.ci.verify_signing_contract_matrix import (
     verify,
 )
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def report(path):
     root = ET.Element("testsuite")

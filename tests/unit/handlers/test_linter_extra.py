@@ -1,6 +1,10 @@
 import json
 
+import pytest
+
 from eval_runner.linter import ScenarioLinter, run_lint
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def test_linter_file_not_found_extra(tmp_path):

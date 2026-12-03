@@ -11,6 +11,8 @@ from eval_runner.tool_sandbox import (
     tool_sandbox_service,
 )
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 class MockPreemptiveSandboxInterceptor(ToolSandboxInterceptor):
     """Preempts tool execution completely, returning custom output without running core logic."""

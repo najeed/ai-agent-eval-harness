@@ -10,6 +10,8 @@ import pytest
 from eval_runner.context import TurnContext
 from eval_runner.engine import AgentAdapterRegistry, render_outbound_payload
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.parametrize("template", [None, {}])
 def test_empty_payload_template_still_transmits_the_requested_task(template):

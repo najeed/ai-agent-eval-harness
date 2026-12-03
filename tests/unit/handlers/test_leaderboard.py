@@ -5,7 +5,11 @@ Unit tests for the LeaderboardGenerator class.
 Verifies pass-rate calculation, threshold filtering, and Markdown formatting.
 """
 
+import pytest
+
 from eval_runner.leaderboard_generator import LeaderboardGenerator
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 class FakeRunStore:

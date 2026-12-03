@@ -7,6 +7,8 @@ import pytest
 
 from tools.ci.verify_evidence_chain_matrix import REQUIRED_CASES, SEMANTIC_FAILURES, verify_report
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def _report(tmp_path):
     root = ElementTree.Element("testsuites")

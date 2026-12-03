@@ -7,10 +7,13 @@ from __future__ import annotations
 
 import json
 
+import pytest
 from hypothesis import HealthCheck, given, settings, strategies as st
 
 from eval_runner.tool_sandbox import SharedStateRegistry
 from eval_runner.verifier import VerificationResult
+
+pytestmark = pytest.mark.trust_root("empty")
 
 # Strategy for generating floating point metric vectors in range [0.0, 1.0]
 bounded_float = st.floats(min_value=0.0, max_value=1.0, allow_nan=False, allow_infinity=False)

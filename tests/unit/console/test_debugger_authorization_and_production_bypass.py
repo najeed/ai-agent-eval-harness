@@ -10,6 +10,8 @@ from eval_runner.console.routes import core_bp
 from eval_runner.console.routes.system import system_bp
 from eval_runner.reference.local_run_store import LocalFileRunStore
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.fixture
 def app(tmp_path, monkeypatch):

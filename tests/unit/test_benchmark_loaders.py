@@ -11,6 +11,8 @@ from eval_runner.benchmarks.assistantbench import AssistantBenchmark
 from eval_runner.benchmarks.gaia import GAIABenchmark
 from eval_runner.loader import get_universal_registry, load_scenario
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.parametrize(
     "benchmark_name,loader,row",

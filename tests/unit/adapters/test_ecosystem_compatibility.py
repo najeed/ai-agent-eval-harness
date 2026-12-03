@@ -6,6 +6,8 @@ import pytest
 from eval_runner import loader, plugins
 from eval_runner.exporter import HFExporter
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def test_benchmark_uri_loading(tmp_path):
     """Benchmark dispatch reads real records and rejects an absent dataset."""

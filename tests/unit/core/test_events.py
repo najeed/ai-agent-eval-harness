@@ -2,6 +2,8 @@ import pytest
 
 from eval_runner.events import CoreEvents, EventEmitter
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.parametrize("corruption", [None, "drop", "content"])
 def test_capture_closure_checks_exact_provider_events(tmp_path, corruption):

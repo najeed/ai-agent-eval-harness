@@ -8,8 +8,12 @@ from __future__ import annotations
 import json
 from unittest.mock import patch
 
+import pytest
+
 from tests.acceptance.support.artifact_reader import bind_external_oracle_observation
 from tools.ci.acceptance_gate import GateDecision, evaluate_summary, main
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def test_evaluate_summary_clean_pass():

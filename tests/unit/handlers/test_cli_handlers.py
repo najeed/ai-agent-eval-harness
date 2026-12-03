@@ -7,6 +7,8 @@ import pytest
 
 from eval_runner.handlers import environment, evaluation, scenarios
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.fixture
 def physical_env(tmp_path):

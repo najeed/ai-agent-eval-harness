@@ -9,6 +9,8 @@ from eval_runner.adapters.grok import GrokAdapterPlugin
 from eval_runner.adapters.ollama import OllamaAdapterPlugin
 from eval_runner.adapters.openai import OpenAIAdapterPlugin
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 class MockResponse:
     def __init__(self, status=200, json_data=None, text_data=""):

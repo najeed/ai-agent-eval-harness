@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from flask import Flask
 from pypdf import PdfReader
 
@@ -13,6 +14,8 @@ from eval_runner.console.routes.runs import (
     resolve_run_report_actions,
     run_bp,
 )
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def test_core_report_action_default_and_custom_provider_registration(monkeypatch):

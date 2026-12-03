@@ -9,7 +9,11 @@ mutator-variant generation branch.
 import json
 from unittest.mock import patch
 
+import pytest
+
 from eval_runner.contributor import ContributeWizard
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def _run_wizard(inputs: list[str]) -> None:

@@ -17,6 +17,8 @@ from agentv_runtime.signatures import (
 )
 from eval_runner.verifier import TraceVerifier, verify_trace_certificate
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.parametrize(("run_id", "has_provider"), [("", True), ("run-a", False), ("", False)])
 def test_signing_requires_explicit_run_and_provider(run_id, has_provider):

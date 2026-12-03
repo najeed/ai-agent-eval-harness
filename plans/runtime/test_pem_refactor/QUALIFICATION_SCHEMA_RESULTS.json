@@ -1,0 +1,14 @@
+{
+  "protocol_records": 5048,
+  "totals": {
+    "pem_writes": 0,
+    "pem_copies": 0,
+    "root_reads": 0,
+    "root_writes": 0,
+    "automatic_setup_pem_writes": 0,
+    "setup_seconds": 1006.3261192901991,
+    "call_seconds": 1518.7352140969597,
+    "teardown_seconds": 3172.0719314026646
+  },
+  "generation_calls": {}
+}

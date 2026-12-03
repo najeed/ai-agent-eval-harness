@@ -34,6 +34,8 @@ from eval_runner.flight_recorder import FlightRecorderPlugin
 from eval_runner.reference.local_run_store import LocalFileRunStore
 from eval_runner.verifier import VerificationAuthority
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def test_attestation_grade_evidence_derived():
     """Attestation grade requires VERIFIED verdict, live/hybrid mode, and signature verification."""

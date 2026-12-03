@@ -2,7 +2,11 @@
 
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from eval_runner.services.run_summary import RunSummaryService
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def _store(*, run=None, manifest=None, events=None, trace=b'{"event":"run_end"}\n'):

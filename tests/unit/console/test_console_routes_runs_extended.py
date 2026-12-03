@@ -29,6 +29,8 @@ from eval_runner.console.routes.runs import (
 )
 from eval_runner.reference.local_run_store import LocalFileRunStore
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.fixture
 def provider(tmp_path: Path) -> LocalFileRunStore:

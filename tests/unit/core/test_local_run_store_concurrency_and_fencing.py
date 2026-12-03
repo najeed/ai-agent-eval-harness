@@ -10,6 +10,8 @@ import pytest
 
 from eval_runner.reference.local_run_store import LocalFileRunStore, RunManifestImmutableError
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.fixture
 def run_store(tmp_path: Path) -> LocalFileRunStore:

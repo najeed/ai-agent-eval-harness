@@ -10,6 +10,8 @@ import pytest
 
 from eval_runner.mutations import mutator
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.parametrize("name", sorted(mutator.UNSUPPORTED_RUNTIME_MUTATIONS))
 def test_undelivered_faults_are_not_advertised_or_applied(name):

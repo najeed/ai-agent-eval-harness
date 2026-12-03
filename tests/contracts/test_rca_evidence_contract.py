@@ -17,6 +17,8 @@ import pytest
 import eval_runner.config as config
 from eval_runner.console.routes.evidence import build_verification_package
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.fixture
 def run_with_failed_assertion(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:

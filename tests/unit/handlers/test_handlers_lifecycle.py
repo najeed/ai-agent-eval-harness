@@ -6,6 +6,8 @@ import pytest
 from eval_runner import config
 from eval_runner.handlers import evaluation as h_eval, scenarios as h_scen
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.asyncio
 async def test_handle_evaluate_industrial_args(tmp_path, monkeypatch):

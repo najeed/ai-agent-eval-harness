@@ -2,7 +2,7 @@
 agentv_runtime.interfaces
 Authoritative Public Extension Families and Architecture Contracts (v2.0.0).
 
-Neutral contract layer defining the 6 Extension Families and 3 Storage Interfaces
+Neutral contract layer defining extension families and storage interfaces
 for AgentV OS Runtime and Control Plane seams.
 """
 
@@ -11,13 +11,88 @@ from __future__ import annotations
 import time
 from abc import ABC, abstractmethod
 from collections.abc import Generator, Iterable, Iterator, Mapping
+from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
+    from agentv_runtime.config import ConfigurationRevisionRecord
     from agentv_runtime.contracts import MutationDescriptor
+
+
+class ConfigurationStoreError(RuntimeError):
+    """A selected configuration store failed; another store must never be tried."""
+
+
+class ConfigurationStoreCorrupt(ConfigurationStoreError):
+    """Evidence or immutable bindings are inconsistent."""
+
+
+class ConfigurationStoreConflict(ConfigurationStoreError):
+    """The scoped snapshot was superseded; the mutation did not commit."""
+
+
+class ConfigurationStoreUnavailable(ConfigurationStoreError):
+    """Storage failed before publication; the mutation did not commit."""
+
+
+class ConfigurationStoreUncertain(ConfigurationStoreError):
+    """Publication may have committed; reconcile this identity before retrying."""
+
+    def __init__(self, commit_id: str):
+        self.commit_id = commit_id
+        super().__init__(f"Configuration commit {commit_id} requires authoritative readback")
+
+
+@dataclass(frozen=True)
+class ConfigurationCommitReceipt:
+    commit_id: str
+    generation: int
+    mutation_digest: str
+
+
+@runtime_checkable
+class ConfigurationRevisionTransaction(Protocol):
+    """One coherent scoped snapshot, invalid after context exit.
+
+    Implementations serialize writers or CAS the generation. Returned records are
+    detached. accept allocates an immutable sequence and replaces the desired head;
+    save cannot replace immutable desired bindings. activate only permits the head.
+    This port persists policy decisions; the lifecycle service owns convergence.
+    """
+
+    @property
+    def generation(self) -> int: ...
+    @property
+    def head_id(self) -> str | None: ...
+    @property
+    def active_id(self) -> str | None: ...
+    def get(self, revision_id: str) -> ConfigurationRevisionRecord | None: ...
+    def list(self) -> list[ConfigurationRevisionRecord]: ...
+    def accept(self, record: ConfigurationRevisionRecord) -> None: ...
+    def save(self, record: ConfigurationRevisionRecord) -> None: ...
+    def activate(self, revision_id: str) -> None: ...
+
+
+@runtime_checkable
+class ConfigurationRevisionStore(Protocol):
+    """Borrowed storage, with atomic records/head/active/receipt publication.
+
+    Commit IDs identify one mutation, never an instruction to replay a transition.
+    An injected failure or missing record must not select a filesystem fallback.
+    Scope must contain the exact four verified tags. Reads use transaction snapshots.
+    """
+
+    def transaction(
+        self, scope: Mapping[str, str], *, commit_id: str | None = None
+    ) -> AbstractContextManager[ConfigurationRevisionTransaction]: ...
+
+    def read_commit(
+        self, scope: Mapping[str, str], commit_id: str
+    ) -> ConfigurationCommitReceipt | None: ...
+
 
 # ==============================================================================
 # 1. ExecutionBackend Contract
@@ -986,6 +1061,14 @@ __all__ = [
     "BoundedStateProvider",
     "CatalogStore",
     "CheckpointStore",
+    "ConfigurationCommitReceipt",
+    "ConfigurationRevisionStore",
+    "ConfigurationRevisionTransaction",
+    "ConfigurationStoreError",
+    "ConfigurationStoreConflict",
+    "ConfigurationStoreCorrupt",
+    "ConfigurationStoreUnavailable",
+    "ConfigurationStoreUncertain",
     "ExecutionBackend",
     "LeaderboardStore",
     "MandatoryScopeMissingError",

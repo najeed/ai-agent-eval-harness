@@ -1,7 +1,11 @@
+import pytest
+
 from eval_runner.coverage_plugin import CoveragePlugin
 from eval_runner.flight_recorder import FlightRecorderPlugin
 from eval_runner.plugins import manager
 from eval_runner.reporting_plugin import ReportingPlugin
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def test_internal_plugins_are_loaded():

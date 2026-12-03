@@ -14,7 +14,11 @@ from __future__ import annotations
 import hashlib
 import json
 
+import pytest
+
 from eval_runner.config_resolver import ConfigResolver, ResolvedRuntimeConfig
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 class TestConfigHashContract:

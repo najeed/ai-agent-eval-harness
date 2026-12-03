@@ -8,6 +8,8 @@ from eval_runner.loader import get_universal_registry, reset_universal_registry
 from eval_runner.simulators import TerminalSimulator
 from eval_runner.utils import normalize_uri
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def test_physical_registry_lookup():
     """

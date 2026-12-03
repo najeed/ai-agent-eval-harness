@@ -13,12 +13,13 @@ Preserves all arbitrary and plugin-specific config-mesh keys across typed namesp
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import logging
 import os
 import uuid
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
@@ -329,6 +330,95 @@ class ConfigurationRevisionRecord:
         )
 
 
+def resolve_revision_configuration(
+    revision: ConfigurationRevisionRecord,
+    *,
+    resolver,
+    config_dict=None,
+    mandates=None,
+    config_dir=None,
+) -> tuple[DetailedResolutionResult, str]:
+    """Resolve desired evidence and effective settings without applying a reload.
+
+    Document fingerprints identify the protected payload; the snapshot hash also
+    binds run overrides and every other effective configuration source.
+    """
+    metadata = revision.metadata if isinstance(revision.metadata, dict) else {}
+    payload = metadata.get("document_payload")
+    document = copy.deepcopy(payload) if isinstance(payload, dict) else None
+    overrides = (
+        copy.deepcopy(
+            (config_dict if config_dict is not None else metadata.get("config_payload"))
+            if document is None
+            else metadata.get("config_payload")
+        )
+        or {}
+    )
+    if (
+        not isinstance(overrides, dict)
+        or config_dict is not None
+        and not isinstance(config_dict, dict)
+    ):
+        raise ValueError("Revision and run overrides must be configuration objects")
+    if document is not None:
+        _deep_merge(overrides, copy.deepcopy(config_dict or {}))
+    if document is not None:
+        key = str(metadata.get("document_key") or "managed_document")
+        policies = overrides.setdefault("policies", {})
+        if not isinstance(policies, dict) or key in policies and policies[key] != document:
+            raise ValueError("Run overrides conflict with the protected managed policy")
+        policies[key] = copy.deepcopy(document)
+    detailed = resolver.resolve_detailed(
+        overrides=overrides or None,
+        mandates=mandates,
+        config_dir=config_dir,
+        fail_closed=False,
+    )
+    fingerprint = detailed.snapshot_fingerprint or ""
+    errors = list(detailed.errors)
+    if not detailed.is_valid and not errors:
+        errors.append(
+            ConfigDiagnosticError(
+                source="configuration_resolver",
+                error_type="invalid_resolution",
+                message="Configuration resolver did not validate the effective snapshot",
+            )
+        )
+    if document is not None:
+        fingerprint = hashlib.sha3_256(
+            json.dumps(
+                document,
+                sort_keys=True,
+                separators=(",", ":"),
+                ensure_ascii=True,
+            ).encode("utf-8")
+        ).hexdigest()
+        snapshot = detailed.effective_snapshot
+        policies = snapshot.policies if isinstance(snapshot, ResolvedRuntimeConfig) else None
+        if not isinstance(policies, dict) or policies.get(key) != document:
+            errors.append(
+                ConfigDiagnosticError(
+                    source="managed_document",
+                    error_type="managed_policy_changed",
+                    message="Protected managed policy changed during final resolution",
+                    canonical_key=f"policies.{key}",
+                )
+            )
+    if isinstance(detailed.effective_snapshot, ResolvedRuntimeConfig):
+        if detailed.effective_snapshot.compute_hash() != detailed.snapshot_fingerprint:
+            errors.append(
+                ConfigDiagnosticError(
+                    source="configuration_resolver",
+                    error_type="effective_hash_mismatch",
+                    message="Effective configuration does not match its resolved hash",
+                    canonical_key="system.config_hash",
+                )
+            )
+    if errors != detailed.errors:
+        detailed = replace(detailed, errors=errors, is_valid=False)
+    return detailed, fingerprint
+
+
 class RuntimeWorkerConfigConsumer:
     """
     Concrete Runtime worker configuration consumer.
@@ -367,32 +457,15 @@ class RuntimeWorkerConfigConsumer:
         """
         now_iso = datetime.now(UTC).isoformat()
         target_dir = Path(config_dir) if config_dir else self.config_dir
-        meta = revision.metadata if isinstance(revision.metadata, dict) else {}
-        doc_payload = (
-            meta.get("document_payload") if isinstance(meta.get("document_payload"), dict) else None
-        )
-        effective_overrides = config_dict
-        if effective_overrides is None:
-            if isinstance(meta.get("config_payload"), dict):
-                effective_overrides = dict(meta["config_payload"])
-            elif doc_payload is not None:
-                doc_key = str(meta.get("document_key") or "managed_document")
-                effective_overrides = {"policies": {doc_key: doc_payload}}
         try:
-            detailed_result = self.resolver.resolve_detailed(
-                overrides=effective_overrides,
-                config_dir=target_dir,
+            detailed_result, consumed_fp = resolve_revision_configuration(
+                revision,
+                resolver=self.resolver,
+                config_dict=config_dict,
                 mandates=mandates,
-                fail_closed=False,
+                config_dir=target_dir,
             )
             errors = list(detailed_result.errors)
-            if config_dict is None and doc_payload is not None:
-                canonical_doc = json.dumps(
-                    doc_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True
-                )
-                consumed_fp = hashlib.sha3_256(canonical_doc.encode("utf-8")).hexdigest()
-            else:
-                consumed_fp = detailed_result.snapshot_fingerprint or ""
 
             # Mandate conflict or resolution error
             if errors:

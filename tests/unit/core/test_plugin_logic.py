@@ -8,6 +8,8 @@ import pytest
 
 from eval_runner.plugins import BaseEvalPlugin, PluginManager, _invoke_with_timeout
 
+pytestmark = pytest.mark.trust_root("empty")
+
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------

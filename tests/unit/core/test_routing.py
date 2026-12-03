@@ -5,6 +5,8 @@ import pytest
 from eval_runner import config
 from eval_runner.routing import RoutingRegistry
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.fixture
 def temp_routing_root(tmp_path):

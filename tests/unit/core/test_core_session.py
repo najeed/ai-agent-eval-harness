@@ -17,6 +17,8 @@ from eval_runner.reference.local_run_store import LocalFileRunStore
 from eval_runner.session import SessionManager
 from eval_runner.workflow_interpreter import WorkflowOutcome, WorkflowStatus
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.asyncio
 async def test_session_repeated_node_visits_execute_each_immutable_instance(tmp_path):

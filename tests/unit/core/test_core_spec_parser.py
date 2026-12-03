@@ -9,6 +9,8 @@ from eval_runner.spec_parser import (
     save_scenario_json,
 )
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.asyncio
 async def test_parse_markdown_to_scenario_structured():

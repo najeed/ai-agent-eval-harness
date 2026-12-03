@@ -16,6 +16,8 @@ import jsonschema
 import pytest
 import yaml
 
+pytestmark = pytest.mark.trust_root("empty")
+
 SPEC_DIR = Path(__file__).resolve().parents[3] / "spec"
 SAMPLE_PACK_DIR = Path(__file__).resolve().parents[3] / "samples" / "packs" / "sample-pack"
 

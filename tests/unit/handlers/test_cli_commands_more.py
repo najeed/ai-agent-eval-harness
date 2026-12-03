@@ -12,6 +12,8 @@ import pytest
 
 from eval_runner import cli
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def parse_args(cmd_list):
     """Helper to get a real argparse Namespace for a command."""

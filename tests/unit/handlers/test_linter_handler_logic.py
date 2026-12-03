@@ -1,7 +1,11 @@
 # tests/test_linter_coverage.py
 import json
 
+import pytest
+
 from eval_runner.linter import ScenarioLinter, run_lint
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def test_linter_registry_file(tmp_path):

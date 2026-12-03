@@ -6,6 +6,8 @@ import pytest
 from eval_runner.console.app import create_app
 from eval_runner.plugins import BaseEvalPlugin, manager
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 # Create a mock plugin to test the lifecycle hook
 class MockConsolePlugin(BaseEvalPlugin):

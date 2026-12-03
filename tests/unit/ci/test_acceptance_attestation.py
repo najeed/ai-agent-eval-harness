@@ -9,6 +9,8 @@ from __future__ import annotations
 import json
 from unittest.mock import patch
 
+import pytest
+
 from tools.ci.create_acceptance_attestation import (
     compute_case_result_root,
     compute_sha256,
@@ -20,6 +22,8 @@ from tools.ci.verify_acceptance_attestation import (
     main as verify_main,
     verify_attestation,
 )
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def test_compute_sha256_and_case_root(tmp_path):

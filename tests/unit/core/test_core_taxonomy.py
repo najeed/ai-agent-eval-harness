@@ -12,6 +12,8 @@ from eval_runner.taxonomy import (
     FailureTaxonomy,
 )
 
+pytestmark = pytest.mark.trust_root("empty")
+
 importlib.reload(taxonomy)
 
 # --- 1. Base Classification & Category Behavior ---

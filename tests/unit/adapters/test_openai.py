@@ -8,6 +8,8 @@ import pytest
 
 from eval_runner.adapters.openai import OpenAIAdapterError, OpenAIAdapterPlugin
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 class _AsyncLines:
     def __init__(self, lines: list[bytes]) -> None:

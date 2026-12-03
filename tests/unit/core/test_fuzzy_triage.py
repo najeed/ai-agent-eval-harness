@@ -1,7 +1,11 @@
 from unittest.mock import patch
 
+import pytest
+
 from eval_runner.taxonomy import FailureCategory, FailureTaxonomy
 from eval_runner.triage import Confidence, TriageEngine
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def test_normalized_command_matching():

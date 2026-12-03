@@ -1,8 +1,12 @@
 import json
 from unittest.mock import patch
 
+import pytest
+
 from eval_runner.console.app import create_app
 from eval_runner.console.auth_manager import Permission
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def test_live_run_refresh_and_timestamps(tmp_path):

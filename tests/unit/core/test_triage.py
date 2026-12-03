@@ -1,3 +1,8 @@
+import pytest
+
+pytestmark = pytest.mark.trust_root("empty")
+
+
 def test_triage_connection_error():
     from eval_runner.triage import TriageEngine
 

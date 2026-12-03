@@ -7,6 +7,8 @@ from eval_runner.flight_recorder import FlightRecorderPlugin
 from eval_runner.reference.local_run_store import LocalFileRunStore
 from eval_runner.run_lifecycle import RunLifecycleState, get_run_lifecycle_state
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def test_recorder_requires_explicit_provider_binding():
     from unittest.mock import patch

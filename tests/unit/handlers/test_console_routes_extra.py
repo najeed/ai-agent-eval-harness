@@ -3,6 +3,8 @@ import pytest
 from eval_runner import config
 from eval_runner.console.app import create_app
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.fixture
 def app(tmp_path, monkeypatch):

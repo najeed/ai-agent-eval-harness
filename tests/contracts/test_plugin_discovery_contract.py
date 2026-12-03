@@ -8,7 +8,11 @@ hook-based) and base plugin contract remain stable. Breakage requires a MAJOR se
 
 from __future__ import annotations
 
+import pytest
+
 from eval_runner.plugins import BaseEvalPlugin, PluginManager
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 class TestPluginDiscoveryContract:

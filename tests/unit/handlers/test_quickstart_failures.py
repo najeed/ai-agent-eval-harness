@@ -4,6 +4,8 @@ import pytest
 
 from eval_runner.quickstart import run_quickstart, start_sample_agent
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.asyncio
 async def test_start_sample_agent_not_found(capsys):

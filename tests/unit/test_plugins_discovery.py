@@ -8,6 +8,8 @@ from eval_runner.plugins import (
     disable_persistent_plugin_registry,
 )
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.fixture
 def isolated_registry(tmp_path, monkeypatch):

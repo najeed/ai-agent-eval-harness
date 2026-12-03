@@ -32,6 +32,8 @@ from eval_runner.reference.local_artifact import LocalFileArtifactStore
 from eval_runner.simulators import DatabaseSimulator
 from eval_runner.tool_sandbox import ToolSandbox
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 class MockExternalEnterpriseProvider(BoundedStateProvider):
     """A mock enterprise provider representing an external CRM/ERP/Snowflake system."""

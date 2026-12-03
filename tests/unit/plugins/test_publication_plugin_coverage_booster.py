@@ -3,8 +3,12 @@ import json
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from eval_runner.context import EvaluationContext
 from eval_runner.publication_plugin import PublicationPlugin
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def test_publication_plugin_config_load_exception():

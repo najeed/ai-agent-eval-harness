@@ -16,6 +16,8 @@ from eval_runner.execution_ir import (
     compile_workflow,
 )
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def _scenario(nodes: list[dict], edges: list[dict]) -> dict:
     return {

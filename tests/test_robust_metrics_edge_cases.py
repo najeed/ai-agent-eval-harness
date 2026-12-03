@@ -4,6 +4,8 @@ import pytest
 
 from eval_runner.metrics.accuracy import calculate_luna_judge_score
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.asyncio
 async def test_luna_judge_invalid_scores():

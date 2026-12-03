@@ -2,6 +2,8 @@
 E1/E2: Evidence Graph v1 — provenance-linked assertions and root commitments.
 """
 
+import pytest
+
 from agentv_runtime.evidence_graph import (
     _strict_result_value,
     build_evidence_graph,
@@ -11,6 +13,8 @@ from agentv_runtime.evidence_graph import (
     index_events_by_seq,
     link_assertion,
 )
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def test_strict_result_value_rejects_invalid_types():

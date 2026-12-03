@@ -14,8 +14,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from eval_runner.context import EvaluationContext
 from eval_runner.coverage_reporter import generate_coverage_report
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def _make_context(

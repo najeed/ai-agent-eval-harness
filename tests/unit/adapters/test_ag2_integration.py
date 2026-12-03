@@ -3,6 +3,8 @@ import pytest
 from eval_runner.adapters import ag2
 from eval_runner.adapters.ag2 import AG2AdapterPlugin
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def test_ag2_observer_stream_uses_installed_memory_stream():
     """Use the pinned AG2 stream class rather than a synthetic SDK substitute."""

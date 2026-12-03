@@ -12,6 +12,8 @@ from eval_runner.adapters.langgraph import (
     _summarize_state_field,
 )
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.asyncio
 async def test_crewai_adapter_requires_native_crew_binding():

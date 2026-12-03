@@ -6,6 +6,8 @@ import pytest
 
 from eval_runner.run_lifecycle import can_write_trace
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.parametrize("run_id", ["", "unknown"])
 def test_unassigned_identity_ignores_ambient_provider_lease_state(run_id):

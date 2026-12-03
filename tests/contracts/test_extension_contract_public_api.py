@@ -26,6 +26,8 @@ from agentv_runtime.extension_contract import (
     validate_remote_module_exports,
 )
 
+pytestmark = pytest.mark.trust_root("empty")
+
 VALID_MANIFEST = {
     "extension_id": "com.acme.control-plane",
     "display_name": "ACME Control Plane",

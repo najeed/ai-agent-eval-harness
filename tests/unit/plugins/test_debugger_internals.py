@@ -7,7 +7,11 @@ and state capture to close coverage gaps in eval_runner/debugger/core.py.
 
 from unittest.mock import MagicMock
 
+import pytest
+
 from eval_runner.debugger.core import Debugger
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def test_debugger_breakpoint_management():

@@ -13,6 +13,8 @@ import pytest
 from jsonschema import ValidationError, validate
 from referencing import Registry, Resource
 
+pytestmark = pytest.mark.trust_root("empty")
+
 BASE_DIR = Path(__file__).parent.parent.parent
 SCHEMA_1_4_PATH = BASE_DIR / "spec" / "aes" / "aes.schema.json"
 SCENARIOS_ROOT = BASE_DIR / "industries"

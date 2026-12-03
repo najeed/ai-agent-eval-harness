@@ -1,7 +1,11 @@
 """Golden HITL restart durability contract through ApprovalStore."""
 
+import pytest
+
 from agentv_runtime.interfaces import ApprovalRequest
 from eval_runner.reference.approval_store import FileApprovalStore
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def test_golden_hitl_restart_durability_and_token(tmp_path):

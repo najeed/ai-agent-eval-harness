@@ -7,6 +7,8 @@ import pytest
 
 from eval_runner.adapters.gemini import GeminiAdapterPlugin
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 class _Types:
     class GenerateContentConfig:

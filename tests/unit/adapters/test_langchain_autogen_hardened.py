@@ -7,6 +7,8 @@ from eval_runner.adapters.ag2 import AG2AdapterPlugin
 from eval_runner.adapters.langchain import LangChainAdapterPlugin
 from eval_runner.engine import AgentAdapterRegistry
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 class MockResponse:
     def __init__(self, status=200, json_data=None):

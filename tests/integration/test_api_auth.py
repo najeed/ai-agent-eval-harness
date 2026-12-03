@@ -5,6 +5,8 @@ import pytest
 
 from eval_runner.console.app import create_app
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.fixture
 def client():

@@ -6,6 +6,8 @@ and Mandate Authority Clarification.
 
 from __future__ import annotations
 
+import copy
+import hashlib
 import json
 from pathlib import Path
 from typing import Any
@@ -56,30 +58,22 @@ def revision_service(tmp_path: Path) -> ConfigurationRevisionService:
     return ConfigurationRevisionService(storage_root=tmp_path / "aes_revisions")
 
 
-@pytest.mark.parametrize(
-    "operation", ["list_revisions", "_load_record_locked", "_load_active_revision_locked"]
-)
+@pytest.mark.parametrize("operation", ["list", "record", "active"])
 def test_corrupt_revision_data_is_observable_and_not_adopted(
-    revision_service, sample_scope, caplog, operation
+    revision_service, sample_scope, operation
 ):
-    scope = derive_verified_scope(sample_scope)
-    revision_dir = revision_service._scope_dir(scope)
-    revision_dir.mkdir(parents=True, exist_ok=True)
-    path = (
-        revision_service._active_pointer_file(scope)
-        if operation == "_load_active_revision_locked"
-        else revision_service._record_file(scope, "rev_corrupt")
-    )
-    path.write_text("{corrupt", encoding="utf-8")
-    with caplog.at_level("DEBUG", logger="eval_runner.services.config_revision"):
-        if operation == "list_revisions":
-            assert revision_service.list_revisions(sample_scope) == []
-        elif operation == "_load_record_locked":
-            assert revision_service._load_record_locked(scope, "rev_corrupt") is None
+    from agentv_runtime.interfaces import ConfigurationStoreCorrupt
+
+    directory = revision_service.store.scope_directory(sample_scope)
+    directory.mkdir(parents=True)
+    (directory / "index.json").write_text("{corrupt", encoding="utf-8")
+    with pytest.raises(ConfigurationStoreCorrupt):
+        if operation == "list":
+            revision_service.list_revisions(sample_scope)
+        elif operation == "record":
+            revision_service.get_revision(sample_scope, "rev_corrupt")
         else:
-            assert revision_service._load_active_revision_locked(scope) is None
-    record = next(r for r in caplog.records if getattr(r, "operation", None) == operation)
-    assert record.exc_info[0] is json.JSONDecodeError
+            revision_service.get_active_revision(sample_scope)
 
 
 # ---------------------------------------------------------------------------
@@ -557,7 +551,7 @@ def test_revision_service_and_config_coverage_branches(
 
     # Default storage root
     default_svc = ConfigurationRevisionService()
-    assert default_svc._root.name == "revisions"
+    assert default_svc.store.root.name == "revisions"
 
     # Invalid instance_id
     with pytest.raises(ValueError, match="instance_id must be a non-empty string"):
@@ -649,28 +643,19 @@ def test_revision_service_and_config_coverage_branches(
     }
     assert revision_service.list_revisions(empty_scope) == []
 
-    # Corrupted file and mismatched scope in storage
-    s_dir = revision_service._scope_dir(sample_scope)
-    (s_dir / "rev_corrupt.json").write_text("NOT_JSON", encoding="utf-8")
-    assert revision_service.get_revision(sample_scope, "rev_corrupt") is None
-    recs_with_corrupt = revision_service.list_revisions(sample_scope)
-    assert len(recs_with_corrupt) >= 1
+    # Corrupt selected evidence is a typed failure, never apparent absence.
+    from agentv_runtime.interfaces import ConfigurationStoreCorrupt
 
-    (s_dir / ".active_revision.json").write_text("NOT_JSON", encoding="utf-8")
-    assert revision_service.get_active_revision(sample_scope) is None
-
-    (s_dir / ".active_revision.json").write_text(
-        json.dumps({"active_revision_id": ""}), encoding="utf-8"
-    )
-    assert revision_service.get_active_revision(sample_scope) is None
-
-    (s_dir / "rev_mismatch.json").write_text(
-        json.dumps({"revision_id": "rev_mismatch", "target_scope": {"org_id": "diff"}}),
-        encoding="utf-8",
-    )
-    assert revision_service.get_revision(sample_scope, "rev_mismatch") is None
-    recs_filtered = revision_service.list_revisions(sample_scope)
-    assert not any(r.revision_id == "rev_mismatch" for r in recs_filtered)
+    directory = revision_service.store.scope_directory(sample_scope)
+    index = directory / "index.json"
+    original = index.read_bytes()
+    try:
+        index.write_text("NOT_JSON", encoding="utf-8")
+        with pytest.raises(ConfigurationStoreCorrupt):
+            revision_service.get_active_revision(sample_scope)
+    finally:
+        index.write_bytes(original)
+    assert revision_service.list_revisions(sample_scope)
 
     # is_production and ConfigResolver.resolve success branch
     monkeypatch.setenv("AGENTV_ENV", "production")
@@ -747,6 +732,85 @@ def test_runtime_worker_config_consumer_fingerprint_mismatch(tmp_path: Path):
     obs = consumer.consume_and_reload(record, config_dict=payload)
     assert obs.reload_status == "failed"
     assert "does not match desired revision fingerprint" in (obs.failure_reason or "")
+
+
+def test_managed_document_survives_run_overrides_and_binds_two_fingerprint_roles(sample_scope):
+    document = {"enabled": True, "threshold": 0.5}
+    fingerprint = hashlib.sha3_256(
+        json.dumps(document, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+    revision = ConfigurationRevisionRecord(
+        "managed",
+        sample_scope,
+        fingerprint,
+        metadata={"document_key": "managed", "document_payload": document},
+    )
+    overrides = {
+        "audit_level": 3,
+        "custom_settings": {"retained": 7},
+        "policies": {"other": {"enabled": False}},
+    }
+    original = copy.deepcopy((revision.to_dict(), overrides))
+    consumer = RuntimeWorkerConfigConsumer(instance_id="node")
+    observation = consumer.consume_and_reload(revision, config_dict=overrides)
+    assert observation.reload_status == "reloaded"
+    assert observation.consumed_fingerprint == fingerprint
+    assert consumer.last_resolved_config.policies["managed"] == document
+    assert consumer.last_resolved_config.policies["other"] == {"enabled": False}
+    assert consumer.last_resolved_config.custom_settings["retained"] == 7
+    assert consumer.last_resolved_config.audit_level == 3
+    assert consumer.last_resolved_config.compute_hash() != fingerprint
+    assert (revision.to_dict(), overrides) == original
+
+
+@pytest.mark.parametrize("source", ["override", "mandate", "resolver"])
+def test_managed_document_conflict_is_rejected_after_all_resolution_sources(sample_scope, source):
+    document = {"enabled": True}
+    fingerprint = hashlib.sha3_256(b'{"enabled":true}').hexdigest()
+    revision = ConfigurationRevisionRecord(
+        "managed",
+        sample_scope,
+        fingerprint,
+        metadata={"document_key": "managed", "document_payload": document},
+    )
+
+    class TamperingResolver:
+        @staticmethod
+        def resolve_detailed(**kwargs):
+            detailed = ConfigResolver.resolve_detailed(**kwargs)
+            detailed.effective_snapshot.policies["managed"]["enabled"] = False
+            detailed.effective_snapshot.config_hash = detailed.effective_snapshot.compute_hash()
+            detailed.snapshot_fingerprint = detailed.effective_snapshot.config_hash
+            return detailed
+
+    consumer = RuntimeWorkerConfigConsumer(
+        resolver=TamperingResolver() if source == "resolver" else ConfigResolver()
+    )
+    conflict = {"policies": {"managed": {"enabled": False}}}
+    observation = consumer.consume_and_reload(
+        revision,
+        config_dict=conflict if source == "override" else {"audit_level": 3},
+        mandates=conflict if source == "mandate" else None,
+    )
+    assert observation.reload_status == "failed"
+    assert consumer.active_revision_id is None
+    assert consumer.last_resolved_config is None
+    assert observation.failure_reason
+
+
+def test_snapshot_revision_keeps_explicit_override_precedence(sample_scope):
+    overrides = {"timeout_seconds": 15}
+    expected = ConfigResolver.resolve_detailed(overrides=overrides)
+    revision = ConfigurationRevisionRecord(
+        "snapshot",
+        sample_scope,
+        expected.snapshot_fingerprint,
+        metadata={"config_payload": {"audit_level": 5, "timeout_seconds": 30}},
+    )
+    consumer = RuntimeWorkerConfigConsumer()
+    assert consumer.consume_and_reload(revision, config_dict=overrides).reload_status == "reloaded"
+    assert consumer.last_resolved_config.timeout_seconds == 15
+    assert consumer.last_resolved_config.audit_level == expected.effective_snapshot.audit_level
 
 
 def test_runtime_worker_config_consumer_mandate_conflict(tmp_path: Path):
@@ -1092,13 +1156,13 @@ async def test_runner_worker_adoption_failed_reload_preserves_previous_active(
     }
 
     runner = DefaultRunner(revision_service=revision_service)
-    result = await runner.run(
-        scenario,
-        run_id="run_config_adopt_fail",
-        metadata={"runtime_context": sample_scope},
-    )
+    with pytest.raises(RuntimeError, match="ScopedConfigurationAdoptionFailed"):
+        await runner.run(
+            scenario,
+            run_id="run_config_adopt_fail",
+            metadata={"runtime_context": sample_scope},
+        )
 
-    assert result is not None
     # Previous active revision is retained
     active = revision_service.get_active_revision(sample_scope)
     assert active is not None

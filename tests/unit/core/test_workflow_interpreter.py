@@ -35,6 +35,8 @@ from eval_runner.workflow_interpreter import (
     _SchedulerState,
 )
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("inject", [False, True])

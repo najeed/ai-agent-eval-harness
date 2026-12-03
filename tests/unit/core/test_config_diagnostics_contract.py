@@ -22,6 +22,8 @@ from agentv_runtime.config import (
 from eval_runner.config import RegistryManager
 from eval_runner.reference.local_run_store import LocalFileRunStore
 
+pytestmark = pytest.mark.trust_root("empty")
+
 # ---------------------------------------------------------------------------
 # Section 1: agentv_runtime.config Diagnostics Contract & Resolution
 # ---------------------------------------------------------------------------

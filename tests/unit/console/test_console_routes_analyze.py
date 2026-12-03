@@ -14,6 +14,8 @@ from flask import Flask
 from eval_runner import config
 from eval_runner.console.routes.analyze import analyze_bp
 
+pytestmark = pytest.mark.trust_root("empty")
+
 # ---------------------------------------------------------------------------
 # App fixture
 # ---------------------------------------------------------------------------

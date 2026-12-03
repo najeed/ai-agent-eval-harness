@@ -7,6 +7,8 @@ import eval_runner
 import eval_runner.handlers.environment
 from eval_runner import cli, doctor
 
+pytestmark = pytest.mark.trust_root("empty")
+
 # ==============================================================================
 # DOCTOR.PY - NEAR-100% COVERAGE
 # ==============================================================================

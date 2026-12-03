@@ -1,5 +1,9 @@
 import sys
 
+import pytest
+
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def test_handler_package_lazy_loading():
     """Verify that importing eval_runner.handlers does not eagerly import all sub-modules."""

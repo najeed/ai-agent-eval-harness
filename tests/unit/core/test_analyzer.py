@@ -21,6 +21,8 @@ from eval_runner.analyzer import (
 )
 from eval_runner.execution_ir import compile_workflow
 
+pytestmark = pytest.mark.trust_root("shared")
+
 SAMPLE_REPO = {
     "agent_core.py": """
 from langchain.agents import initialize_agent

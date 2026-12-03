@@ -5,6 +5,8 @@ import pytest
 
 from eval_runner.doctor import check_agent_reachable
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.asyncio
 async def test_doctor_sync_loop_drift():

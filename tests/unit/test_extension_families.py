@@ -5,12 +5,16 @@ Validation for Phase 1 Public Extension Families and Reference Implementations.
 
 from pathlib import Path
 
+import pytest
+
 from eval_runner.reference import (
     BasicFieldPolicyEvaluator,
     InProcessExecutionBackend,
     LocalFileArtifactStore,
     SQLiteCheckpointStore,
 )
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def test_extension_families_runtime_metadata_and_exports():

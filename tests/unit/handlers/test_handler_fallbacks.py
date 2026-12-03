@@ -14,6 +14,8 @@ from eval_runner.cli import get_parser
 from eval_runner.handlers.evaluation import handle_verify
 from eval_runner.handlers.scenarios import classify_scenario
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.fixture
 def parser():

@@ -14,7 +14,6 @@ import json
 
 import pytest
 from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric import ed25519
 
 from agentv_runtime.evidence_graph import (
     build_evidence_graph_from_events,
@@ -23,13 +22,15 @@ from agentv_runtime.evidence_graph import (
 from agentv_runtime.package import VerificationPackage
 from eval_runner.verifier import VerificationAuthority
 
+pytestmark = pytest.mark.trust_root("empty")
 
-def test_package_trust_provider_outage_is_observable(caplog):
+
+def test_package_trust_provider_outage_is_observable(caplog, signer_factory):
     class UnavailableTrustRoot:
         def get_public_key(self, identity):
             raise OSError("trust provider unavailable")
 
-    pkg = VerificationPackage.from_dict({"scenario_id": "observability"}).sign(MockEd25519Signer())
+    pkg = VerificationPackage.from_dict({"scenario_id": "observability"}).sign(signer_factory())
     with caplog.at_level("DEBUG", logger="agentv_runtime.package"):
         assert pkg.verify_signature(trust_root=UnavailableTrustRoot()) is False
     diagnostic = next(
@@ -39,10 +40,10 @@ def test_package_trust_provider_outage_is_observable(caplog):
     assert diagnostic.exc_info[0] is OSError
 
 
-def test_package_unreadable_trust_file_is_observable(tmp_path, monkeypatch, caplog):
+def test_package_unreadable_trust_file_is_observable(tmp_path, monkeypatch, caplog, signer_factory):
     from pathlib import Path
 
-    pkg = VerificationPackage.from_dict({"scenario_id": "observability"}).sign(MockEd25519Signer())
+    pkg = VerificationPackage.from_dict({"scenario_id": "observability"}).sign(signer_factory())
     key_file = tmp_path / pkg.signer_identity / "public_key.pem"
     key_file.parent.mkdir()
     key_file.write_text(pkg.public_key_pem, encoding="utf-8")
@@ -62,9 +63,22 @@ def test_package_unreadable_trust_file_is_observable(tmp_path, monkeypatch, capl
     assert diagnostic.exc_info[0] is PermissionError
 
 
+@pytest.fixture
+def signer_factory(test_key_material):
+    sequence = 0
+
+    def create(identity="auditor-node-01"):
+        nonlocal sequence
+        sequence += 1
+        key = test_key_material(f"envelope-{identity}-{sequence}").private_key()
+        return MockEd25519Signer(key, identity)
+
+    return create
+
+
 class MockEd25519Signer:
-    def __init__(self, identity: str = "auditor-node-01"):
-        self.private_key = ed25519.Ed25519PrivateKey.generate()
+    def __init__(self, key, identity: str = "auditor-node-01"):
+        self.private_key = key
         self.public_key = self.private_key.public_key()
         self.identity = identity
         self.algorithm = "ed25519"
@@ -106,8 +120,8 @@ def test_package_canonical_payload_and_hash():
     assert d["package_hash"] == h1
 
 
-def test_package_signing_and_detached_verification():
-    signer = MockEd25519Signer()
+def test_package_signing_and_detached_verification(signer_factory):
+    signer = signer_factory()
     pkg = VerificationPackage(
         scenario_id="scen-01",
         scenario_version="1.0.0",
@@ -139,15 +153,17 @@ def test_package_signing_and_detached_verification():
     assert signed_pkg.verify_signature(key_registry=registry) is True
 
     # Verify signature fails against an unrelated public key
-    other_signer = MockEd25519Signer(identity="other")
+    other_signer = signer_factory(identity="other")
     assert signed_pkg.verify_signature(public_key_pem=other_signer.public_key_pem) is False
 
 
-def test_verification_authority_rejects_package_without_execution_manifest_and_finalization():
+def test_verification_authority_rejects_package_without_execution_manifest_and_finalization(
+    signer_factory,
+):
     from agentv_runtime.canonical import canonical_json_dumps
     from agentv_runtime.manifest import compute_scenario_hash
 
-    signer = MockEd25519Signer()
+    signer = signer_factory()
     raw_lines = [
         canonical_json_dumps({"_seq": 1, "event": "run_start"}),
         canonical_json_dumps(
@@ -209,8 +225,8 @@ def test_verification_authority_rejects_package_without_execution_manifest_and_f
     assert "MissingEvaluatorFinalization" in " ".join(res["failures"])
 
 
-def test_verification_authority_fails_on_tampered_trace():
-    signer = MockEd25519Signer()
+def test_verification_authority_fails_on_tampered_trace(signer_factory):
+    signer = signer_factory()
     tampered_trace = b'{"_seq": 1, "event": "tampered_start"}\n'
 
     pkg = VerificationPackage(
@@ -269,8 +285,8 @@ def test_package_verify_signature_without_signature_returns_false():
     assert pkg.verify_signature(public_key_pem="fake-pem") is False
 
 
-def test_package_verify_signature_key_registry_branches():
-    signer = MockEd25519Signer(identity="node-x")
+def test_package_verify_signature_key_registry_branches(signer_factory):
+    signer = signer_factory(identity="node-x")
     pkg = VerificationPackage(
         scenario_id="s1",
         scenario_version="1.0.0",
@@ -315,8 +331,8 @@ def test_package_verify_signature_key_registry_branches():
     assert signed.verify_signature(key_registry={"other-key": signer.public_key_pem}) is False
 
 
-def test_package_verify_signature_trust_root_branches(tmp_path):
-    signer = MockEd25519Signer(identity="node-y")
+def test_package_verify_signature_trust_root_branches(tmp_path, signer_factory):
+    signer = signer_factory(identity="node-y")
     pkg = VerificationPackage(
         scenario_id="s1",
         scenario_version="1.0.0",
@@ -365,8 +381,8 @@ def test_package_verify_signature_trust_root_branches(tmp_path):
     assert signed.verify_signature(trust_root=empty_dir) is False
 
 
-def test_package_verify_signature_identity_service_fallback(monkeypatch):
-    signer = MockEd25519Signer(identity="service-node")
+def test_package_verify_signature_identity_service_fallback(monkeypatch, signer_factory):
+    signer = signer_factory(identity="service-node")
     pkg = VerificationPackage(
         scenario_id="s1",
         scenario_version="1.0.0",
@@ -400,11 +416,11 @@ def test_package_verify_signature_identity_service_fallback(monkeypatch):
     assert signed.verify_signature() is False
 
 
-def test_package_verify_signature_embedded_key_mismatch_and_invalid():
+def test_package_verify_signature_embedded_key_mismatch_and_invalid(signer_factory):
     import dataclasses
 
-    signer = MockEd25519Signer()
-    other_signer = MockEd25519Signer()
+    signer = signer_factory()
+    other_signer = signer_factory()
     pkg = VerificationPackage(
         scenario_id="s1",
         scenario_version="1.0.0",
@@ -429,10 +445,10 @@ def test_package_verify_signature_embedded_key_mismatch_and_invalid():
     assert corrupt_key.verify_signature(public_key_pem=signer.public_key_pem) is False
 
 
-def test_package_verify_signature_corrupt_signature_and_rsa_key():
+def test_package_verify_signature_corrupt_signature_and_rsa_key(signer_factory, test_key_material):
     import dataclasses
 
-    signer = MockEd25519Signer()
+    signer = signer_factory()
     pkg = VerificationPackage(
         scenario_id="s1",
         scenario_version="1.0.0",
@@ -453,9 +469,8 @@ def test_package_verify_signature_corrupt_signature_and_rsa_key():
     assert bad_sig.verify_signature(public_key_pem=signer.public_key_pem) is False
 
     # RSA key instead of Ed25519
-    from cryptography.hazmat.primitives.asymmetric import rsa
 
-    rsa_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    rsa_key = test_key_material("unsupported-signer", "rsa2048").private_key()
     rsa_pem = (
         rsa_key.public_key()
         .public_bytes(
@@ -531,8 +546,8 @@ def _bare_package(**overrides) -> VerificationPackage:
     return VerificationPackage(**fields)
 
 
-def test_signer_declared_key_id_is_bound_into_the_signed_package():
-    signer = MockEd25519Signer(identity="node-k")
+def test_signer_declared_key_id_is_bound_into_the_signed_package(signer_factory):
+    signer = signer_factory(identity="node-k")
     signer.key_id = "signer-declared-key"
 
     signed = _bare_package().sign(signer)
@@ -578,8 +593,8 @@ def test_raw_byte_signer_cannot_produce_a_package_signature():
     "key_id",
     ["arn:aws:kms:us-east-1:111122223333:key/abc", "sha256:" + "ab" * 32, ""],
 )
-def test_non_local_key_identifiers_resolve_trust_through_signer_identity(key_id):
-    signer = MockEd25519Signer(identity="node-z")
+def test_non_local_key_identifiers_resolve_trust_through_signer_identity(key_id, signer_factory):
+    signer = signer_factory(identity="node-z")
     signed = _bare_package(key_id=key_id, signer_identity="node-z").sign(signer)
     assert signed.key_id == key_id
     looked_up = []
@@ -593,8 +608,8 @@ def test_non_local_key_identifiers_resolve_trust_through_signer_identity(key_id)
     assert looked_up == ["node-z"]
 
 
-def test_directory_trust_root_never_resolves_an_empty_identifier(tmp_path):
-    signer = MockEd25519Signer(identity="node-z")
+def test_directory_trust_root_never_resolves_an_empty_identifier(tmp_path, signer_factory):
+    signer = signer_factory(identity="node-z")
     signed = _bare_package(key_id="", signer_identity="node-z").sign(signer)
     # A key sitting at the root of the directory is not an anchor for any identity.
     (tmp_path / "public_key.pem").write_text(signer.public_key_pem, encoding="utf-8")

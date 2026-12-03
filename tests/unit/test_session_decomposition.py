@@ -21,6 +21,8 @@ from eval_runner.session_components import (
     TurnStateManager,
 )
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def test_turn_state_manager_full_lifecycle():
     mgr = TurnStateManager(max_turns=3)

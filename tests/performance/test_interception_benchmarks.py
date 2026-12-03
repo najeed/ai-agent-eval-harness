@@ -10,6 +10,8 @@ import pytest
 
 from eval_runner.tool_sandbox import ToolSandbox, ToolSandboxInterceptor, ToolSandboxService
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 class NoOpSecurityInterceptor(ToolSandboxInterceptor):
     """Low-overhead security interceptor for benchmark tests."""

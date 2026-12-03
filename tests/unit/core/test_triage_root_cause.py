@@ -1,4 +1,8 @@
+import pytest
+
 from eval_runner.triage import Confidence, FailureCategory, TriageEngine
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def test_categorize_failure_report():

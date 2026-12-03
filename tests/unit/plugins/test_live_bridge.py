@@ -6,6 +6,8 @@ import requests
 from eval_runner.events import CoreEvents
 from eval_runner.live_bridge_plugin import RemoteBridgePlugin
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 class MockContext:
     def __init__(self):

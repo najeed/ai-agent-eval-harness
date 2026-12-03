@@ -5,6 +5,8 @@ from eval_runner.reference.local_artifact import LocalFileArtifactStore
 from eval_runner.reference.local_run_store import LocalFileRunStore
 from eval_runner.session import SessionManager
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 async def mock_sse_agent_endpoint(request):
     response = web.StreamResponse(headers={"Content-Type": "text/event-stream"})

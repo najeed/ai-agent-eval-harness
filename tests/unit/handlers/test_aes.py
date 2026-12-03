@@ -3,6 +3,8 @@ import yaml
 
 from eval_runner.handlers.scenarios import handle_aes_validate
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 class MockArgs:
     def __init__(self, path):

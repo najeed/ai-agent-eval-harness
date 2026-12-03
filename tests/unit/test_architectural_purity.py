@@ -3,6 +3,8 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def _logs_failure(statement):
     if not isinstance(statement, ast.Expr) or not isinstance(statement.value, ast.Call):

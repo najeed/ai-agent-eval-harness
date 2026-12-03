@@ -1,6 +1,10 @@
 """Contract tests for the single Runtime discovery implementation."""
 
+import pytest
+
 from agentv_runtime import discovery
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 class BaseTest:

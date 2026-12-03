@@ -6,8 +6,12 @@ Asserts that branch history merging does not duplicate shared ancestor items acr
 from dataclasses import dataclass, field
 from typing import Any
 
+import pytest
+
 from eval_runner.execution_ir import ExecutionIdentity
 from eval_runner.session import ExecutionInstanceContext
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 @dataclass

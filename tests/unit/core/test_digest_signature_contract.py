@@ -63,8 +63,8 @@ class BoundedRemote:
 
 
 @pytest.fixture
-def remote():
-    key = Ed25519PrivateKey.generate()
+def remote(test_key_material):
+    key = test_key_material("remote-evaluator").private_key()
     policy = SignaturePolicy(
         "evaluator", "sha256:" + fingerprint(key.public_key()), key.public_key()
     )

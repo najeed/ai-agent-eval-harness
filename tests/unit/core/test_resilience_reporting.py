@@ -1,5 +1,9 @@
+import pytest
+
 from eval_runner.reporter import generate_html_report, generate_report
 from eval_runner.triage import TriageEngine
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def test_reporter_success_check_empty_metrics():

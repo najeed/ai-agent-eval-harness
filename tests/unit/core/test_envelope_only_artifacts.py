@@ -11,6 +11,8 @@ from agentv_runtime.package import VerificationPackage
 from agentv_runtime.signatures import CERTIFICATE, FINALIZATION, PACKAGE, sign_digest_envelope
 from eval_runner.reference.signing import LocalEd25519SigningBackend
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 def test_real_raw_signatures_cannot_verify_as_finalization_or_package():
     key = Ed25519PrivateKey.generate()

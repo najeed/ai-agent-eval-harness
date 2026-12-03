@@ -5,7 +5,11 @@ Unit tests for the generate_assets utility.
 Verifies file generation and timestamp shifting for demo traces.
 """
 
+import pytest
+
 from eval_runner.console import gen_demo_assets
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def test_generate_assets_success(tmp_path):

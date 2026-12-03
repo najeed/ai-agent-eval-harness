@@ -9,6 +9,8 @@ from eval_runner.context import TurnContext
 from eval_runner.run_lifecycle import RunSuspendedForApproval
 from tests.unit.core.test_core_session import _session_with_local_providers
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("checkpoint_id", [None, "", "checkpoint-present"])

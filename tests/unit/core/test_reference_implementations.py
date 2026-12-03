@@ -22,7 +22,6 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric import ed25519, rsa
 
 from eval_runner import config
 from eval_runner.identity import IdentityService
@@ -40,6 +39,8 @@ from eval_runner.reference.signing import (
 )
 from eval_runner.reference.sqlite_checkpoint import SQLiteCheckpointStore
 
+pytestmark = pytest.mark.trust_root("shared")
+
 # ==============================================================================
 # 1. SigningBackend Reference Implementations (Classical & PQC)
 # ==============================================================================
@@ -53,8 +54,8 @@ class TestSigningReferenceImplementations:
         assert backend.sign_payload(b"data", "key_id") == ""
         assert backend.verify_signature(b"data", "sig", "key_id") is False
 
-    def test_ed25519_signing_and_verification_full_lifecycle(self, tmp_path):
-        priv_key = ed25519.Ed25519PrivateKey.generate()
+    def test_ed25519_signing_and_verification_full_lifecycle(self, tmp_path, test_key_material):
+        priv_key = test_key_material("reference-signer").private_key()
         priv_pem = priv_key.private_bytes(
             encoding=serialization.Encoding.PEM,
             format=serialization.PrivateFormat.PKCS8,
@@ -95,7 +96,7 @@ class TestSigningReferenceImplementations:
         # 4. Invalid hex signature
         assert backend.verify_signature(payload, "invalid_hex_string", pub_file) is False
 
-    def test_ed25519_invalid_key_types_and_errors(self, tmp_path):
+    def test_ed25519_invalid_key_types_and_errors(self, tmp_path, test_key_material):
         backend = LocalEd25519SigningBackend()
 
         # Non-existent file
@@ -107,7 +108,7 @@ class TestSigningReferenceImplementations:
             backend.sign_payload(b"test", 12345)
 
         # RSA key instead of Ed25519
-        rsa_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        rsa_key = test_key_material("unsupported-signer", "rsa2048").private_key()
         rsa_pem = rsa_key.private_bytes(
             encoding=serialization.Encoding.PEM,
             format=serialization.PrivateFormat.PKCS8,
@@ -1633,11 +1634,11 @@ class TestAuthAndCatalogExtraBranches:
         r_store = LocalFileRunStore(log_dir=missing_base)
         assert r_store.list_runs() == []
 
-    def test_signing_backend_verification_failures(self):
+    def test_signing_backend_verification_failures(self, test_key_material):
         from eval_runner.reference.signing import LocalEd25519SigningBackend, NullSigningBackend
 
         # LocalEd25519 verification failure with altered payload
-        private_key = ed25519.Ed25519PrivateKey.generate()
+        private_key = test_key_material("reference-signer").private_key()
         priv_pem = private_key.private_bytes(
             encoding=serialization.Encoding.PEM,
             format=serialization.PrivateFormat.PKCS8,

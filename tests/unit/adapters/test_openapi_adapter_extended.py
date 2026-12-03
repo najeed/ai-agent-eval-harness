@@ -6,6 +6,8 @@ import pytest
 from eval_runner.adapters.common import DualNormalizationHub
 from eval_runner.adapters.openapi import OpenAPIAdapterPlugin, adapter
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 class MockResponse:
     def __init__(self, status=200, json_data=None, headers=None):

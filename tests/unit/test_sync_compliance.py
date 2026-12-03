@@ -2,6 +2,8 @@
 Unit tests for the automated dependency compliance synchronization tool.
 """
 
+import pytest
+
 from tools.ci.sync_compliance import (
     check_or_sync_requirements,
     normalize_license,
@@ -10,6 +12,8 @@ from tools.ci.sync_compliance import (
     scan_python_packages,
     sync_compliance,
 )
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def test_normalize_license_known_types():

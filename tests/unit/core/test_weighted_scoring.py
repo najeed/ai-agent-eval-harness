@@ -1,5 +1,9 @@
+import pytest
+
 from eval_runner.taxonomy import CausalChain, FailureCategory
 from eval_runner.triage import Confidence, TriageEngine
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def test_weighted_scoring_causal_chain_ranking():

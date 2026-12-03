@@ -45,6 +45,8 @@ from eval_runner.reference.approval_store import (
 from eval_runner.reference.local_run_store import LocalFileRunStore
 from eval_runner.session_components.approval_manager import SessionApprovalManager
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 class StrictEnterpriseScopePolicy(ScopePolicy):
     """Test policy requiring mandatory enterprise scope."""

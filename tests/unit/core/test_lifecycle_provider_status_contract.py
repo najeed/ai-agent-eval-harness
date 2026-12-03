@@ -10,6 +10,8 @@ from eval_runner.run_lifecycle import (
     get_run_lifecycle_state,
 )
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.mark.parametrize(
     ("status", "expected"),

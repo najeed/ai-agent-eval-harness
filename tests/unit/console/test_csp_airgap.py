@@ -7,8 +7,12 @@ from __future__ import annotations
 import os
 from unittest.mock import patch
 
+import pytest
+
 from eval_runner import config
 from eval_runner.config import get_mermaid_asset_url
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 class TestConsoleCSPAirgap:

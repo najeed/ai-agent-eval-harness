@@ -40,8 +40,11 @@ from eval_runner.verifier import (
     verification_service,
     verify_trace_certificate,
 )
+from tests.trust_support import seed_trust_root
 
 # --- 1. Fixtures & Scaffolding ---
+
+pytestmark = pytest.mark.trust_root("provisioning")
 
 
 def test_verifier_malformed_trace_is_rejected_with_traceback(caplog):
@@ -62,7 +65,7 @@ def test_verifier_malformed_trace_is_rejected_with_traceback(caplog):
 
 
 @pytest.fixture(autouse=True)
-def vault_context(tmp_path, monkeypatch):
+def vault_context(tmp_path, monkeypatch, test_key_material):
     """Setup a controlled test environment with isolated trust and run vaults."""
     root = tmp_path / "root"
     root.mkdir()
@@ -77,14 +80,14 @@ def vault_context(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "RUN_LOG_DIR", runs_dir)
     monkeypatch.setattr(config, "REPORTS_DIR", reports_dir)
     monkeypatch.setattr(config, "TRUST_ROOT", trust_dir)
-
-    # Provision system_id and eval_kernel keypairs for signing
-    identity_dir = trust_dir / "system_id"
-    identity_dir.mkdir(parents=True, exist_ok=True)
-    TraceVerifier.generate_key_pair(output_dir=str(identity_dir))
-    eval_kernel_dir = trust_dir / "eval_kernel"
-    eval_kernel_dir.mkdir(parents=True, exist_ok=True)
-    TraceVerifier.generate_key_pair(output_dir=str(eval_kernel_dir))
+    monkeypatch.setenv("TRUST_ROOT", str(trust_dir))
+    seed_trust_root(
+        trust_dir,
+        test_key_material,
+        ("system_id", "eval_kernel"),
+        fallback=False,
+        state_secret=None,
+    )
 
     verification_service.reset()
     yield root

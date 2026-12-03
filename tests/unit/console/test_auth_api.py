@@ -19,6 +19,8 @@ from eval_runner.console.auth_manager import (
 from eval_runner.console.routes.runs import run_bp
 from eval_runner.reference.auth import SimpleAPIKeyAuthBackend
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.fixture
 def app():

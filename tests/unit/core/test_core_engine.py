@@ -14,6 +14,8 @@ from eval_runner.engine import AgentAdapterRegistry, run_evaluation
 from eval_runner.routing import RoutingRegistry
 from eval_runner.runner import DefaultRunner
 
+pytestmark = pytest.mark.trust_root("shared")
+
 
 class _FailureRunStore:
     def __init__(self, events_by_run):

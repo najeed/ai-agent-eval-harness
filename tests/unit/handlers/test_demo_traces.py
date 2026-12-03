@@ -5,7 +5,11 @@ Unit tests for the get_demo_trace utility.
 Verifies that all defined demo IDs return valid trace structures.
 """
 
+import pytest
+
 from eval_runner.console.demo_traces import DEMO_IDS, get_demo_trace
+
+pytestmark = pytest.mark.trust_root("empty")
 
 
 def test_get_demo_trace_valid_ids():

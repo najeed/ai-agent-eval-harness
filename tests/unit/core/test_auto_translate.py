@@ -17,6 +17,8 @@ from aiohttp import web
 
 from eval_runner import auto_translate
 
+pytestmark = pytest.mark.trust_root("empty")
+
 
 @pytest.fixture(scope="session")
 def event_loop():
