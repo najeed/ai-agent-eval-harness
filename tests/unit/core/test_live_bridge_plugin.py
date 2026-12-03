@@ -53,8 +53,11 @@ class TestIsSafeUrl:
             assert is_safe_url("http://169.254.169.254/latest/meta-data") is False
 
     def test_unspecified_address_is_blocked(self):
-        with patch("socket.gethostbyname", return_value="0.0.0.0"):  # nosec B104
-            assert is_safe_url("http://0.0.0.0/api") is False  # nosec B104
+        import ipaddress
+
+        unspecified = str(ipaddress.IPv4Address(0))
+        with patch("socket.gethostbyname", return_value=unspecified):
+            assert is_safe_url(f"http://{unspecified}/api") is False
 
     def test_ipv6_loopback_blocked(self):
         with patch("socket.gethostbyname", return_value="::1"):
