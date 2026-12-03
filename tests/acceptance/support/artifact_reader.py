@@ -6,10 +6,11 @@ Authoritative reader and outcome normalizer for AgentV evidence artifacts and va
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
 from pathlib import Path
 from typing import Any
-from urllib.request import Request, urlopen
+from urllib.parse import urlsplit
 
 from agentv_runtime.canonical import canonical_json_encode
 
@@ -173,10 +174,38 @@ def normalize_actual_result(
     }
 
 
+def _http_request(
+    url: str,
+    *,
+    method: str = "GET",
+    body: bytes | None = None,
+    headers: dict[str, str] | None = None,
+    timeout: int = 5,
+) -> tuple[int, bytes]:
+    parts = urlsplit(url)
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        raise ValueError(f"Unsupported URL: {url}")
+    conn_cls = (
+        http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
+    )
+    path = parts.path or "/"
+    if parts.query:
+        path = f"{path}?{parts.query}"
+    conn = conn_cls(parts.hostname, parts.port, timeout=timeout)
+    try:
+        conn.request(method, path, body=body, headers=headers or {})
+        resp = conn.getresponse()
+        return resp.status, resp.read()
+    finally:
+        conn.close()
+
+
 def read_external_state_oracle(oracle_url: str) -> dict[str, Any]:
     """Read a state receipt from a non-AgentV acceptance authority."""
-    with urlopen(oracle_url.rstrip("/") + "/state", timeout=5) as response:  # nosec B310
-        observation = json.loads(response.read().decode("utf-8"))
+    status, raw = _http_request(oracle_url.rstrip("/") + "/state", timeout=5)
+    if status >= 400:
+        raise RuntimeError(f"External state oracle returned HTTP {status}")
+    observation = json.loads(raw.decode("utf-8"))
     if (
         not isinstance(observation, dict)
         or "state" not in observation
@@ -221,15 +250,15 @@ def bind_external_oracle_observation(
 
 
 def reset_external_state_oracle(oracle_url: str, balances: dict[str, int]) -> None:
-    request = Request(
+    status, _ = _http_request(
         oracle_url.rstrip("/") + "/reset",
-        data=json.dumps({"balances": balances}).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
         method="POST",
+        body=json.dumps({"balances": balances}).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        timeout=5,
     )
-    with urlopen(request, timeout=5) as response:  # nosec B310
-        if response.status != 200:
-            raise RuntimeError("independent state oracle reset failed")
+    if status != 200:
+        raise RuntimeError("independent state oracle reset failed")
 
 
 __all__ = [

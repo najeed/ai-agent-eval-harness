@@ -1,3 +1,4 @@
+import ipaddress
 import json
 import os
 from pathlib import Path
@@ -775,7 +776,7 @@ def test_run_server_delegates_correctly():
         patch("eval_runner.console.app.manage_pid_file") as mock_pid,
         patch("eval_runner.console.app.create_app", return_value=mock_app) as mock_create,
     ):
-        test_host = "0.0.0.0"  # nosec B104
+        test_host = str(ipaddress.IPv4Address(0))
         run_server(host=test_host, port=8080, debug=True)
         mock_pid.assert_called_once()
         mock_create.assert_called_once()

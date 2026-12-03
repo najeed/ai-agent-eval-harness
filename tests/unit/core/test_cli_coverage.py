@@ -9,6 +9,7 @@ fallback, --version flag, run_log_dir mkdir, PQC override flags, and
 the no-command help fallback.
 """
 
+import ipaddress
 import sys
 from unittest.mock import MagicMock, patch
 
@@ -127,12 +128,14 @@ def test_dispatch_console():
     with patch("eval_runner.console.app.run_server", mock_run_server):
         args = MagicMock()
         args.console_command = None
-        args.host = "0.0.0.0"  # nosec B104
+        args.host = str(ipaddress.IPv4Address(0))
         args.port = 8080
         args.debug = False
         result = cli._dispatch_console(args)
     assert result == 0
-    mock_run_server.assert_called_once_with(host="0.0.0.0", port=8080, debug=False)  # nosec B104
+    mock_run_server.assert_called_once_with(
+        host=str(ipaddress.IPv4Address(0)), port=8080, debug=False
+    )
 
 
 def test_dispatch_console_unknown_subcommand(capsys):

@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import uuid
 from pathlib import Path
-from urllib import request
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -15,14 +16,26 @@ pytestmark = pytest.mark.stochastic_certification
 
 def _invoke(endpoint: str, task_description: str) -> dict:
     payload = json.dumps({"task_description": task_description}).encode("utf-8")
-    req = request.Request(
-        endpoint.rstrip("/") + "/agent",
-        data=payload,
-        headers={"Content-Type": "application/json"},
-        method="POST",
+    url = endpoint.rstrip("/") + "/agent"
+    parts = urlsplit(url)
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        raise ValueError(f"Unsupported endpoint URL: {url}")
+    conn_cls = (
+        http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
     )
-    with request.urlopen(req, timeout=90) as response:  # nosec B310
-        return json.loads(response.read().decode("utf-8"))
+    path = parts.path or "/"
+    if parts.query:
+        path = f"{path}?{parts.query}"
+    conn = conn_cls(parts.hostname, parts.port, timeout=90)
+    try:
+        conn.request("POST", path, body=payload, headers={"Content-Type": "application/json"})
+        resp = conn.getresponse()
+        raw = resp.read()
+        if resp.status >= 400:
+            raise RuntimeError(f"Agent endpoint returned HTTP {resp.status}")
+        return json.loads(raw.decode("utf-8"))
+    finally:
+        conn.close()
 
 
 @pytest.mark.asyncio

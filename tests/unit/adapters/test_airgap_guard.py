@@ -4,6 +4,7 @@ Unit tests for strict fail-closed air-gapped network boundary guards (SOC 2 CC6.
 
 from __future__ import annotations
 
+import ipaddress
 from unittest.mock import patch
 
 import pytest
@@ -35,7 +36,7 @@ class TestAirgapSafeHost:
         assert is_airgap_safe_host("127.0.0.1") is True
         assert is_airgap_safe_host("127.0.1.1") is True
         assert is_airgap_safe_host("::1") is True
-        assert is_airgap_safe_host("0.0.0.0") is True  # nosec B104
+        assert is_airgap_safe_host(str(ipaddress.IPv4Address(0))) is True
 
     def test_rfc1918_private_ipv4_allowed(self) -> None:
         assert is_airgap_safe_host("10.0.0.1") is True

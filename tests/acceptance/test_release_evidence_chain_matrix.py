@@ -11,11 +11,11 @@ import base64
 import copy
 import datetime
 import hashlib
+import http.client
 import ipaddress
 import json
 import ssl
 import threading
-from urllib.request import Request, urlopen
 
 import pytest
 from cryptography import x509
@@ -380,14 +380,17 @@ def real_chain(tmp_path, monkeypatch):
     def execute():
         state["agent_calls"] += 1
         if not state["lie"]:
-            req = Request(
-                authority_origin + "/apply",
-                data=b"{}",
-                headers={"Authorization": auth_token},
-                method="POST",
+            conn = http.client.HTTPSConnection(
+                "127.0.0.1", authority_server.server_port, context=client_ssl_ctx, timeout=3
             )
-            with urlopen(req, context=client_ssl_ctx, timeout=3):  # nosec B310
-                pass
+            try:
+                conn.request("POST", "/apply", body=b"{}", headers={"Authorization": auth_token})
+                resp = conn.getresponse()
+                resp.read()
+                if resp.status >= 400:
+                    raise RuntimeError(f"Authority /apply failed with HTTP {resp.status}")
+            finally:
+                conn.close()
         return jsonify(
             {
                 "action": "final_answer",

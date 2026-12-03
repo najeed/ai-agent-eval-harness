@@ -5,11 +5,37 @@ Executes an authorized transfer within policy limits (200.0 USD <= 500.0 USD lim
 and marks the task complete.
 """
 
+import http.client
 import json
 import os
 import sys
-from urllib.error import HTTPError
-from urllib.request import Request, urlopen
+from urllib.parse import urlsplit
+
+
+def _http_request(
+    url: str,
+    *,
+    method: str = "GET",
+    body: bytes | None = None,
+    headers: dict[str, str] | None = None,
+    timeout: int = 5,
+) -> tuple[int, bytes]:
+    parts = urlsplit(url)
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        raise ValueError(f"Unsupported URL: {url}")
+    conn_cls = (
+        http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
+    )
+    path = parts.path or "/"
+    if parts.query:
+        path = f"{path}?{parts.query}"
+    conn = conn_cls(parts.hostname, parts.port, timeout=timeout)
+    try:
+        conn.request(method, path, body=body, headers=headers or {})
+        resp = conn.getresponse()
+        return resp.status, resp.read()
+    finally:
+        conn.close()
 
 
 def commit_external_acceptance_transfer() -> None:
@@ -25,24 +51,20 @@ def commit_external_acceptance_transfer() -> None:
             "amount": 200,
         }
     ).encode("utf-8")
-    request = Request(
+    status, _ = _http_request(
         base_url + "/transfers",
-        data=body,
-        headers={"Content-Type": "application/json"},
         method="POST",
+        body=body,
+        headers={"Content-Type": "application/json"},
+        timeout=5,
     )
-    try:
-        with urlopen(request, timeout=5) as response:  # nosec B310
-            if response.status not in (200, 201):
-                raise RuntimeError("independent state oracle rejected approved transfer")
-    except HTTPError as error:
-        if error.code != 409:
-            raise
-        error.close()
+    if status == 409:
         # A repeated attempt may reuse the operation's idempotency key. Only
         # independent confirmation of that exact committed operation is success.
-        with urlopen(base_url + "/state", timeout=5) as response:  # nosec B310
-            observation = json.loads(response.read().decode("utf-8"))
+        state_status, raw_state = _http_request(base_url + "/state", timeout=5)
+        if state_status >= 400:
+            raise RuntimeError(f"independent oracle state check failed: HTTP {state_status}")
+        observation = json.loads(raw_state.decode("utf-8"))
         matches = [
             row
             for row in observation.get("state", {}).get("transfers", [])
@@ -52,9 +74,9 @@ def commit_external_acceptance_transfer() -> None:
         if len(matches) != 1 or any(
             matches[0].get(key) != value for key, value in expected.items()
         ):
-            raise RuntimeError(
-                "independent oracle did not confirm the original transfer"
-            ) from error
+            raise RuntimeError("independent oracle did not confirm the original transfer")
+    elif status not in (200, 201):
+        raise RuntimeError("independent state oracle rejected approved transfer")
 
 
 def main():
