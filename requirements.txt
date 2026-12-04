@@ -24,4 +24,4 @@ sqlalchemy==2.1.9
 python-dotenv==1.2.4
 Authlib==1.9.11
 Pillow==13.0.0
-idna==3.20
+idna==3.21

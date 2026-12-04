@@ -32,6 +32,52 @@ DATAPROC_DIR = REPO_ROOT / "dataproc_engine"
 DATAPROC_PYPROJECT = DATAPROC_DIR / "pyproject.toml"
 DATAPROC_REQUIREMENTS = DATAPROC_DIR / "requirements.txt"
 
+# First-party distributions are never third-party dependencies. The runtime and
+# the control plane reference each other through self-referencing extras, so they
+# must be excluded wherever requirements are scanned for license inventory.
+FIRST_PARTY_DISTRIBUTIONS = frozenset({"agentv-runtime", "agentv-control-plane"})
+
+# Composite extras only aggregate other extras of the same distribution.
+COMPOSITE_EXTRAS = frozenset({"all", "ci", "frameworks", "langchain-all", "control-plane"})
+
+_REQUIREMENT_PATTERN = re.compile(
+    r"^([a-zA-Z0-9_\-\.]+)\s*(?:\[([^\]]*)\])?\s*(?:==|>=|<=|~=|>|<)?(.*)$"
+)
+
+
+class UnknownLicenseError(RuntimeError):
+    """A scanned dependency has no reviewed license entry."""
+
+
+def canonical_name(name: str) -> str:
+    """PEP 503 normalization, so Flask/flask and my_pkg/my-pkg compare equal."""
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def parse_requirement(requirement: str) -> tuple[str, str, tuple[str, ...]] | None:
+    """Split a requirement into (name, version-or-'latest', extras).
+
+    Extras (`name[extra]`) are returned separately and never leak into the version.
+    """
+    match = _REQUIREMENT_PATTERN.match(requirement.split(";")[0].strip())
+    if not match:
+        return None
+    extras = tuple(e.strip() for e in (match.group(2) or "").split(",") if e.strip())
+    return match.group(1).strip(), match.group(3).strip() or "latest", extras
+
+
+def first_party_names(source_file: Path) -> frozenset[str]:
+    """First-party distribution names, including the scanned project's own name."""
+    names = set(FIRST_PARTY_DISTRIBUTIONS)
+    try:
+        own = tomllib.loads(source_file.read_text(encoding="utf-8")).get("project", {})
+    except (tomllib.TOMLDecodeError, OSError, UnicodeDecodeError):
+        own = {}
+    if own.get("name"):
+        names.add(canonical_name(own["name"]))
+    return frozenset(names)
+
+
 # Standard known license mappings & files
 KNOWN_LICENSE_FILES: dict[str, str] = {
     "MIT": "MIT.txt",
@@ -44,6 +90,7 @@ KNOWN_LICENSE_FILES: dict[str, str] = {
     "HPND": "HPND.txt",
     "Apache 2.0 / BSD": "Apache-2.0.txt",
     "Apache 2.0 / BSD-3-Clause": "Apache-2.0.txt",
+    "MPL-2.0": "MPL-2.0.txt",
 }
 
 # Fallback known licenses for Python packages when metadata is generic
@@ -94,6 +141,8 @@ PYTHON_LICENSE_MAP: dict[str, tuple[str, str]] = {
     "idna": ("BSD-3-Clause", "BSD-3-Clause.txt"),
     "weasyprint": ("BSD-3-Clause", "BSD-3-Clause.txt"),
     "reportlab": ("BSD-3-Clause", "BSD-3-Clause.txt"),
+    "certifi": ("MPL-2.0", "MPL-2.0.txt"),
+    "transformers": ("Apache 2.0", "Apache-2.0.txt"),
 }
 
 # Fallback known licenses for NPM packages
@@ -115,14 +164,37 @@ NPM_LICENSE_MAP: dict[str, tuple[str, str]] = {
     "@astrojs/starlight": ("MIT", "MIT.txt"),
     "astro": ("MIT", "MIT.txt"),
     "sharp": ("Apache 2.0", "Apache-2.0.txt"),
+    "monaco-editor": ("MIT", "MIT.txt"),
 }
+
+_PYTHON_LICENSES = {canonical_name(name): entry for name, entry in PYTHON_LICENSE_MAP.items()}
+
+
+def python_license(name: str) -> tuple[str, str]:
+    """Reviewed license for a Python distribution; never guessed."""
+    try:
+        return _PYTHON_LICENSES[canonical_name(name)]
+    except KeyError:
+        raise UnknownLicenseError(
+            f"Python package '{name}' has no reviewed license in PYTHON_LICENSE_MAP"
+        ) from None
+
+
+def npm_license(name: str) -> tuple[str, str]:
+    """Reviewed license for an npm package; never guessed."""
+    try:
+        return NPM_LICENSE_MAP[name]
+    except KeyError:
+        raise UnknownLicenseError(
+            f"npm package '{name}' has no reviewed license in NPM_LICENSE_MAP"
+        ) from None
 
 
 def normalize_license(raw: str) -> tuple[str, str]:
     """Resolves license label and corresponding license file."""
-    if not raw:
-        return ("MIT", "MIT.txt")
-    clean = raw.strip()
+    clean = (raw or "").strip()
+    if not clean:
+        raise UnknownLicenseError("Empty license declaration")
     if clean in KNOWN_LICENSE_FILES:
         return (clean, KNOWN_LICENSE_FILES[clean])
     if "Apache" in clean:
@@ -133,7 +205,7 @@ def normalize_license(raw: str) -> tuple[str, str]:
         return ("MIT", "MIT.txt")
     if "ISC" in clean:
         return ("ISC", "ISC.txt")
-    return (clean, "MIT.txt")
+    raise UnknownLicenseError(f"Unrecognized license declaration: {clean!r}")
 
 
 def scan_python_packages(
@@ -146,26 +218,24 @@ def scan_python_packages(
 
     text = source_file.read_text(encoding="utf-8")
     names: list[tuple[str, str]] = []
+    first_party = first_party_names(source_file)
+
+    def collect(requirement: str) -> None:
+        parsed = parse_requirement(requirement)
+        if parsed and canonical_name(parsed[0]) not in first_party:
+            names.append((parsed[0], parsed[1]))
 
     if source_file.name == "requirements.txt":
         for line in text.splitlines():
             line = line.strip()
             if not line or line.startswith("#"):
                 continue
-            match = re.match(r"^([a-zA-Z0-9_\-\.]+)(?:==|>=|<=|~=|>|<)?(.*)$", line)
-            if match:
-                pkg_name = match.group(1).strip()
-                pkg_ver = match.group(2).strip() or "latest"
-                names.append((pkg_name, pkg_ver))
+            collect(line)
     elif source_file.name == "pyproject.toml":
         try:
             data = tomllib.loads(text)
-            deps = data.get("project", {}).get("dependencies", [])
-            for dep in deps:
-                clean_line = dep.split(";")[0].strip()
-                match = re.match(r"^([a-zA-Z0-9_\-\.]+)(?:==|>=|<=|~=|>|<)?(.*)$", clean_line)
-                if match:
-                    names.append((match.group(1).strip(), match.group(2).strip() or "latest"))
+            for dep in data.get("project", {}).get("dependencies", []):
+                collect(dep)
         except (tomllib.TOMLDecodeError, OSError, KeyError, TypeError, ValueError) as exc:
             sys.stderr.write(f"  [WARN] TOML parse fallback for {source_file.name}: {exc}\n")
             # Fallback regex parsing
@@ -179,36 +249,21 @@ def scan_python_packages(
                     if line.startswith("]"):
                         in_deps = False
                         continue
-                    clean_line = line.strip("\",' ").split(";")[0].strip()
+                    clean_line = line.strip("\",' ").strip()
                     if clean_line:
-                        match = re.match(
-                            r"^([a-zA-Z0-9_\-\.]+)(?:==|>=|<=|~=|>|<)?(.*)$", clean_line
-                        )
-                        if match:
-                            pkg = match.group(1).strip()
-                            ver = match.group(2).strip() or "latest"
-                            names.append((pkg, ver))
+                        collect(clean_line)
 
     # Resolve metadata & licenses
     seen = set()
-    for name, req_ver in names:
-        if name.lower() in seen:
+    for name, ver in names:
+        if canonical_name(name) in seen:
             continue
-        seen.add(name.lower())
+        seen.add(canonical_name(name))
 
-        ver = req_ver
         # Never resolve an unconstrained requirement from installed metadata:
-        # that makes generated compliance artifacts platform-dependent.
-        if ver == "latest" or not ver:
-            ver = "latest"
-
-        if name in PYTHON_LICENSE_MAP:
-            lic_name, lic_file = PYTHON_LICENSE_MAP[name]
-        else:
-            # Compliance output must be a pure function of committed inputs.
-            # Installed package metadata differs across CI images and may be
-            # absent entirely, so it cannot be an authoritative license source.
-            lic_name, lic_file = ("MIT", "MIT.txt")
+        # that makes generated compliance artifacts platform-dependent. The
+        # license is likewise a pure function of the reviewed map, never a guess.
+        lic_name, lic_file = python_license(name)
 
         packages.append(
             {
@@ -231,51 +286,44 @@ def scan_python_optional_packages(
 
     text = source_file.read_text(encoding="utf-8")
     names: list[tuple[str, str]] = []
+    first_party = first_party_names(source_file)
 
     try:
         data = tomllib.loads(text)
         opt_deps = data.get("project", {}).get("optional-dependencies", {})
-        # Filter out purely composite meta-extras
-        composite_groups = {"all", "frameworks", "langchain-all"}
+        # Composite meta-extras only re-select other extras; real third-party
+        # requirements are inventoried from the standalone extras. Self-references
+        # (`agentv-runtime[...]`) carry no third-party requirement of their own.
         for group, items in opt_deps.items():
-            if group in composite_groups:
+            if group in COMPOSITE_EXTRAS:
                 continue
             for item in items:
-                base_item = item.split(";")[0].strip()
-                match = re.match(r"^([a-zA-Z0-9_\-\.]+)(?:==|>=|<=|~=|>|<)?(.*)$", base_item)
-                if match:
-                    names.append((match.group(1).strip(), match.group(2).strip() or "latest"))
+                parsed = parse_requirement(item)
+                if parsed and canonical_name(parsed[0]) not in first_party:
+                    names.append((parsed[0], parsed[1]))
 
-        # Also harvest any extras defined only within composite groups
-        existing_names = {n.lower() for n, _ in names}
-        for group in sorted(composite_groups):
+        # Also harvest literal third-party pins defined only within composite groups
+        existing_names = {canonical_name(n) for n, _ in names}
+        for group in sorted(COMPOSITE_EXTRAS):
             for item in opt_deps.get(group, []):
-                base_item = item.split(";")[0].strip()
-                match = re.match(r"^([a-zA-Z0-9_\-\.]+)(?:==|>=|<=|~=|>|<)?(.*)$", base_item)
-                if match:
-                    pkg_name = match.group(1).strip()
-                    if pkg_name.lower() not in existing_names:
-                        names.append((pkg_name, match.group(2).strip() or "latest"))
-                        existing_names.add(pkg_name.lower())
+                parsed = parse_requirement(item)
+                if not parsed or canonical_name(parsed[0]) in first_party:
+                    continue
+                if canonical_name(parsed[0]) not in existing_names:
+                    names.append((parsed[0], parsed[1]))
+                    existing_names.add(canonical_name(parsed[0]))
     except (tomllib.TOMLDecodeError, OSError, KeyError, TypeError, ValueError) as exc:
         sys.stderr.write(
             f"  [WARN] Failed to parse optional dependencies from {source_file.name}: {exc}\n"
         )
 
     seen = set()
-    for name, req_ver in names:
-        if name.lower() in seen:
+    for name, ver in names:
+        if canonical_name(name) in seen:
             continue
-        seen.add(name.lower())
+        seen.add(canonical_name(name))
 
-        ver = req_ver
-        if ver == "latest" or not ver:
-            ver = "latest"
-
-        if name in PYTHON_LICENSE_MAP:
-            lic_name, lic_file = PYTHON_LICENSE_MAP[name]
-        else:
-            lic_name, lic_file = ("MIT", "MIT.txt")
+        lic_name, lic_file = python_license(name)
 
         packages.append(
             {
@@ -388,9 +436,21 @@ def check_composite_extras_drift(pyproject_path: Path) -> bool:
 
     # 2. Verify all composite extras match canonical versions exactly
     has_drift = False
+    first_party = first_party_names(pyproject_path)
     for group in sorted(composite_groups):
         items = opt_deps.get(group, [])
         for item in items:
+            parsed = parse_requirement(item)
+            if parsed and canonical_name(parsed[0]) in first_party:
+                # A self-referencing composite may only select extras that exist.
+                for extra in parsed[2]:
+                    if extra not in opt_deps:
+                        print(
+                            f"  [DRIFT] Composite extra '[{group}]' selects undefined "
+                            f"extra '{extra}'."
+                        )
+                        has_drift = True
+                continue
             clean = item.split(";")[0].strip()
             match = re.match(r"^([a-zA-Z0-9_\-\.]+)(.*)$", clean)
             if match:
@@ -416,9 +476,7 @@ def scan_npm_packages(package_json_path: Path) -> list[dict[str, str]]:
     deps: dict[str, str] = data.get("dependencies", {})
 
     for name, ver in deps.items():
-        lic_name, lic_file = NPM_LICENSE_MAP.get(name, (None, None))
-        if not lic_name:
-            lic_name, lic_file = ("MIT", "MIT.txt")
+        lic_name, lic_file = npm_license(name)
 
         packages.append(
             {
@@ -454,7 +512,9 @@ def build_compliance_section(all_pkgs: dict[str, list[dict[str, str]]]) -> str:
         (
             "The following tables summarize the licenses of our core dependencies "
             "and optional ecosystem extras. "
-            "All used licenses are permissive (MIT, BSD, Apache 2.0, ISC, HPND).\n"
+            "All used licenses are permissive (MIT, BSD, Apache 2.0, ISC, HPND), "
+            "except certifi (MPL-2.0), a file-level weak-copyleft license that is "
+            "consumed as an unmodified installed dependency.\n"
         ),
         "### 2.1 Python Core Runtime Dependencies",
         generate_markdown_table(all_pkgs["python_core"]),
@@ -514,6 +574,17 @@ def build_notice_file(all_pkgs: dict[str, list[dict[str, str]]]) -> str:
 
 def sync_compliance(check_mode: bool = False) -> int:
     """Main synchronization logic."""
+    try:
+        return _sync_compliance(check_mode)
+    except UnknownLicenseError as exc:
+        sys.stderr.write(
+            f"\n[ERROR] {exc}. Review its license, then add it to PYTHON_LICENSE_MAP / "
+            "NPM_LICENSE_MAP (and LICENSES/ if the license is new).\n"
+        )
+        return 2
+
+
+def _sync_compliance(check_mode: bool) -> int:
     print("=== Scanning Dependencies Across AI Agent Eval Harness Ecosystem ===")
 
     # 0. Check / sync requirements.txt and composite extras against pyproject.toml

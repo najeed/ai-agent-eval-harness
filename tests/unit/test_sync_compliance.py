@@ -5,8 +5,11 @@ Unit tests for the automated dependency compliance synchronization tool.
 import pytest
 
 from tools.ci.sync_compliance import (
+    UnknownLicenseError,
+    check_composite_extras_drift,
     check_or_sync_requirements,
     normalize_license,
+    python_license,
     scan_npm_packages,
     scan_python_optional_packages,
     scan_python_packages,
@@ -122,3 +125,87 @@ def test_scan_npm_packages_json(tmp_path):
 def test_sync_compliance_check_mode():
     res = sync_compliance(check_mode=True)
     assert res == 0
+
+
+SELF_REFERENCING_PYPROJECT = """
+[project]
+name = "agentv-runtime"
+dependencies = [
+    "click==8.3.2",
+    "uvicorn[standard]>=0.55.0",
+]
+
+[project.optional-dependencies]
+control-plane = ["agentv-control-plane"]
+provider-gemini = ["google-genai==3.7.0"]
+nlp = ["transformers==5.25.1"]
+all = ["agentv-runtime[provider-gemini,nlp]"]
+"""
+
+
+def test_self_referencing_extras_are_not_inventoried(tmp_path):
+    p = tmp_path / "pyproject.toml"
+    p.write_text(SELF_REFERENCING_PYPROJECT, encoding="utf-8")
+    optional = {x["name"]: x for x in scan_python_optional_packages(p)}
+    assert set(optional) == {"google-genai", "transformers"}
+    assert optional["transformers"]["version"] == "5.25.1"
+
+
+def test_extras_never_leak_into_the_version(tmp_path):
+    p = tmp_path / "pyproject.toml"
+    p.write_text(SELF_REFERENCING_PYPROJECT.replace("uvicorn", "pydantic"), encoding="utf-8")
+    core = {x["name"]: x["version"] for x in scan_python_packages(p)}
+    assert core["pydantic"] == "0.55.0"
+
+
+@pytest.mark.parametrize("name", ["agentv-control-plane", "AgentV_Control_Plane", "agentv-runtime"])
+def test_first_party_distributions_are_excluded_from_core_scan(tmp_path, name):
+    p = tmp_path / "pyproject.toml"
+    p.write_text(
+        f'[project]\nname = "other"\ndependencies = ["{name}", "click==8.3.2"]\n', encoding="utf-8"
+    )
+    assert [x["name"] for x in scan_python_packages(p)] == ["click"]
+
+
+def test_unknown_python_package_fails_closed(tmp_path):
+    p = tmp_path / "pyproject.toml"
+    p.write_text(
+        '[project]\nname = "x"\ndependencies = ["unreviewed-pkg==1.0"]\n', encoding="utf-8"
+    )
+    with pytest.raises(UnknownLicenseError, match="unreviewed-pkg"):
+        scan_python_packages(p)
+    p.write_text(
+        '[project.optional-dependencies]\nextra = ["unreviewed-pkg==1.0"]\n', encoding="utf-8"
+    )
+    with pytest.raises(UnknownLicenseError, match="unreviewed-pkg"):
+        scan_python_optional_packages(p)
+
+
+def test_unknown_npm_package_fails_closed(tmp_path):
+    p = tmp_path / "package.json"
+    p.write_text('{"dependencies": {"unreviewed-pkg": "^1.0.0"}}', encoding="utf-8")
+    with pytest.raises(UnknownLicenseError, match="unreviewed-pkg"):
+        scan_npm_packages(p)
+
+
+@pytest.mark.parametrize("raw", ["", "   ", "Proprietary-EULA"])
+def test_unrecognized_license_declarations_fail_closed(raw):
+    with pytest.raises(UnknownLicenseError):
+        normalize_license(raw)
+
+
+def test_license_lookup_is_case_and_separator_insensitive():
+    assert python_license("flask")[0] == python_license("Flask")[0] == "BSD-3-Clause"
+    assert python_license("certifi") == ("MPL-2.0", "MPL-2.0.txt")
+
+
+def test_composite_extras_must_select_defined_extras(tmp_path, capsys):
+    p = tmp_path / "pyproject.toml"
+    p.write_text(SELF_REFERENCING_PYPROJECT, encoding="utf-8")
+    assert check_composite_extras_drift(p) is False
+    p.write_text(
+        SELF_REFERENCING_PYPROJECT.replace("provider-gemini,nlp", "provider-gemini,typo"),
+        encoding="utf-8",
+    )
+    assert check_composite_extras_drift(p) is True
+    assert "undefined extra 'typo'" in capsys.readouterr().out

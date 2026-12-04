@@ -11,7 +11,7 @@ This product includes software developed by the following third-party projects:
 - aiohttp (Apache 2.0)
 - astro (MIT)
 - Authlib (BSD-3-Clause)
-- certifi (MIT)
+- certifi (MPL-2.0)
 - click (BSD-3-Clause)
 - cmdk (MIT)
 - cryptography (Apache 2.0 / BSD)

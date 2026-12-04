@@ -11,19 +11,19 @@ This document outlines the license obligations and compliance steps for the Agen
 The AgentV Verification Runtime is distributed under the **Apache License 2.0**. See the [LICENSE](LICENSE) file in the root directory for details.
 
 ## 2. Third-Party Dependency Licenses
-The following tables summarize the licenses of our core dependencies and optional ecosystem extras. All used licenses are permissive (MIT, BSD, Apache 2.0, ISC, HPND).
+The following tables summarize the licenses of our core dependencies and optional ecosystem extras. All used licenses are permissive (MIT, BSD, Apache 2.0, ISC, HPND), except certifi (MPL-2.0), a file-level weak-copyleft license that is consumed as an unmodified installed dependency.
 
 ### 2.1 Python Core Runtime Dependencies
 | Package | Version | License | License File |
 | :--- | :--- | :--- | :--- |
 | **aiohttp** | 3.14.5 | Apache 2.0 | [Apache-2.0.txt](LICENSES/Apache-2.0.txt) |
 | **Authlib** | 1.9.11 | BSD-3-Clause | [BSD-3-Clause.txt](LICENSES/BSD-3-Clause.txt) |
-| **certifi** | 2026.11.20 | MIT | [MIT.txt](LICENSES/MIT.txt) |
+| **certifi** | 2026.11.20 | MPL-2.0 | [MPL-2.0.txt](LICENSES/MPL-2.0.txt) |
 | **cryptography** | 50,<51 | Apache 2.0 / BSD | [Apache-2.0.txt](LICENSES/Apache-2.0.txt) |
 | **Flask** | 3.1.3 | BSD-3-Clause | [BSD-3-Clause.txt](LICENSES/BSD-3-Clause.txt) |
 | **flask-cors** | 6.0.5 | MIT | [MIT.txt](LICENSES/MIT.txt) |
 | **httpx** | 0.29.0 | BSD-3-Clause | [BSD-3-Clause.txt](LICENSES/BSD-3-Clause.txt) |
-| **idna** | 3.20 | BSD-3-Clause | [BSD-3-Clause.txt](LICENSES/BSD-3-Clause.txt) |
+| **idna** | 3.21 | BSD-3-Clause | [BSD-3-Clause.txt](LICENSES/BSD-3-Clause.txt) |
 | **jsonschema** | 4.26.0 | MIT | [MIT.txt](LICENSES/MIT.txt) |
 | **numpy** | 2.4.6,<2.5.0 | BSD-3-Clause | [BSD-3-Clause.txt](LICENSES/BSD-3-Clause.txt) |
 | **opentelemetry-api** | 1.45.3 | Apache 2.0 | [Apache-2.0.txt](LICENSES/Apache-2.0.txt) |
@@ -87,20 +87,20 @@ The following tables summarize the licenses of our core dependencies and optiona
 | **GitPython** | 3.2.1 | BSD-3-Clause | [BSD-3-Clause.txt](LICENSES/BSD-3-Clause.txt) |
 | **google-genai** | 3.6.1 | Apache 2.0 | [Apache-2.0.txt](LICENSES/Apache-2.0.txt) |
 | **langchain** | 1.5.2 | MIT | [MIT.txt](LICENSES/MIT.txt) |
-| **langchain-anthropic** | 1.7.13 | MIT | [MIT.txt](LICENSES/MIT.txt) |
-| **langchain-core** | 1.8.5 | MIT | [MIT.txt](LICENSES/MIT.txt) |
+| **langchain-anthropic** | 1.8.0 | MIT | [MIT.txt](LICENSES/MIT.txt) |
+| **langchain-core** | 1.9.0 | MIT | [MIT.txt](LICENSES/MIT.txt) |
 | **langchain-google-genai** | 4.5.4 | Apache 2.0 | [Apache-2.0.txt](LICENSES/Apache-2.0.txt) |
 | **langchain-ollama** | 1.2.0 | MIT | [MIT.txt](LICENSES/MIT.txt) |
-| **langchain-openai** | 1.8.5 | MIT | [MIT.txt](LICENSES/MIT.txt) |
+| **langchain-openai** | 1.8.6 | MIT | [MIT.txt](LICENSES/MIT.txt) |
 | **langgraph** | 1.2.25 | MIT | [MIT.txt](LICENSES/MIT.txt) |
 | **langserve** | 0.3.3 | MIT | [MIT.txt](LICENSES/MIT.txt) |
-| **langsmith** | 0.16.6 | MIT | [MIT.txt](LICENSES/MIT.txt) |
+| **langsmith** | 0.16.7 | MIT | [MIT.txt](LICENSES/MIT.txt) |
 | **lxml** | 6.2.1 | BSD-3-Clause | [BSD-3-Clause.txt](LICENSES/BSD-3-Clause.txt) |
 | **pypdf** | 7.2.0 | BSD-3-Clause | [BSD-3-Clause.txt](LICENSES/BSD-3-Clause.txt) |
 | **python-docx** | 1.2.0 | MIT | [MIT.txt](LICENSES/MIT.txt) |
 | **reportlab** | 5.1.3 | BSD-3-Clause | [BSD-3-Clause.txt](LICENSES/BSD-3-Clause.txt) |
 | **sentence-transformers** | 6.3.0 | Apache 2.0 | [Apache-2.0.txt](LICENSES/Apache-2.0.txt) |
-| **transformers** | 5.25.1 | MIT | [MIT.txt](LICENSES/MIT.txt) |
+| **transformers** | 5.26.0 | Apache 2.0 | [Apache-2.0.txt](LICENSES/Apache-2.0.txt) |
 | **weasyprint** | 70.0 | BSD-3-Clause | [BSD-3-Clause.txt](LICENSES/BSD-3-Clause.txt) |
 
 ## 3. Obligations & Compliance Steps
