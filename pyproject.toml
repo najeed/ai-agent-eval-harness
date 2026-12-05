@@ -32,7 +32,7 @@ dependencies = [
     "opentelemetry-sdk==1.45.3",
     "psutil==7.2.2",
     "httpx==0.29.0",
-    "sqlalchemy==2.1.9",
+    "sqlalchemy==2.1.10",
     "python-dotenv==1.2.4",
     "Authlib==1.9.11",
     "Pillow==13.0.0",
@@ -49,7 +49,7 @@ provider-gemini = [
 # 2. Framework Environments (Evaluated and verified agent architectures)
 framework-langchain = [
     "langchain==1.5.2",
-    "langchain-core>=1.9.0",
+    "langchain-core>=1.9.1",
 ]
 framework-langserve = [
     "langserve>=0.3.3",
@@ -66,10 +66,10 @@ framework-crewai = [
 
 # 3. Framework-to-Provider Integrations (LangChain Wrappers)
 langchain-openai = [
-    "langchain-openai==1.8.6",
+    "langchain-openai==1.8.7",
 ]
 langchain-anthropic = [
-    "langchain-anthropic>=1.8.0",
+    "langchain-anthropic>=1.9.0",
 ]
 langchain-gemini = [
     "langchain-google-genai>=4.5.4",
@@ -78,7 +78,7 @@ langchain-ollama = [
     "langchain-ollama>=1.2.0",
 ]
 langsmith = [
-    "langsmith==0.16.7",
+    "langsmith==0.16.8",
 ]
 
 # 4. Domain & Task Extras

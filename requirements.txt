@@ -20,7 +20,7 @@ opentelemetry-api==1.45.3
 opentelemetry-sdk==1.45.3
 psutil==7.2.2
 httpx==0.29.0
-sqlalchemy==2.1.9
+sqlalchemy==2.1.10
 python-dotenv==1.2.4
 Authlib==1.9.11
 Pillow==13.0.0
