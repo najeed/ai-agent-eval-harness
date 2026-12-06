@@ -78,7 +78,7 @@ langchain-ollama = [
     "langchain-ollama>=1.2.0",
 ]
 langsmith = [
-    "langsmith==0.16.8",
+    "langsmith==0.16.9",
 ]
 
 # 4. Domain & Task Extras
@@ -88,7 +88,7 @@ nlp = [
     "datasets==5.2.0",
 ]
 docs = [
-    "pypdf==7.2.0",
+    "pypdf==7.3.0",
     "python-docx==1.2.0",
     "lxml==6.2.1",
     "weasyprint>=70.0",
