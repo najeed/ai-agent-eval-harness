@@ -25,7 +25,7 @@ This document defines the formal repository security controls and branch protect
   - `CI / Lint & Type Check (flake8, black, isort, mypy)`
   - `CI / Unit & Integration Tests (pytest)`
   - `CI / Mutation Testing Sentinel (run_mutation_tests.py)`
-  - `CI / Security & Vulnerability Scan (Bandit, Safety)`
+  - `CI / Security & Vulnerability Scan (Bandit, pip-audit)`
 
 ### 2.4 Administrative Overrides & History Protection
 - [x] **Do not allow bypassing the above settings**: Enabled (Enforced for repository administrators)
