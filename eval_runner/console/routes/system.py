@@ -593,8 +593,13 @@ def _runtime_health() -> dict[str, Any]:
     # Run storage is provider-owned.  Console code must not probe LocalFile
     # internals because a production provider may be remote.
     try:
+        from agentv_runtime.interfaces import RunStore
+
         store = get_run_store()
-        store.list_runs(limit=1)
+        if isinstance(store, RunStore) or callable(getattr(type(store), "health_check", None)):
+            store.health_check()
+        else:
+            store.list_runs(limit=1)
         dependencies["run_vault"] = "HEALTHY"
         dependencies["run_store"] = "HEALTHY"
     except (OSError, RuntimeError, ValueError, TypeError, KeyError, AttributeError) as exc:  # noqa: BLE001

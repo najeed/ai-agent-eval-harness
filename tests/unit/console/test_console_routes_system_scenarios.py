@@ -597,6 +597,85 @@ def test_runtime_health_and_ollama_status_branches(client, monkeypatch, tmp_path
         assert res_unreachable.status_code == 200
         assert res_unreachable.get_json()["status"] == "UNREACHABLE"
 
+    # Runtime health uses RunStore.health_check() without unscoped list_runs()
+    from agentv_runtime.interfaces import RunStore
+
+    class ScopedRunStore(RunStore):
+        def __init__(self, *, healthy: bool) -> None:
+            self.healthy = healthy
+
+        def create_run(self, *args, **kwargs):
+            raise NotImplementedError
+
+        def reserve_submission(self, *args, **kwargs):
+            raise NotImplementedError
+
+        def get_submission(self, *args, **kwargs):
+            raise NotImplementedError
+
+        def transition_submission(self, *args, **kwargs):
+            raise NotImplementedError
+
+        def get_run(self, *args, **kwargs):
+            raise NotImplementedError
+
+        def get_manifest(self, *args, **kwargs):
+            raise NotImplementedError
+
+        def get_events(self, *args, **kwargs):
+            raise NotImplementedError
+
+        def get_trace_bytes(self, *args, **kwargs):
+            raise NotImplementedError
+
+        def update_run_status(self, *args, **kwargs):
+            raise NotImplementedError
+
+        def append_events(self, *args, **kwargs):
+            raise NotImplementedError
+
+        def save_run_manifest(self, *args, **kwargs):
+            raise NotImplementedError
+
+        def delete_run(self, *args, **kwargs):
+            raise NotImplementedError
+
+        def list_runs(self, *args, **kwargs):
+            raise ValueError(
+                "Run storage requires explicit organization, tenant, workspace, "
+                "and environment scope"
+            )
+
+        def search_runs(self, *args, **kwargs):
+            raise NotImplementedError
+
+        def stream_events(self, *args, **kwargs):
+            raise NotImplementedError
+
+        def health_check(self) -> None:
+            if not self.healthy:
+                raise RuntimeError("Database unreachable")
+
+    monkeypatch.setenv("FLIGHT_RECORDER_KEY_PATH", str(key_file))
+    with patch(
+        "eval_runner.console.routes.system.get_run_store",
+        return_value=ScopedRunStore(healthy=True),
+    ):
+        res_scoped_ok = client.get("/api/status")
+        assert res_scoped_ok.status_code == 200
+        assert res_scoped_ok.get_json()["dependencies"]["run_store"] == "HEALTHY"
+        assert res_scoped_ok.get_json()["dependencies"]["run_vault"] == "HEALTHY"
+
+    with patch(
+        "eval_runner.console.routes.system.get_run_store",
+        return_value=ScopedRunStore(healthy=False),
+    ):
+        res_scoped_fail = client.get("/api/status")
+        assert res_scoped_fail.status_code == 200
+        assert res_scoped_fail.get_json()["status"] == "UNREACHABLE"
+        assert res_scoped_fail.get_json()["dependencies"]["run_store"] == "FAILED"
+    monkeypatch.delenv("FLIGHT_RECORDER_KEY_PATH", raising=False)
+
     # Runtime health with scenario catalog failure
     with patch("pathlib.Path.mkdir", side_effect=PermissionError("Permission denied")):
         res_cat_fail = client.get("/api/status")

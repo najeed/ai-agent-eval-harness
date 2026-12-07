@@ -662,6 +662,15 @@ class RunStorageProvider(ABC):
         """
         raise NotImplementedError("Provider does not implement atomic certification commits")
 
+    def health_check(self) -> None:
+        """Verify backing run-store reachability without reading tenant data.
+
+        Providers that enforce tenant scope on ``list_runs`` must override this
+        with a scope-free connectivity probe (for example ``SELECT 1``).
+        Raises an exception if the backing store is unreachable or unusable.
+        """
+        self.list_runs(limit=1)
+
 
 RunStore = RunStorageProvider
 

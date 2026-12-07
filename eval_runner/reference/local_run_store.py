@@ -196,6 +196,18 @@ class LocalFileRunStore(RunStore):
     def base_dir(self) -> Path:
         return self.log_dir
 
+    def health_check(self) -> None:
+        """Verify the local run-vault directory is accessible without mutating it."""
+        log_dir = self.log_dir
+        if log_dir.exists():
+            if not log_dir.is_dir():
+                raise NotADirectoryError(f"Run log path is not a directory: {log_dir}")
+            next(log_dir.iterdir(), None)
+        else:
+            parent = log_dir.parent
+            if parent.exists() and not parent.is_dir():
+                raise NotADirectoryError(f"Run log parent path is not a directory: {parent}")
+
     def _get_run_vault(self, run_id: str, create: bool = False) -> Path:
         vault = SafeRunPathResolver.resolve_run_dir(self.log_dir, run_id, create=create)
         # Complete an interrupted certification before any read or competing
