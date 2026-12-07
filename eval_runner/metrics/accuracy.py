@@ -16,11 +16,14 @@ async def calculate_luna_judge_score(
     Defaults to Jaccard similarity if provider fails or no expected outcome is provided.
     """
     expected_outcome = criterion.get("expected_outcome", "")
+    require_provider = criterion.get("require_provider") is True
     if not expected_outcome:
+        if require_provider:
+            raise RuntimeError("Judge Execution Error: no expected outcome")
         return 1.0
 
     # Short-circuit for exact matches to avoid LLM variance/cost
-    if agent_summary.strip() == expected_outcome.strip():
+    if not require_provider and agent_summary.strip() == expected_outcome.strip():
         return 1.0
 
     try:
@@ -67,6 +70,23 @@ async def calculate_luna_judge_score(
             # Try to parse float with robustness for reasoning-heavy responses
             import re
 
+            if require_provider:
+                match = re.fullmatch(
+                    r"\s*(?:(?:score|result|rating):\s*)?"
+                    r"([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*",
+                    response_text,
+                    re.IGNORECASE,
+                )
+                if match is None:
+                    raise ValueError("Consensus judge must return one numeric score")
+                score = float(match.group(1))
+                import math
+
+                if not math.isfinite(score) or not 0 <= score <= 1:
+                    raise ValueError("Invalid provider score")
+                print(f"      [Metrics] [Luna-Judge] Provider score: {score:.2f}")
+                return score
+
             # Look for "Score: X" or just "X" at the end of the text
             score_match = re.search(
                 r"(?:score|result|rating):\s*([0-1]\.[0-9]+|1\.0|0|1)",
@@ -86,10 +106,14 @@ async def calculate_luna_judge_score(
             print(f"      [Metrics] [Luna-Judge] Provider score: {score:.2f}")
             return max(0.0, min(1.0, score))
         except ValueError:
+            if require_provider:
+                raise RuntimeError("Judge Execution Error: malformed provider score") from None
             print(f"      [Metrics] [Luna-Judge] Provider returned non-float: '{response_text}'")
     except Exception as e:
         logging.getLogger(__name__).debug("Failure in calculate_luna_judge_score", exc_info=True)
-        if isinstance(e, RuntimeError) and "Judge Configuration Error" in str(e):
+        if require_provider or (
+            isinstance(e, RuntimeError) and "Judge Configuration Error" in str(e)
+        ):
             raise e
         print(f"      [Metrics] [Luna-Judge] Evaluation failed: {e}")
 

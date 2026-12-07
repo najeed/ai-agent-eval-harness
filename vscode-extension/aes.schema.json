@@ -304,8 +304,56 @@
                         "judge_panel": {
                             "type": "array",
                             "items": {
-                                "type": "string"
-                            }
+                                "oneOf": [
+                                    {
+                                        "type": "string",
+                                        "minLength": 1
+                                    },
+                                    {
+                                        "type": "object",
+                                        "minProperties": 1,
+                                        "properties": {
+                                            "name": {
+                                                "type": "string"
+                                            },
+                                            "provider": {
+                                                "type": "string"
+                                            },
+                                            "model": {
+                                                "type": "string"
+                                            },
+                                            "judge_provider": {
+                                                "type": "string"
+                                            },
+                                            "judge_model": {
+                                                "type": "string"
+                                            },
+                                            "temperature": {
+                                                "type": "number"
+                                            },
+                                            "judge_temperature": {
+                                                "type": "number"
+                                            }
+                                        },
+                                        "additionalProperties": false
+                                    }
+                                ]
+                            },
+                            "minItems": 1
+                        },
+                        "requiredness": {
+                            "type": "string",
+                            "enum": [
+                                "required",
+                                "informational"
+                            ],
+                            "default": "required",
+                            "description": "Required consensus blocks acceptance unless evaluated, quorate and PASS. Informational consensus is recorded without blocking."
+                        },
+                        "ija_threshold": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
                         }
                     }
                 },

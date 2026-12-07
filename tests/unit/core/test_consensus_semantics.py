@@ -102,7 +102,9 @@ async def test_quorum_fail_is_loud_not_fallback(judge_env):
     )
     assert result["evaluated"] is False
     assert result["status"] == "NOT_EVALUATED"
+    assert result["quorum_satisfied"] is False
     assert result["reason"].startswith("Quorum not met: 1 judge(s) executed")
+    assert result["min_judges"] == 2
     unavailable = [v for v in result["votes"] if v["status"] == "UNAVAILABLE"]
     assert len(unavailable) == 2
 
@@ -122,6 +124,7 @@ async def test_ija_inconclusive_overrides_pass(judge_env):
     assert result["evaluated"] is True
     assert result["verdict"] == "PASS"  # majority still passes...
     assert result["status"] == "INCONCLUSIVE"  # ...but certification is withheld
+    assert result["ija_threshold"] == 0.9
     assert "human review" in result["reason"]
 
 
@@ -174,3 +177,17 @@ async def test_no_expected_message_never_judges(judge_env):
     result = await session._evaluate_consensus(_consensus_cfg(), HISTORY)
     assert result["evaluated"] is False
     assert result["reason"].startswith("No expected outcome available to judge")
+    assert result["quorum_satisfied"] is False
+
+
+@pytest.mark.parametrize("invalid", [float("nan"), float("inf"), True, "0.8", None, -0.1, 1.1])
+async def test_invalid_judge_scores_are_recorded_as_errors(judge_env, invalid):
+    judge_env["scores"] = [invalid, invalid]
+    result = await _bare_session()._evaluate_consensus(
+        _consensus_cfg(judges=("a", "b"), min_judges=2), HISTORY
+    )
+    assert result["evaluated"] is False
+    assert result["quorum_satisfied"] is False
+    assert result["status"] == "NOT_EVALUATED"
+    assert [vote["status"] for vote in result["votes"]] == ["ERROR", "ERROR"]
+    assert all(vote.get("error") for vote in result["votes"])

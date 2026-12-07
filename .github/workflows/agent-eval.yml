@@ -29,6 +29,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    env:
+      TRUST_ROOT: ${{ runner.temp }}/agentv-trust-root
     
     steps:
       - name: Checkout Code
@@ -51,6 +53,20 @@ jobs:
           pip install -e .
           pip install -r requirements.txt
 
+      - name: Provision Ephemeral CI Signing Keys
+        run: |
+          python -c "from eval_runner.identity import IdentityService; IdentityService._provision_local_identity('system_id')"
+
+      - name: Start Sample Agent Server
+        run: |
+          python sample_agent/agent_app.py > sample-agent.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            curl --silent -o /dev/null http://127.0.0.1:5001/execute_task && exit 0
+            sleep 1
+          done
+          cat sample-agent.log
+          exit 1
+
       - name: Validate AES Scenarios
         run: |
           agentv aes validate --path industries/telecom/scenarios/
@@ -65,9 +81,10 @@ jobs:
           GROK_API_KEY: ${{ secrets.GROK_API_KEY || '' }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY || '' }}
 
-      - name: Run Global Scenario Evaluation
+      - name: Run Sample-Agent Scenario Evaluation
         run: |
-          agentv evaluate --path scenarios/ --attempts 3
+          agentv evaluate --path scenarios/healthcare_refill_complex.aes.json --attempts 3
+          agentv evaluate --path scenarios/golden/golden_runtime_1_4.json --attempts 3
 
       - name: Upload Replay Traces
         uses: actions/upload-artifact@v4

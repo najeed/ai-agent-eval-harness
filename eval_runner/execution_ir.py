@@ -683,6 +683,22 @@ def compile_evaluation_plan(
                 eval_plan.oracles[oid] = compiled
                 eval_plan.node_oracles.setdefault(node_id, []).append(compiled)
 
+    from .consensus import CONSENSUS_ORACLE_ID, normalize_consensus
+
+    consensus = normalize_consensus(scenario.get("evaluation", {}))
+    if consensus is not None:
+        if CONSENSUS_ORACLE_ID in eval_plan.oracles:
+            raise PlanValidationError("Reserved consensus oracle ID already declared")
+        eval_plan.oracles[CONSENSUS_ORACLE_ID] = CompiledOracle(
+            oracle_id=CONSENSUS_ORACLE_ID,
+            scenario_node_id="workflow",
+            source_type="consensus",
+            resolver="consensus",
+            evidence_source="trace",
+            required=consensus["requiredness"] == "required",
+            requiredness=consensus["requiredness"].upper(),
+            definition=consensus,
+        )
     return eval_plan
 
 

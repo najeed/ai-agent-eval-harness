@@ -33,6 +33,7 @@ _DECLARED_OUTCOMES = frozenset(
         "ERROR",
         "NOT_APPLICABLE",
         "NOT_EVALUATED",
+        "INCONCLUSIVE",
         "UNOBSERVABLE",
     }
 )
@@ -332,7 +333,7 @@ def link_assertion(
             outcome_state = "SKIPPED"
         elif raw_upper in ("ERROR", "EXCEPTION"):
             outcome_state = "ERROR"
-        elif raw_upper in ("UNOBSERVABLE", "NOT_EVALUATED", "NOT_APPLICABLE"):
+        elif raw_upper in ("UNOBSERVABLE", "NOT_EVALUATED", "NOT_APPLICABLE", "INCONCLUSIVE"):
             outcome_state = raw_upper
         else:
             outcome_state = "UNKNOWN"

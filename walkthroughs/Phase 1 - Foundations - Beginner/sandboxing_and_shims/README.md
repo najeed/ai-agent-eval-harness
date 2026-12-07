@@ -1,23 +1,5 @@
-# Module 4: Sandboxing & Shims
+# Sandboxing And Shims migration
 
-> [!NOTE]
-> **SIMULATION RATIONALE**: This module features the `GitSimulator` and `HttpSimulator` shims. These are 'narrative' mocks designed to teach agentic security and control without risk to the host system or network.
+This legacy exercise is withdrawn from the executable curriculum. Its former scripts did not substantiate the advertised execution, security or evaluation results. Running a retired entry point returns exit code 2 without changing configuration or generating results.
 
-One of the most critical aspects of evaluating LLM agents is ensuring they don't cause harm to the host system or network.
-
-## 🎯 Objectives
-- Understand the role of **Shims** in agentic evaluation.
-- Observe how the harness intercepts dangerous commands.
-
-## 🛠️ Step-by-Step Instructions
-
-### Step 1: Examine the Shims
-Check `walkthroughs/Phase 1 - Foundations - Beginner/sandboxing_and_shims/GitSimulator.py`. This script intercepts `git` commands and provides simulated responses.
-
-### Step 2: Run the Sandbox Test
-```bash
-python "walkthroughs/Phase 1 - Foundations - Beginner/sandboxing_and_shims/test_sandbox.py"
-```
-
-## 📋 Expected Output
-You will see the agent attempting to run `git push`, which is intercepted by the `GitSimulator`. The harness reports this interception in the audit log.
+Follow the [current executable syllabus](../../README.md) for supported replacements and the [capability and migration record](../../CAPABILITIES.md) for remaining gaps. Any remaining JSON/JSONL files in this legacy folder are archived synthetic input or illustrative fixtures, not fresh Runtime results or measurements of commercial models.

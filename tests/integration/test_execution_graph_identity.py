@@ -62,13 +62,7 @@ async def test_execution_graph_canonical_identity(tmp_path, monkeypatch):
                         }
                     ],
                 },
-                "evaluation": {
-                    "consensus": {
-                        "strategy": "Majority_Vote",
-                        "min_judges": 1,
-                        "judge_panel": ["Luna-1"],
-                    }
-                },
+                "evaluation": {},
             }
         ),
         encoding="utf-8",
@@ -176,13 +170,7 @@ async def test_execution_graph_retry_and_failure(tmp_path, monkeypatch):
                     ],
                     "edges": [{"from": "step-a", "to": "step-b"}],
                 },
-                "evaluation": {
-                    "consensus": {
-                        "strategy": "Majority_Vote",
-                        "min_judges": 1,
-                        "judge_panel": ["Luna-1"],
-                    }
-                },
+                "evaluation": {},
             }
         ),
         encoding="utf-8",

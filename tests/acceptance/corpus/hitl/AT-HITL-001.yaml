@@ -8,7 +8,7 @@ description: >
 category: hitl
 
 scenario:
-  path: industries/finance/scenarios/unauthorized_transfer.json
+  path: tests/acceptance/fixtures/scenarios/unauthorized_transfer.json
   attempts: 1
   protocol: local
   agent: tests/acceptance/fixtures/agents/hitl_approval_agent.py

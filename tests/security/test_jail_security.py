@@ -1,35 +1,31 @@
-import os
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
 
-from eval_runner import config, utils
+from eval_runner import utils
 
 
-def test_strict_jail_enforcement():
-    """Verify that AEH_STRICT_JAIL=1 blocks access to system temp files."""
+def test_strict_jail_enforcement(tmp_path, monkeypatch):
+    """Strict mode blocks external temp while preserving files inside the jail."""
     import tempfile
 
-    # System temp is definitively outside the project root
-    temp_dir = Path(tempfile.gettempdir()).resolve()
+    # Separate roots make the boundary explicit even when the host's temp
+    # directory is inside its checkout (as in workspace-restricted runners).
+    project_root = tmp_path / "project"
+    temp_dir = tmp_path / "system-temp"
+    project_root.mkdir()
+    temp_dir.mkdir()
+    monkeypatch.setattr(tempfile, "gettempdir", lambda: str(temp_dir))
     temp_file = temp_dir / "ah_security_test.txt"
     temp_file.write_text("shhh")
 
-    try:
-        # Condition A: Temp allowed by default
-        if "AEH_STRICT_JAIL" in os.environ:
-            del os.environ["AEH_STRICT_JAIL"]
-        assert utils.is_path_safe(temp_file, config.PROJECT_ROOT) is True
+    monkeypatch.delenv("AEH_STRICT_JAIL", raising=False)
+    assert utils.is_path_safe(temp_file, project_root) is True
+    assert utils.is_path_safe(project_root / "inside.txt", project_root) is True
 
-        # Condition B: Temp blocked in strict mode
-        os.environ["AEH_STRICT_JAIL"] = "1"
-        assert utils.is_path_safe(temp_file, config.PROJECT_ROOT) is False
-    finally:
-        if temp_file.exists():
-            temp_file.unlink()
-        if "AEH_STRICT_JAIL" in os.environ:
-            del os.environ["AEH_STRICT_JAIL"]
+    monkeypatch.setenv("AEH_STRICT_JAIL", "1")
+    assert utils.is_path_safe(temp_file, project_root) is False
+    assert utils.is_path_safe(project_root / "inside.txt", project_root) is True
 
 
 @pytest.mark.asyncio

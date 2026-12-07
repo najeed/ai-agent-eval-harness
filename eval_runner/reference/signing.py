@@ -177,13 +177,15 @@ class NullSigningBackend(SigningBackend):
 class PQCSigningBackend(SigningBackend):
     """
     Post-Quantum Cryptography (PQC) signing backend using ML-DSA-65 (FIPS 204)
-    via IdentityService and Zero-Exposure Signing (ZES).
+    via IdentityService with an explicitly selected local or remote provider.
+    Local keys reside in the signing process; hardware isolation is not implied.
     """
 
     def can_sign(self) -> bool:
         from eval_runner.identity import IdentityService
 
-        return IdentityService.get_pqc_client() is not None
+        client = IdentityService.get_pqc_client()
+        return client is not None and bool(getattr(client, "can_sign", lambda: True)())
 
     def sign_payload(
         self, payload: bytes, key_identifier: str | Path | None = None, **kwargs: Any

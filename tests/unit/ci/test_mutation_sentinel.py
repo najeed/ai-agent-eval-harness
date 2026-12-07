@@ -1210,6 +1210,56 @@ def foo():
     assert not hasattr(dummy_mod, "injected_val")
 
 
+def test_class_transplant_preserves_super_and_restores_original_identity(tmp_path):
+    import importlib.util
+
+    sentinel = _load_sentinel_module()
+    source = """
+class Parent:
+    def __init__(self, value):
+        self.value = value
+    @classmethod
+    def label(cls):
+        return "parent"
+    @property
+    def description(self):
+        return "parent"
+
+class Child(Parent):
+    def __init__(self, value):
+        super().__init__(value + 1)
+    @classmethod
+    def label(cls):
+        return super().label() + " child"
+    @property
+    def description(self):
+        return super().description + " child"
+    @staticmethod
+    def owner():
+        return __class__
+"""
+    fixture_path = tmp_path / "class_cell_fixture.py"
+    fixture_path.write_text(source, encoding="utf-8")
+    spec = importlib.util.spec_from_file_location("class_cell_fixture", fixture_path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    imported_parent, imported_child = module.Parent, module.Child
+    for body, expected in [(source.replace("value + 1", "value + 2"), 5), (source, 4)]:
+        restore = sentinel.apply_mutant_to_module(module, body, "class_cell_fixture.py")
+        try:
+            assert module.Parent is imported_parent
+            assert module.Child is imported_child
+            assert imported_child(3).value == expected
+            assert imported_child.label() == "parent child"
+            assert imported_child(3).description == "parent child"
+            assert imported_child.owner() is imported_child
+        finally:
+            restore()
+        assert imported_child(3).value == 4
+        assert imported_child.owner() is imported_child
+
+
 def test_mutant_worker_pool_lifecycle(tmp_path):
     """MutantWorkerPool manages worker daemon lifecycle and executes test selections."""
     sentinel = _load_sentinel_module()
@@ -1267,3 +1317,28 @@ def test_mutant_worker_pool_timeout_rejuvenation():
         new_worker = pool._all_workers[1]
         assert new_worker is not old_worker
         assert new_worker.proc.poll() is None
+
+
+def test_worker_reuses_exception_classes_without_corrupting_control(tmp_path):
+    sentinel = _load_sentinel_module()
+    target = Path("eval_runner/verifier.py").resolve()
+    original = target.read_text(encoding="utf-8")
+    mutated = original.replace('"UnboundOracleTraceCarrier"', '"MutatedOracleTraceCarrier"')
+    assert mutated != original
+    selection = [
+        "tests/unit/core/test_oracle_carrier_reference_contract.py"
+        "::test_explicit_oracle_carrier_reference_requires_recorded_source",
+        *sentinel.FAST_PYTEST_FLAGS,
+        "-x",
+    ]
+    with sentinel.MutantWorkerPool(size=1) as pool:
+        for source, expected in ((original, 0), (mutated, 1), (original, 0)):
+            result = pool.evaluate(
+                target_file=target,
+                module_name="eval_runner.verifier",
+                source=source,
+                selection=selection,
+                timeout_seconds=60.0,
+            )
+            assert result.returncode == expected, result.stdout + result.stderr
+            assert "super(type, obj)" not in result.stdout

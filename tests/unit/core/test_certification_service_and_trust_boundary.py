@@ -522,6 +522,7 @@ def _seed_run(
     agent_id: str | None = None,
     model: str | None = None,
     extra_events: list[dict] | None = None,
+    execution_metadata: dict | None = None,
 ):
     """Publish a complete provider-owned evidence stream for one run."""
     req_oracles = required_oracles if required_oracles is not None else ["oracle-1"]
@@ -548,7 +549,11 @@ def _seed_run(
         scenario_hash=scenario_hash,
         # Bind identity before hashing/signing; typed manifests retain metadata,
         # while the provider/certificate projection also carries a top-level ID.
-        metadata={"required_oracle_ids": manifest_oracles, "run_id": run_id},
+        metadata={
+            "required_oracle_ids": manifest_oracles,
+            "run_id": run_id,
+            **(execution_metadata or {}),
+        },
         runtime_config={"required_oracle_ids": manifest_oracles, "execution_mode": mode},
     )
     provider.create_run(run_id, scenario["id"])

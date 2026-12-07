@@ -49,22 +49,18 @@ def test_load_scenario_by_id_alias(tmp_path, mock_catalog):
     mock_catalog.get_absolute_path.assert_called_once_with("my-alias")
 
 
-def test_load_scenario_by_relative_path_fallback(tmp_path, mock_catalog):
-    """Verify that load_scenario falls back to relative path if ID resolution fails."""
+def test_load_scenario_by_relative_path_fallback(tmp_path, mock_catalog, monkeypatch):
+    """Existing scenario files bypass alias lookup and catalog discovery."""
     scenario_path = tmp_path / "rel_scenario.json"
     scenario_data = get_minimal_scenario("rel-id")
     scenario_path.write_text(json.dumps(scenario_data))
 
-    # Mock catalog to NOT find the alias
-    mock_catalog.get_absolute_path.return_value = None
-
-    # Act
-    # We use str(scenario_path) to simulate a project-relative path that exists
-    loaded = loader.load_scenario(str(scenario_path))
+    monkeypatch.chdir(tmp_path)
+    loaded = loader.load_scenario(scenario_path.name)
 
     # Assert
     assert loaded["metadata"]["id"] == "rel-id"
-    mock_catalog.get_absolute_path.assert_called_once()
+    mock_catalog.get_absolute_path.assert_not_called()
 
 
 def test_load_scenario_not_found_error_message(mock_catalog):

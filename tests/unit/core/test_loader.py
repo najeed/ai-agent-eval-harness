@@ -13,7 +13,7 @@ from eval_runner import loader
 pytestmark = pytest.mark.trust_root("empty")
 
 
-def test_load_valid_scenario(tmp_path):
+def test_load_valid_scenario(tmp_path, monkeypatch):
     """Test loading a valid scenario file with proper v1.4 JSON structure."""
     scenario_content = {
         "aes_version": 1.4,
@@ -46,6 +46,12 @@ def test_load_valid_scenario(tmp_path):
     }
     scenario_file = tmp_path / "scenario.json"
     scenario_file.write_text(json.dumps(scenario_content))
+    from eval_runner.catalog import ScenarioCatalog
+
+    def unexpected_discovery():
+        pytest.fail("An explicit scenario file must not initialize the catalog")
+
+    monkeypatch.setattr(ScenarioCatalog, "get_instance", unexpected_discovery)
     scenario = loader.load_scenario(scenario_file)
     assert scenario["id"] == "test_scenario"
 

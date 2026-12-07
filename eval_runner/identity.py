@@ -25,6 +25,7 @@ class IdentityService:
     """
 
     _pqc_client = None
+    _pqc_client_config = None
 
     @staticmethod
     def get_signature_policy(identity_id: str, public_key=None, trust_root=None):
@@ -119,7 +120,26 @@ class IdentityService:
         if not config.PQC_ENABLED:
             return None
 
+        provider_config = (
+            config.PQC_PROVIDER,
+            config.PQC_PUBLIC_KEY_PATH,
+            config.PQC_PRIVATE_KEY_PATH,
+            config.CYCLECORE_API_KEY,
+        )
+        if cls._pqc_client is not None and cls._pqc_client_config not in (None, provider_config):
+            cls._pqc_client.close()
+            cls._pqc_client = None
         if cls._pqc_client is not None:
+            return cls._pqc_client
+
+        if config.PQC_PROVIDER == "local":
+            from eval_runner.runtime_services import resolve_local_pqc_client
+
+            cls._pqc_client = resolve_local_pqc_client(
+                public_key_path=config.PQC_PUBLIC_KEY_PATH,
+                private_key_path=config.PQC_PRIVATE_KEY_PATH or None,
+            )
+            cls._pqc_client_config = provider_config
             return cls._pqc_client
 
         if config.PQC_PROVIDER == "cyclecore":
@@ -127,6 +147,7 @@ class IdentityService:
                 from cyclecore_pq.client import CycleCoreClient
 
                 cls._pqc_client = CycleCoreClient(api_key=config.CYCLECORE_API_KEY)
+                cls._pqc_client_config = provider_config
 
                 # Dynamically inject sign_digest and verify_digest to match ZES interface
                 import base64

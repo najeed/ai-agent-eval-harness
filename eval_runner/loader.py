@@ -280,12 +280,14 @@ def load_scenario(
             return []
 
     # 2. Direct File Path Resolution (Fast Path)
-    # Lazy Import: ScenarioCatalog scans the filesystem; defer until alias lookup is required
-    from .catalog import ScenarioCatalog
+    file_path = Path(path)
+    if not file_path.is_file():
+        # Scenario IDs need discovery; explicit files must not scan the catalog.
+        from .catalog import ScenarioCatalog
 
-    catalog = ScenarioCatalog.get_instance()
-    abs_path = catalog.get_absolute_path(path_str)
-    file_path = abs_path if abs_path else Path(path)
+        catalog = ScenarioCatalog.get_instance()
+        abs_path = catalog.get_absolute_path(path_str)
+        file_path = abs_path if abs_path else file_path
 
     if not file_path.exists():
         msg = (

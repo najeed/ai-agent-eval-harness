@@ -497,7 +497,7 @@ def isolate_trust_root(request, monkeypatch):
     elif "empty_test_trust_root" in request.fixturenames:
         mode = "empty"
     else:
-        mode = "provisioning" if owns_profile.intersection(request.fixturenames) else "private"
+        mode = "provisioning" if owns_profile.intersection(request.fixturenames) else "shared"
     if mode == "shared":
         root = request.getfixturevalue("shared_test_trust_root")
         SHARED_TRUST_GUARD.start(root)

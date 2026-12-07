@@ -580,6 +580,9 @@ AGENT_TARGETS_PATH = Path(
 # --- Post-Quantum Cryptography (PQC) ---
 PQC_ENABLED = os.getenv("PQC_ENABLED", "false").lower() == "true"
 PQC_PROVIDER = os.getenv("PQC_PROVIDER", "cyclecore")
+# The local provider never creates keys implicitly or obtains trust from artifacts.
+PQC_PRIVATE_KEY_PATH = os.getenv("PQC_PRIVATE_KEY_PATH", "")
+PQC_PUBLIC_KEY_PATH = os.getenv("PQC_PUBLIC_KEY_PATH", "")
 CYCLECORE_API_KEY = os.getenv("CYCLECORE_API_KEY", "")
 PQC_IDENTITY_ID = os.getenv("CYCLECORE_IDENTITY_ID", "agentv_test_identity")
 PQC_STRICT_MODE = os.getenv("PQC_STRICT_MODE", "false").lower() == "true"

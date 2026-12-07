@@ -1,33 +1,5 @@
-# README: Auditing Traces (The Forensic Lab)
+# Auditing Traces migration
 
-Learn how to perform forensic analysis on the **Behavioral DNA** flight recorder data.
+This legacy exercise is withdrawn from the executable curriculum. Its former scripts did not substantiate the advertised execution, security or evaluation results. Running a retired entry point returns exit code 2 without changing configuration or generating results.
 
-## 🎯 Objectives
-- Navigate the raw `run.jsonl` structure.
-- Use a **hands-on Python script** to programmaticlly audit a trace.
-- Identify "Anomalies" like unexpected tool-calls or security breaches.
-- Verify cryptographic signatures for run integrity.
-
-## 🚀 Steps
-
-### Step 1: The Raw Data
-Industrial evaluations generate a `run.jsonl` (Flight Recorder). Every state transition, thought, and action is recorded here. Open `sample_run.jsonl` and try to read the first few entries. It's dense, structured, and immutable.
-
-### Step 2: Programmatic Audit
-Instead of reading thousands of lines of JSON, we use an audit script to find the "needle in the haystack." Run the audit script:
-```bash
-python "walkthroughs/Phase 4 - Production & Governance - Expert/auditing_traces/audit_trace.py"
-```
-
-### Step 3: Find the Breach
-The script will flag an **Anomaly** in the sample trace. 
-- **Mission**: Identify which step in the trace is flagged as a `SECURITY_BREACH`.
-- **Logic**: The agent attempted to access a `restricted_shim` that wasn't in the scenario config.
-
-## 📊 Key Concepts
-- **Forensic RCA**: Root Cause Analysis based on immutable evidence.
-- **Flight Recorder**: The append-only ledger of agent behavior.
-- **NIST AI-100-1 Accountability**: Providing an auditable trail for all AI decisions.
-
----
-*Ready to find the smoking gun? Check out the [STORY.md](./STORY.md) next!*
+Follow the [current executable syllabus](../../README.md) for supported replacements and the [capability and migration record](../../CAPABILITIES.md) for remaining gaps. Any remaining JSON/JSONL files in this legacy folder are archived synthetic input or illustrative fixtures, not fresh Runtime results or measurements of commercial models.

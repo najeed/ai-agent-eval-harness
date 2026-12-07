@@ -152,6 +152,7 @@ CRITICAL_MUTATION_TARGETS: tuple[CriticalMutationTarget, ...] = (
         BASE_DIR / "eval_runner" / "verifier.py",
         (
             "tests/unit/core/test_verifier_coverage_booster.py",
+            "tests/unit/core/test_consensus_verification_contract.py",
             "tests/unit/core/test_provisional_authority_verdict_contract.py",
             "tests/unit/core/test_provisional_package_verdict_contract.py",
             "tests/unit/core/test_execution_mode_binding_contract.py",
@@ -191,6 +192,7 @@ CRITICAL_MUTATION_TARGETS: tuple[CriticalMutationTarget, ...] = (
         ),
         scope_test_names={
             "sign_trace_bytes": (
+                "test_signer_binds_normalized_consensus_contract",
                 "test_signing_requires_explicit_run_and_provider",
                 "test_signing_recovers_finalization_from_trace_without_metadata_hint",
                 "test_byte_signer_rejects_bytes_not_owned_by_the_scoped_provider",
@@ -273,6 +275,7 @@ CRITICAL_MUTATION_TARGETS: tuple[CriticalMutationTarget, ...] = (
                 "test_trace_seal_trust_envelope_tamper_detected",
             ),
             "verify_certification_artifact": (
+                "test_detached_consensus_verification_rejects_contradictory_evidence",
                 "test_legacy_signed_package_profile_is_explicitly_non_authoritative",
                 "test_signed_execution_mode_claim_must_match_actual_manifest",
                 "test_detached_package_cannot_drop_issuer_provisional_restriction",
@@ -293,57 +296,57 @@ CRITICAL_MUTATION_TARGETS: tuple[CriticalMutationTarget, ...] = (
         },
         excluded_mutations=frozenset(
             {
-                ("sign_trace_bytes", 642, "and", "or"),
-                ("sign_trace_bytes", 642, "evidence_root_hash", "__mutation_missing_commitment__"),
-                ("sign_trace_bytes", 665, "evidence_root_hash", "__mutation_missing_commitment__"),
-                ("sign_trace_bytes", 668, "evidence_root_hash", "__mutation_missing_commitment__"),
-                ("verify_trace_certificate", 1946, "and", "or"),
-                ("verify_trace_certificate", 1954, "and", "or"),
-                ("verify_package_artifacts", 2540, "and", "or"),
-                ("verify_package", 3103, "and", "or"),
-                ("sign_trace_bytes", 898, "or", "and"),
+                ("sign_trace_bytes", 652, "and", "or"),
+                ("sign_trace_bytes", 652, "evidence_root_hash", "__mutation_missing_commitment__"),
+                ("sign_trace_bytes", 675, "evidence_root_hash", "__mutation_missing_commitment__"),
+                ("sign_trace_bytes", 678, "evidence_root_hash", "__mutation_missing_commitment__"),
+                ("verify_trace_certificate", 1956, "and", "or"),
+                ("verify_trace_certificate", 1964, "and", "or"),
+                ("verify_package_artifacts", 2550, "and", "or"),
+                ("verify_package", 3113, "and", "or"),
+                ("sign_trace_bytes", 908, "or", "and"),
             }
         ),
         exclusion_reasons={
-            ("sign_trace_bytes", 898, "or", "and"): (
+            ("sign_trace_bytes", 908, "or", "and"): (
                 "Provably equivalent redundant guard: CoreTraceSigner.sign already "
                 "validates that private_key is not None and has private_bytes for this identity "
                 "before package signing begins. An invalid key aborts there; for any valid "
                 "key reaching package signing both operands evaluate to False, so 'or' and 'and' "
                 "produce identical behavior."
             ),
-            ("sign_trace_bytes", 642, "evidence_root_hash", "__mutation_missing_commitment__"): (
+            ("sign_trace_bytes", 652, "evidence_root_hash", "__mutation_missing_commitment__"): (
                 "Equivalent extra-filter trigger: a missing lookup only runs the pure "
                 "fallback when the declared root already matches. The fallback adopts "
                 "only that same declared root, leaving the actual root comparison intact."
             ),
-            ("sign_trace_bytes", 665, "evidence_root_hash", "__mutation_missing_commitment__"): (
+            ("sign_trace_bytes", 675, "evidence_root_hash", "__mutation_missing_commitment__"): (
                 "Equivalent extra-filter fallback assignment: pre-finalization events "
                 "match graph computation; carrier exclusion leaves terminal comparison intact."
             ),
-            ("sign_trace_bytes", 668, "evidence_root_hash", "__mutation_missing_commitment__"): (
+            ("sign_trace_bytes", 678, "evidence_root_hash", "__mutation_missing_commitment__"): (
                 "Non-binding diagnostic lookup used only to format an already-raised "
                 "EvidenceRootMismatchError. The root comparison, signed commitments, "
                 "and successful verification paths are unchanged."
             ),
-            ("sign_trace_bytes", 642, "and", "or"): (
+            ("sign_trace_bytes", 652, "and", "or"): (
                 "Equivalent for supported JSON evidence: extra graph filtering changes the "
                 "stored root only when the filtered root equals the declared root; an "
                 "already-matching root is unchanged, and an absent hint cannot match a hash."
             ),
-            ("verify_trace_certificate", 1946, "and", "or"): (
+            ("verify_trace_certificate", 1956, "and", "or"): (
                 "Equivalent for supported JSON evidence: filtering is an extra fallback; "
                 "its result is adopted only if it matches the expected root already verified."
             ),
-            ("verify_trace_certificate", 1954, "and", "or"): (
+            ("verify_trace_certificate", 1964, "and", "or"): (
                 "Equivalent for supported JSON evidence: the extra fallback only replaces "
                 "the graph when its root equals the expected, already-matched root."
             ),
-            ("verify_package_artifacts", 2540, "and", "or"): (
+            ("verify_package_artifacts", 2550, "and", "or"): (
                 "Equivalent for graph-builder outputs (dict or None): both branches yield "
                 "the same nodes; an empty dict has no nodes and defaults to []."
             ),
-            ("verify_package", 3103, "and", "or"): (
+            ("verify_package", 3113, "and", "or"): (
                 "Equivalent redundant-parse guard: replacing and with or only recomputes the "
                 "canonical evidence graph when roots already match (adopting the identical root), "
                 "leaving EvidenceRootMismatch and package validity completely unchanged."
@@ -473,11 +476,19 @@ CRITICAL_MUTATION_TARGETS: tuple[CriticalMutationTarget, ...] = (
         BASE_DIR / "eval_runner" / "session.py",
         (
             "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+            "tests/unit/core/test_consensus_session_contract.py",
+            "tests/unit/core/test_session_mutation_boundaries.py",
+            "tests/unit/core/test_consensus_semantics.py",
+            "tests/unit/core/test_consensus_contract.py",
+            "tests/unit/core/test_core_session.py",
             "tests/unit/core/test_hitl_resumption_timing_contract.py",
             "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
         ),
         frozenset(
             {
+                "execute_tasks",
+                "_evaluate_consensus",
+                "_build_verification_decision",
                 "save_checkpoint",
                 "restore_from_checkpoint",
                 "_verify_state_parity",
@@ -486,6 +497,26 @@ CRITICAL_MUTATION_TARGETS: tuple[CriticalMutationTarget, ...] = (
             }
         ),
         scope_test_names={
+            "execute_tasks": (
+                "test_global_metric_diagnostics_preserve_specific_failures",
+                "test_global_judge_uses_the_final_leaf_history_after_compaction",
+                "test_session_consensus_is_typed_persisted_and_gated",
+                "test_session_execute_tasks_success",
+            ),
+            "_evaluate_consensus": (
+                "test_consensus_panel_cannot_forward_unknown_or_null_judge_controls",
+                "test_majority_pass",
+                "test_majority_fail",
+                "test_quorum_fail_is_loud_not_fallback",
+                "test_ija_inconclusive_overrides_pass",
+                "test_absolute_unanimity_buckets",
+                "test_session_evaluate_consensus_comprehensive",
+            ),
+            "_build_verification_decision": (
+                "test_verification_decision_root_binds_consensus_observations",
+                "test_session_build_verification_decision_branches",
+                "test_session_consensus_is_typed_persisted_and_gated",
+            ),
             "_handle_hitl": (
                 "test_durable_approval_suspends_with_optional_checkpoint_handle",
                 "test_handle_hitl_token_and_ambient_decision_do_not_authorize_resume",
@@ -2542,6 +2573,23 @@ sys.exit(exit_code)
 """
 
 
+def _rebind_class_cell(attribute: Any, owner: type) -> None:
+    """Preserve zero-argument super() when transplanting methods onto a live class."""
+    from types import FunctionType
+
+    if isinstance(attribute, (staticmethod, classmethod)):
+        attribute = attribute.__func__
+    elif isinstance(attribute, property):
+        for function in (attribute.fget, attribute.fset, attribute.fdel):
+            _rebind_class_cell(function, owner)
+        return
+    if not isinstance(attribute, FunctionType) or attribute.__closure__ is None:
+        return
+    for name, cell in zip(attribute.__code__.co_freevars, attribute.__closure__, strict=True):
+        if name == "__class__":
+            cell.cell_contents = owner
+
+
 def apply_mutant_to_module(
     target_mod: Any,
     source: str,
@@ -2568,6 +2616,7 @@ def apply_mutant_to_module(
             for attr_name, attr_val in new_val.__dict__.items():
                 if attr_name not in ("__dict__", "__weakref__"):
                     try:
+                        _rebind_class_cell(attr_val, old_val)
                         setattr(old_val, attr_name, attr_val)
                     except (AttributeError, TypeError):
                         pass

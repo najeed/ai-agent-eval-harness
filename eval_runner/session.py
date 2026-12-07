@@ -1228,24 +1228,43 @@ class SessionManager:
             # declared panel through the authoritative LLM-judge primitive;
             # an unprovisionable panel produces an explicit evaluated=false
             # result (loud, artifact-visible) instead of a silent no-op.
+            from .consensus import consensus_oracle, normalize_consensus
+
+            # The panel contract is frozen before execution, never read from a
+            # plugin-mutated working scenario when deciding requiredness.
+            consensus_evaluation = self._scenario_contract.get("evaluation", {})
+            consensus_contract = normalize_consensus(consensus_evaluation)
             consensus_result = await self._evaluate_consensus(
-                global_evaluation or {},
+                consensus_evaluation,
                 global_cumulative_history,
             )
             if consensus_result is not None:
                 verdict_payload["consensus"] = consensus_result
+                oracle = consensus_oracle(consensus_contract, consensus_result)
+                verdict_target.setdefault("oracle_results", []).append(oracle)
+                self.event_bus.emit(
+                    CoreEvents.ASSERTION_EVALUATED,
+                    {
+                        **oracle,
+                        "run_id": self.run_id,
+                        "attempt_number": attempt_number,
+                        "attempt_id": identity.attempt_id,
+                    },
+                )
 
-            decision = self._build_verification_decision(outcome, all_task_results, identity)
+            decision_results = [*all_task_results, verdict_target]
+            decision = self._build_verification_decision(outcome, decision_results, identity)
             if consensus_result is not None:
                 decision["consensus"] = consensus_result
-                if consensus_result.get("status") == "INCONCLUSIVE":
-                    # AES guide contract: disagreement below ija_threshold
-                    # must never certify — it flags human review.
-                    decision["decision"] = "INCONCLUSIVE"
+                if (
+                    consensus_contract["requiredness"] == "required"
+                    and consensus_result["status"] != "PASS"
+                ):
+                    # The typed oracle already determines acceptance. Preserve
+                    # the panel's distinct reason without a second verdict rule.
                     decision["because"].append(
-                        "Judge panel disagreement below ija_threshold "
-                        f"(agreement={consensus_result.get('agreement')}) — "
-                        "human review required."
+                        f"Required consensus {consensus_result['status']}: "
+                        f"{consensus_result.get('reason', 'panel did not accept')}"
                     )
             verdict_target["verification_decision"] = decision
             all_task_results.append(verdict_target)
@@ -1316,8 +1335,10 @@ class SessionManager:
         unprovisionable, or unknown-strategy consensus is a loud, artifact-
         visible evaluated=false result — the runtime no-ops nothing silently.
         """
-        cons = evaluation_cfg.get("consensus") or {}
-        if not isinstance(cons, dict) or not cons:
+        from .consensus import aggregate_consensus, normalize_consensus
+
+        cons = normalize_consensus(evaluation_cfg)
+        if cons is None:
             return None
 
         strategy = str(cons.get("strategy", "Majority_Vote"))
@@ -1336,6 +1357,8 @@ class SessionManager:
             "votes": [],
             "evaluated": False,
             "status": "NOT_EVALUATED",
+            "quorum_satisfied": False,
+            "configuration": cons,
         }
 
         if not expected_message:
@@ -1378,6 +1401,8 @@ class SessionManager:
                     jc["judge_provider"] = jc.pop("provider")
                 if "model" in jc:
                     jc["judge_model"] = jc.pop("model")
+                if entry.get("temperature") is not None:
+                    jc["judge_temperature"] = entry["temperature"]
 
             # Provisioning pre-check: an uncreatable provider can never vote.
             provider_name = jc.get("judge_provider") or config.JUDGE_PROVIDER
@@ -1392,12 +1417,41 @@ class SessionManager:
                 votes.append({"judge": name, "status": "UNAVAILABLE", "error": str(e)[:200]})
                 continue
 
-            score = await metric_fn(
-                {"expected_outcome": expected_message, **jc},
-                agent_summary,
-                dict(self.session_metadata),
-            )
-            votes.append({"judge": name, "status": "VOTED", "score": round(float(score), 4)})
+            try:
+                score = await metric_fn(
+                    {
+                        "expected_outcome": expected_message,
+                        "judge_config": jc,
+                        "require_provider": True,
+                        **jc,
+                    },
+                    agent_summary,
+                    dict(self.session_metadata),
+                )
+                import math
+
+                if (
+                    type(score) not in (int, float)
+                    or not math.isfinite(score)
+                    or not 0 <= score <= 1
+                ):
+                    raise ValueError("Judge returned a non-finite or out-of-range score")
+                votes.append(
+                    {
+                        "judge": name,
+                        "status": "VOTED",
+                        "score": round(float(score), 4),
+                        "provider": provider_name,
+                        "model": jc.get("judge_model") or config.JUDGE_MODEL,
+                    }
+                )
+            except Exception as error:
+                logger.debug(
+                    "Consensus judge execution failed",
+                    extra={"operation": "_evaluate_consensus", "judge": name},
+                    exc_info=True,
+                )
+                votes.append({"judge": name, "status": "ERROR", "error": str(error)[:200]})
 
         result["votes"] = votes
         executed = [v["score"] for v in votes if v["status"] == "VOTED"]
@@ -1421,50 +1475,17 @@ class SessionManager:
             )
             return result
 
-        result["evaluated"] = True
-        pass_votes = sum(1 for s in executed if s >= 0.5)
-        fail_votes = len(executed) - pass_votes
-        agreement = round(1.0 - (max(executed) - min(executed)), 4)
-
-        if strategy == "Majority_Vote":
-            passed = pass_votes > fail_votes
-            result["verdict"] = "PASS" if passed else "FAIL"
-            result["tally"] = {"pass": pass_votes, "fail": fail_votes}
-        elif strategy == "Absolute_Unanimity":
-            buckets = {round(s, 2) for s in executed}
-            unanimous = len(buckets) == 1 and all(s >= 0.5 for s in executed)
-            result["verdict"] = "PASS" if unanimous else "INCONCLUSIVE"
-            result["tally"] = {"buckets": sorted(buckets)}
-        elif strategy == "Weighted_Average":
-            mean = round(sum(executed) / len(executed), 4)
-            result["verdict"] = "PASS" if mean >= 0.5 else "FAIL"
-            result["mean_score"] = mean
-        else:
-            result["evaluated"] = False
+        result.update(aggregate_consensus(cons, votes))
+        if not result["evaluated"]:
+            result["reason"] = f"Unknown consensus strategy '{strategy}'."
+        elif result["status"] == "INCONCLUSIVE":
             result["reason"] = (
-                f"Unknown consensus strategy '{strategy}'. Supported: "
-                "Majority_Vote | Absolute_Unanimity | Weighted_Average."
+                "Panel disagreement or unanimity requirement unresolved; "
+                "certification withheld pending human review; no consensus override is implemented."
             )
-            print(f"      [Consensus] ⚠ Unknown strategy '{strategy}' — NOT EVALUATED.")
-            return result
-
-        result["agreement"] = agreement
-        if ija_threshold and agreement < ija_threshold:
-            result["status"] = "INCONCLUSIVE"
-            result["reason"] = (
-                f"Judge agreement {agreement} < ija_threshold {ija_threshold}: "
-                "certification withheld pending human review."
-            )
-            print(
-                f"      [Consensus] ⚠ INCONCLUSIVE — agreement {agreement} < "
-                f"threshold {ija_threshold}."
-            )
-        else:
-            result["status"] = result["verdict"]
-
         print(
             f"      [Consensus] {result['status']} via {strategy} "
-            f"(votes={len(executed)}, agreement={agreement})"
+            f"(votes={len(executed)}, agreement={result.get('agreement')})"
         )
         return result
 
@@ -1538,6 +1559,23 @@ class SessionManager:
                         "source": "expected_outcome",
                     }
                 )
+
+        # Typed workflow-wide results share the assertion decision and root.
+        for res in results:
+            for oracle in res.get("oracle_results") or []:
+                if oracle.get("resolver") == "consensus":
+                    assertions.append(
+                        {
+                            "node": "workflow",
+                            "assertion": oracle["oracle_id"],
+                            "expected": oracle["expected"],
+                            "observed": oracle["observed"],
+                            "outcome": oracle["outcome"],
+                            "passed": oracle["outcome"] == "PASS",
+                            "severity": oracle["requiredness"].lower(),
+                            "source": "consensus",
+                        }
+                    )
 
         failed_assertions = [a for a in assertions if not a["passed"]]
         invalid_assertions = [a for a in assertions if a.get("invalid")]

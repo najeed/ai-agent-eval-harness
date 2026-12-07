@@ -23,11 +23,5 @@
     ],
     "edges": []
   },
-  "evaluation": {
-    "consensus": {
-      "strategy": "Majority_Vote",
-      "min_judges": 1,
-      "judge_panel": ["Luna-1"]
-    }
-  }
+  "evaluation": {}
 }

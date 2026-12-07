@@ -274,7 +274,8 @@ This block configures multi-judge consensus grading, ensuring high-assurance eva
 | :--- | :--- | :--- | :--- |
 | `consensus.strategy` | enum | Required when `consensus` is present | `Majority_Vote`, `Weighted_Average`, or `Absolute_Unanimity`. |
 | `consensus.min_judges` | integer | Required when `consensus` is present; minimum `1` | Number of judges required by the consensus configuration. |
-| `consensus.judge_panel` | array of strings | Optional | Judge identifiers. |
+| `consensus.judge_panel` | array of strings or provider/model objects | Optional; nonempty | Judge call configuration. String labels use the configured default provider/model. |
+| `consensus.requiredness` | enum | Optional; defaults to `required` | `required` blocks acceptance unless evaluated, quorate and PASS; `informational` records results without blocking. |
 | `ija_threshold` | number | Optional; inclusive range `0` through `1` | Inter-judge agreement threshold. |
 
 ### 🏗️ Walkthrough Part 3: Setting the Jury

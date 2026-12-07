@@ -1,43 +1,5 @@
-# README: Discovery & Exploration
+# Discovery migration
 
-This module will teach you how to navigate the Scenario Catalog and find the industrial benchmarks you need.
+This legacy exercise is withdrawn from the executable curriculum. Its former scripts did not substantiate the advertised execution, security or evaluation results. Running a retired entry point returns exit code 2 without changing configuration or generating results.
 
-## 🎯 Objectives
-- List all scenarios in the harness.
-- Perform a targeted search for specific industries (Finance/Telecom).
-- Understand how scenarios are categorized.
-
-## 🚀 Steps
-
-### Step 1: The Master List
-Run the basic list command to see the entire industrial map.
-```bash
-agentv list
-```
-
-### Step 2: Search for Finance
-Need to find benchmarks related to banking and ledgers? Use the query filter.
-```bash
-agentv list --search finance
-```
-
-### Step 3: Run the Discovery Script
-For a guided experience, execute the interactive script.
-```bash
-python "walkthroughs/Phase 1 - Foundations - Beginner/discovery/Step_1_Run_Discovery.py"
-```
-
-## 📊 Key Concepts
-- **Industries**: Scenarios are organized into sectors (e.g., `finance/`, `telecom/`).
-- **Discovery**: The `ScenarioCatalog` class (singleton) caches this index for high performance across evaluations.
-
----
-*Ready to dive in? Run the [Step_1_Run_Discovery.py](./Step_1_Run_Discovery.py) script next!*
-
-
-
-
-
-
-
-
+Follow the [current executable syllabus](../../README.md) for supported replacements and the [capability and migration record](../../CAPABILITIES.md) for remaining gaps. Any remaining JSON/JSONL files in this legacy folder are archived synthetic input or illustrative fixtures, not fresh Runtime results or measurements of commercial models.

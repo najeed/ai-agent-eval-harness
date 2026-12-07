@@ -208,6 +208,16 @@ def resolve_authorization_backend(
     return backend
 
 
+def resolve_local_pqc_client(*, public_key_path: str | Path, private_key_path: str | Path | None):
+    """Compose the local reference PQC signing client behind the runtime boundary."""
+    from eval_runner.reference.local_pqc import LocalPQCClient
+
+    return LocalPQCClient(
+        public_key_path=public_key_path,
+        private_key_path=private_key_path,
+    )
+
+
 __all__ = [
     "compose_local_run_store",
     "compose_local_artifact_store",
@@ -226,6 +236,7 @@ __all__ = [
     "resolve_catalog_store",
     "resolve_checkpoint_store",
     "resolve_leaderboard_store",
+    "resolve_local_pqc_client",
     "resolve_policy_evaluator",
     "resolve_signing_backend",
     "SQLiteCheckpointStore",

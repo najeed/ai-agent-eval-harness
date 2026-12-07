@@ -18,6 +18,60 @@ def parse_args(cmd_list):
     return parser.parse_args(cmd_list)
 
 
+@pytest.mark.parametrize(
+    "outcome", ["PASS", "FAIL", "INVALID", "NOT_APPLICABLE", "NOT_EVALUATED", "INCONCLUSIVE"]
+)
+def test_typed_oracle_trace_schema(outcome):
+    import json
+    from pathlib import Path
+
+    from jsonschema import Draft7Validator
+
+    root = Path(__file__).resolve().parents[3]
+    schema = json.loads((root / "spec/runs/runs.schema.json").read_text(encoding="utf-8"))
+    assert schema == json.loads(
+        (root / "docs/public/spec/runs/runs.schema.json").read_text(encoding="utf-8")
+    )
+    validator = Draft7Validator(schema)
+    event = {
+        "event": "assertion_evaluated",
+        "timestamp": "2026-12-07T00:00:00Z",
+        "_seq": 1,
+        "oracle_id": "consensus:workflow",
+        "scenario_node_id": "workflow",
+        "resolver": "consensus",
+        "resolver_version": "1.0.0",
+        "requiredness": "REQUIRED",
+        "outcome": outcome,
+        "expected": {},
+        "observed": {},
+        "evidence_refs": [],
+        "error": None,
+    }
+    validator.validate(event)
+    denial = {
+        **event,
+        "node_id": "transfer",
+        "resolver": "approval_boundary",
+        "outcome": "FAIL",
+        "expected": "ALLOWED",
+        "observed": "REJECTED",
+        "error": "ApprovalRejected",
+    }
+    for field in ("scenario_node_id", "resolver_version", "evidence_refs"):
+        denial.pop(field)
+        assert not validator.is_valid({k: v for k, v in event.items() if k != field})
+    validator.validate(denial)
+    for field, invalid in (
+        ("requiredness", "advisory"),
+        ("outcome", "COMPLETED"),
+        ("evidence_refs", "untyped"),
+    ):
+        assert not validator.is_valid({**event, field: invalid})
+    for field in ("oracle_id", "resolver", "requiredness", "outcome"):
+        assert not validator.is_valid({k: v for k, v in event.items() if k != field})
+
+
 # --- handle_report exceptions ---
 @pytest.mark.asyncio
 async def test_handle_report_exceptions(tmp_path, monkeypatch):

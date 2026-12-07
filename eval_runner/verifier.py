@@ -624,7 +624,17 @@ class TraceVerifier:
             manifest["execution_manifest"] = dict(execution_manifest)
             if "run_id" not in manifest["execution_manifest"]:
                 manifest["execution_manifest"]["run_id"] = run_id
-        if consensus is not None:
+        if scenario_data is not None:
+            from .consensus import normalize_consensus
+
+            declared_consensus = normalize_consensus(scenario_data.get("evaluation", {}))
+            if consensus is not None and dict(consensus) != declared_consensus:
+                raise ValueError(
+                    "ConsensusContractMismatch: certificate consensus differs from scenario"
+                )
+            if declared_consensus is not None:
+                manifest["consensus"] = declared_consensus
+        elif consensus is not None:
             manifest["consensus"] = dict(consensus)
         if rubrics is not None:
             manifest["rubrics"] = dict(rubrics)
@@ -4100,6 +4110,21 @@ class VerificationAuthority:
                 effective_events,
                 execution_manifest=canonical_manifest,
                 run_id=target_run_id,
+            )
+        )
+        from .consensus import consensus_evidence_failures
+
+        execution_data = (
+            canonical_manifest.to_dict()
+            if hasattr(canonical_manifest, "to_dict")
+            else canonical_manifest or {}
+        )
+        failures.extend(
+            consensus_evidence_failures(
+                scenario_data,
+                effective_events,
+                execution_manifest=execution_data,
+                terminal_seq=fin_record.terminal_seq if fin_record else None,
             )
         )
         pkg_art_res = cls.verify_package_artifacts(

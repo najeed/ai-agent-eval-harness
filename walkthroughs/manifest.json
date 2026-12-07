@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "core_exercises": [
+    "first",
+    "wrong-account",
+    "mutation",
+    "controls",
+    "loops",
+    "exhaustion",
+    "hitl-approve",
+    "hitl-reject",
+    "certify",
+    "pqc"
+  ],
+  "optional_exercises": [
+    {
+      "id": "pqc",
+      "arguments": ["--pqc-provider", "cyclecore"],
+      "provider": "CycleCore",
+      "third_party": true,
+      "requires": [
+        "explicit opt-in",
+        "cyclecore-pq",
+        "CYCLECORE_API_KEY",
+        "independently trusted public key"
+      ]
+    }
+  ],
+  "retained_importer": "Phase 4 - Production & Governance - Expert/trace_importer",
+  "withdrawn_legacy_modules": 24,
+  "specialist_exercises": [
+    "multi-agent",
+    "failed-handoff",
+    "batch",
+    "packs",
+    "extraction",
+    "translation",
+    "replay",
+    "diagnose",
+    "judges"
+  ]
+}

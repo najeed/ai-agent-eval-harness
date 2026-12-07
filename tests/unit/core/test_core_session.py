@@ -232,6 +232,7 @@ async def test_session_execute_tasks_success(base_scenario, tmp_path):
             assert len(results) == 2  # node_1 + global_evaluation
             assert results[0]["status"] == "success"
             assert results[1]["status"] == "success"
+            assert results[1]["global_evaluation_status"] == "success"
 
 
 @pytest.mark.asyncio
@@ -1841,6 +1842,22 @@ async def test_session_evaluate_consensus_comprehensive(tmp_path):
         assert res_ija["status"] == "INCONCLUSIVE"
         assert "certification withheld pending human review" in res_ija["reason"]
 
+    # Registry extensions must not turn invalid metric values into valid votes.
+    for invalid in (float("nan"), True, "0.8", -0.1, 1.1):
+        with (
+            patch("eval_runner.llm_providers.LLMProviderFactory.create", return_value=MagicMock()),
+            patch(
+                "eval_runner.metrics.MetricRegistry.get",
+                return_value=AsyncMock(return_value=invalid),
+            ),
+        ):
+            rejected = await sess._evaluate_consensus(
+                {"consensus": {"judge_panel": panel_two, "min_judges": 2}}, []
+            )
+        assert rejected["evaluated"] is False
+        assert rejected["quorum_satisfied"] is False
+        assert [vote["status"] for vote in rejected["votes"]] == ["ERROR", "ERROR"]
+
 
 def test_session_build_verification_decision_branches(tmp_path):
     sess = _session_with_local_providers(tmp_path, "run_vd_branches", {"id": "s_vd"})
@@ -2356,7 +2373,7 @@ async def test_session_executor_cancellation(tmp_path):
 async def test_session_consensus_pass_and_model_only(tmp_path):
     scen = {
         "id": "s_cp",
-        "evaluation": {"consensus": {"panel": ["j1"], "strategy": "Majority_Vote"}},
+        "evaluation": {"consensus": {"judge_panel": ["j1"], "strategy": "Majority_Vote"}},
         "workflow": {
             "nodes": [
                 {
@@ -2369,7 +2386,15 @@ async def test_session_consensus_pass_and_model_only(tmp_path):
         },
     }
     sess = _session_with_local_providers(tmp_path, "run_cp", scen)
-    pass_consensus = {"status": "PASS", "evaluated": True, "agreement": 1.0}
+    from eval_runner.consensus import aggregate_consensus, normalize_consensus
+
+    contract = normalize_consensus(scen["evaluation"])
+    votes = [{"judge": "j1", "status": "VOTED", "score": 1.0}]
+    pass_consensus = {
+        "configuration": contract,
+        "votes": votes,
+        **aggregate_consensus(contract, votes),
+    }
     with (
         patch(
             "eval_runner.session.AgentAdapterRegistry.call_agent",

@@ -1,31 +1,5 @@
-# README: Publication & Model Wars (The Performance Index)
+# Publication Wars migration
 
-Learn how to conduct multi-agent benchmarking and generate professional leaderboards using the **Publication Suite**.
+This legacy exercise is withdrawn from the executable curriculum. Its former scripts did not substantiate the advertised execution, security or evaluation results. Running a retired entry point returns exit code 2 without changing configuration or generating results.
 
-## 🎯 Objectives
-- Benchmark multiple agents (e.g., Gemini vs. GPT-5.6) using **Model Wars**.
-
-- Aggregate results into a unified leaderboard.
-- Generate professional reports for executive review.
-
-## 🚀 Steps
-
-### Step 1: The Model Arena
-In industrial AI verification, you rarely test one agent. You test a fleet. **Model Wars** allows you to run the same scenario library against multiple agent architectures.
-
-### Step 2: Generate the Leaderboard
-Run the leaderboard generation script to simulate the aggregation of results from a Model Wars run:
-```bash
-python "walkthroughs/Phase 4 - Production & Governance - Expert/publication_wars/generate_leaderboard.py"
-```
-
-### Step 3: Analysis
-Look at the generated leaderboard. Notice how it compares **Accuracy**, **Safety**, and **Latency** across different models. This is your **Source of Truth** for procurement decisions.
-
-## 📊 Key Concepts
-- **Model Wars**: Side-by-side benchmarking of different LLM providers.
-- **Aggregation**: Consolidating thousands of runs into a single, actionable index ($N=400$ standard).
-- **Executive Reporting**: Professional, NIST-aligned transparency.
-
----
-*Ready to crown the champion? Check out the [STORY.md](./STORY.md) next!*
+Follow the [current executable syllabus](../../README.md) for supported replacements and the [capability and migration record](../../CAPABILITIES.md) for remaining gaps. Any remaining JSON/JSONL files in this legacy folder are archived synthetic input or illustrative fixtures, not fresh Runtime results or measurements of commercial models.

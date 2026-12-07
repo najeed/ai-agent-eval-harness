@@ -894,6 +894,11 @@ class DefaultRunner(BaseRunner):
             "oracle_hash": oracle_h,
             "environment_fingerprint": env_fp,
         }
+        from .consensus import normalize_consensus
+
+        consensus_contract = normalize_consensus(scenario_snapshot.get("evaluation", {}))
+        if consensus_contract is not None:
+            manifest_metadata["consensus"] = consensus_contract
 
         # Resolve server-side scope and adopt scoped runtime configuration revision
         observed_revision_record = None
@@ -1572,7 +1577,7 @@ class DefaultRunner(BaseRunner):
                 # A resumed run must execute the exact frozen scenario
                 # contract, not a caller-supplied scenario that may have
                 # changed while the run was awaiting approval.
-                session_contract = scenario_snapshot if is_resume else scenario
+                session_contract = scenario_snapshot
                 scenario_copy = copy.deepcopy(session_contract)
                 if max_turns:
                     scenario_copy["max_turns"] = max_turns
@@ -1660,7 +1665,11 @@ class DefaultRunner(BaseRunner):
                 # proportion, conjunctive/disjunctive semantics and confidence
                 # are reported separately.
                 stats = compute_attempt_statistics(
-                    all_attempt_results, self._is_attempt_successful, requested_k=attempts
+                    all_attempt_results,
+                    lambda rows: self._is_attempt_successful(
+                        rows, consensus_contract=consensus_contract
+                    ),
+                    requested_k=attempts,
                 )
                 attempt_statistics = stats
                 pass_at_k = stats["pass_at_k"]
@@ -1734,7 +1743,9 @@ class DefaultRunner(BaseRunner):
                 )
 
             successful_attempts_count = sum(
-                1 for res in all_attempt_results if self._is_attempt_successful(res)
+                1
+                for res in all_attempt_results
+                if self._is_attempt_successful(res, consensus_contract=consensus_contract)
             )
 
             # Collect observed assertions for evidence trace without mutating required_oracle_ids
@@ -2195,7 +2206,9 @@ class DefaultRunner(BaseRunner):
 
                     sys.stderr.write(f"   [Telemetry] Warning: Failed to clean up OTel span: {e}\n")
 
-    def _is_attempt_successful(self, attempt_results: list[dict]) -> bool:
+    def _is_attempt_successful(
+        self, attempt_results: list[dict], *, consensus_contract=None
+    ) -> bool:
         """
         [A5] Verdict-authoritative attempt success for pass@k.
 
@@ -2222,6 +2235,22 @@ class DefaultRunner(BaseRunner):
             status = str(vr["workflow_verdict"].get("status", "")).lower()
             if status != WorkflowStatus.COMPLETED.value.lower():
                 return False
+            from .consensus import CONSENSUS_ORACLE_ID, consensus_oracle
+
+            result = vr["workflow_verdict"].get("consensus")
+            contract = consensus_contract or (result or {}).get("configuration")
+            if contract is not None:
+                try:
+                    expected = consensus_oracle(contract, result or {})
+                except (ValueError, TypeError, KeyError, AttributeError):
+                    return False
+                actual = [
+                    r
+                    for r in vr.get("oracle_results", [])
+                    if r.get("oracle_id") == CONSENSUS_ORACLE_ID
+                ]
+                if actual != [expected]:
+                    return False
 
         for res in attempt_results:
             if not isinstance(res, dict):

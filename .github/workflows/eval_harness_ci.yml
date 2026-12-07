@@ -22,6 +22,24 @@ jobs:
           python -m pip install --upgrade pip
           pip install .
 
+      - name: Provision Ephemeral CI Signing Keys
+        env:
+          TRUST_ROOT: ${{ runner.temp }}/agentv-trust-root
+        run: |
+          python -c "from eval_runner.identity import IdentityService; IdentityService._provision_local_identity('system_id')"
+
+      - name: Start Sample Agent Server
+        run: |
+          python sample_agent/agent_app.py > sample-agent.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            curl --silent -o /dev/null http://127.0.0.1:5001/execute_task && exit 0
+            sleep 1
+          done
+          cat sample-agent.log
+          exit 1
+
       - name: Run Evaluation
+        env:
+          TRUST_ROOT: ${{ runner.temp }}/agentv-trust-root
         run: |
           agentv evaluate --path scenarios/

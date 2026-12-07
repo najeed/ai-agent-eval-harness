@@ -1,35 +1,11 @@
-import subprocess
+"""Retired walkthrough entry point; see the current executable syllabus."""
+
 import sys
 
-
-def main():
-    print("============================================")
-    print("The Industrial Cargo: Pack Installation")
-    print("Scenario: The First Shipment")
-    print("============================================")
-
-    print("\nWe are deploying the 'Telecom' industrial benchmark pack.")
-    print("This will populate your 'industries/telecom' directory and")
-    print("automatically re-index the Scenario Catalog.")
-
-    input("\n[Press ENTER] to install the 'telecom' pack...")
-
-    # Run the install command
-    print("\n   [CLI] Running: agentv install telecom")
-    try:
-        # We'll use the CLI module directly for the walkthrough
-        subprocess.run([sys.executable, "-m", "eval_runner.cli", "install", "telecom"], check=True)
-    except Exception as e:
-        print(f"   [Cargo] Installation failed: {e}")
-
-    print("\n   [Catalog] Re-indexing complete.")
-    print("   [Verified] The new industrial benchmarks are now ready for evaluation.")
-
-    print("\n============================================")
-    print("Success. The first shipment is safely in the warehouse.")
-    print("Next, we'll demonstrate an 'Industrial Upgrade' in Step 2.")
-    print("============================================")
-
-
 if __name__ == "__main__":
-    main()
+    print(
+        "This legacy exercise is withdrawn: its outputs did not establish Runtime behavior. "
+        "Run python walkthroughs/run.py --help and follow walkthroughs/README.md.",
+        file=sys.stderr,
+    )
+    raise SystemExit(2)

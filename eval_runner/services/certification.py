@@ -808,6 +808,17 @@ class CertificationService:
                 "and finalization inventories differ"
             )
 
+        from eval_runner.consensus import consensus_evidence_failures
+
+        consensus_failures = consensus_evidence_failures(
+            effective_scenario,
+            events,
+            execution_manifest=execution_manifest_dict,
+            terminal_seq=finalization.terminal_seq,
+        )
+        if consensus_failures:
+            raise ValueError("; ".join(consensus_failures))
+
         executed_oracle_ids: set[str] = set()
         for ev in events:
             data = ev.get("data") if isinstance(ev.get("data"), dict) else {}
@@ -852,6 +863,11 @@ class CertificationService:
                     "executed_oracle_result",
                 ):
                     data = ev.get("data") if isinstance(ev.get("data"), dict) else {}
+                    if str(data.get("requiredness") or ev.get("requiredness") or "").upper() in (
+                        "INFORMATIONAL",
+                        "OPTIONAL",
+                    ):
+                        continue
                     is_failed = (
                         ev.get("passed") is False
                         or ev.get("success") is False

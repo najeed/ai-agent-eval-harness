@@ -624,31 +624,38 @@ async def test_session_consensus_inconclusive(tmp_path):
     scenario = {
         "id": "s_consensus",
         "title": "Consensus Scenario",
-        "evaluation": {"consensus": {"panel": ["judge_1", "judge_2"], "ija_threshold": 0.8}},
+        "execution_mode": "live",
+        "evaluation": {"consensus": {"judge_panel": ["judge_1", "judge_2"], "ija_threshold": 0.8}},
         "workflow": {
             "nodes": [
                 {
                     "id": "node_1",
                     "prompt": "Test",
-                    "expected_outcome": [{"target": "state", "property": "ok", "expected": True}],
-                    "success_criteria": [{"metric": "exact_match", "expected": "ok"}],
+                    "expected_outcome": [{"target": "message", "expected": "ok"}],
                 }
             ]
         },
     }
     session = SessionManager(run_id, scenario, log_root=tmp_path / "runs")
 
+    from eval_runner.consensus import aggregate_consensus, normalize_consensus
+
+    contract = normalize_consensus(scenario["evaluation"])
+    votes = [
+        {"judge": "judge_1", "status": "VOTED", "score": 1.0},
+        {"judge": "judge_2", "status": "VOTED", "score": 0.0},
+    ]
     inconclusive_consensus = {
-        "status": "INCONCLUSIVE",
-        "evaluated": True,
-        "agreement": 0.5,
+        "configuration": contract,
+        "votes": votes,
+        **aggregate_consensus(contract, votes),
     }
 
     with (
         patch(
             "eval_runner.session.AgentAdapterRegistry.call_agent",
             new_callable=AsyncMock,
-            return_value={"action": "completed"},
+            return_value={"action": "completed", "message": "ok"},
         ),
         patch.object(
             session,
@@ -661,9 +668,10 @@ async def test_session_consensus_inconclusive(tmp_path):
         verdict_node = next(
             r for r in results if r.get("synthetic") or r.get("verification_decision")
         )
-        assert verdict_node["verification_decision"]["decision"] == "INCONCLUSIVE"
+        assert verdict_node["workflow_verdict"]["consensus"]["status"] == "INCONCLUSIVE"
+        assert verdict_node["verification_decision"]["decision"] == "FAIL"
         assert any(
-            "Judge panel disagreement" in b
+            "Required consensus INCONCLUSIVE" in b
             for b in verdict_node["verification_decision"]["because"]
         )
 

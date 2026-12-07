@@ -125,13 +125,7 @@ def generate_interactive():
                 ],
                 "edges": [],
             },
-            "evaluation": {
-                "consensus": {
-                    "strategy": "Majority_Vote",
-                    "min_judges": 1,
-                    "judge_panel": ["Luna-1"],
-                }
-            },
+            "evaluation": {},
         }
 
         # Internal Schema Validation (Fail-Fast v1.6.0)
@@ -243,9 +237,7 @@ def scaffold_benchmark(dir_path: str, industry: str, protocol: str):
             ],
             "edges": [],
         },
-        "evaluation": {
-            "consensus": {"strategy": "Majority_Vote", "min_judges": 1, "judge_panel": ["Luna-1"]}
-        },
+        "evaluation": {},
     }
 
     with open(scenarios_dir / "starter_scenario.json", "w", encoding="utf-8") as f:
