@@ -536,6 +536,101 @@
         "merge_order",
         "keys_affected"
       ]
+    },
+    {
+      "title": "Typed Oracle Evaluation",
+      "description": "Observed assertion result, including required or informational consensus.",
+      "properties": {
+        "event": {
+          "const": "assertion_evaluated"
+        },
+        "oracle_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scenario_node_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "resolver": {
+          "type": "string",
+          "minLength": 1
+        },
+        "resolver_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "requiredness": {
+          "enum": [
+            "REQUIRED",
+            "OPTIONAL",
+            "INFORMATIONAL"
+          ]
+        },
+        "outcome": {
+          "enum": [
+            "PASS",
+            "FAIL",
+            "INVALID",
+            "NOT_APPLICABLE",
+            "NOT_EVALUATED",
+            "INCONCLUSIVE"
+          ]
+        },
+        "expected": {},
+        "observed": {},
+        "evidence_refs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "node_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "oracle_id",
+        "resolver",
+        "requiredness",
+        "outcome",
+        "expected",
+        "observed",
+        "error"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "scenario_node_id"
+          ]
+        },
+        {
+          "required": [
+            "node_id"
+          ]
+        }
+      ],
+      "if": {
+        "properties": {
+          "resolver": {
+            "const": "consensus"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "scenario_node_id",
+          "resolver_version",
+          "evidence_refs"
+        ]
+      }
     }
   ]
 }
