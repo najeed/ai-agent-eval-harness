@@ -60,7 +60,17 @@
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_strict_result_value_rejects_invalid_types"
     },
+    "agentv_runtime/evidence_graph.py::_strict_result_value::73::in->not in": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_strict_result_value_rejects_invalid_types",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_strict_result_value_rejects_invalid_types"
+    },
     "agentv_runtime/evidence_graph.py::_strict_result_value::73::not->": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_strict_result_value_rejects_invalid_types",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_strict_result_value_rejects_invalid_types"
+    },
+    "agentv_runtime/evidence_graph.py::_strict_result_value::74::not->": {
       "nodeid": "tests/unit/core/test_evidence_graph.py::test_strict_result_value_rejects_invalid_types",
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_strict_result_value_rejects_invalid_types"
@@ -80,6 +90,21 @@
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_strict_result_value_rejects_invalid_types"
     },
+    "agentv_runtime/evidence_graph.py::_strict_result_value::78::and->or": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_strict_result_value_rejects_invalid_types",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_strict_result_value_rejects_invalid_types"
+    },
+    "agentv_runtime/evidence_graph.py::_strict_result_value::78::in->not in": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_strict_result_value_rejects_invalid_types",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_strict_result_value_rejects_invalid_types"
+    },
+    "agentv_runtime/evidence_graph.py::_strict_result_value::78::is not->is": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_strict_result_value_rejects_invalid_types",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_strict_result_value_rejects_invalid_types"
+    },
     "agentv_runtime/evidence_graph.py::_strict_result_value::79::not in->in": {
       "nodeid": "tests/unit/core/test_evidence_graph.py::test_strict_result_value_rejects_invalid_types",
       "test_file": "tests/unit/core/test_evidence_graph.py",
@@ -95,6 +120,21 @@
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_strict_result_value_rejects_invalid_types"
     },
+    "agentv_runtime/evidence_graph.py::_strict_result_value::80::not in->in": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_strict_result_value_rejects_invalid_types",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_strict_result_value_rejects_invalid_types"
+    },
+    "agentv_runtime/evidence_graph.py::_strict_result_value::80::not->": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_strict_result_value_rejects_invalid_types",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_strict_result_value_rejects_invalid_types"
+    },
+    "agentv_runtime/evidence_graph.py::_strict_result_value::80::or->and": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_strict_result_value_rejects_invalid_types",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_strict_result_value_rejects_invalid_types"
+    },
     "agentv_runtime/evidence_graph.py::_strict_result_value::83::==->!=": {
       "nodeid": "tests/unit/core/test_evidence_graph.py::test_strict_result_value_rejects_invalid_types",
       "test_file": "tests/unit/core/test_evidence_graph.py",
@@ -105,12 +145,32 @@
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_build_evidence_graph_sequential_executions_and_missing_required"
     },
+    "agentv_runtime/evidence_graph.py::_strict_result_value::84::==->!=": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_strict_result_value_rejects_invalid_types",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_strict_result_value_rejects_invalid_types"
+    },
     "agentv_runtime/evidence_graph.py::_strict_result_value::84::and->or": {
       "nodeid": "tests/unit/core/test_evidence_graph.py::test_strict_result_value_rejects_invalid_types",
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_strict_result_value_rejects_invalid_types"
     },
     "agentv_runtime/evidence_graph.py::_strict_result_value::84::is not->is": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_strict_result_value_rejects_invalid_types",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_strict_result_value_rejects_invalid_types"
+    },
+    "agentv_runtime/evidence_graph.py::_strict_result_value::85::!=->==": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_build_evidence_graph_sequential_executions_and_missing_required",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_build_evidence_graph_sequential_executions_and_missing_required"
+    },
+    "agentv_runtime/evidence_graph.py::_strict_result_value::85::and->or": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_strict_result_value_rejects_invalid_types",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_strict_result_value_rejects_invalid_types"
+    },
+    "agentv_runtime/evidence_graph.py::_strict_result_value::85::is not->is": {
       "nodeid": "tests/unit/core/test_evidence_graph.py::test_strict_result_value_rejects_invalid_types",
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_strict_result_value_rejects_invalid_types"
@@ -125,7 +185,22 @@
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_strict_result_value_rejects_invalid_types"
     },
+    "agentv_runtime/evidence_graph.py::_strict_result_value::88::False->True": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_strict_result_value_rejects_invalid_types",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_strict_result_value_rejects_invalid_types"
+    },
+    "agentv_runtime/evidence_graph.py::_strict_result_value::88::is not->is": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_strict_result_value_rejects_invalid_types",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_strict_result_value_rejects_invalid_types"
+    },
     "agentv_runtime/evidence_graph.py::build_evidence_graph::481::==->!=": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_artifact_evidence_counts_as_complete_provenance",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_artifact_evidence_counts_as_complete_provenance"
+    },
+    "agentv_runtime/evidence_graph.py::build_evidence_graph::482::==->!=": {
       "nodeid": "tests/unit/core/test_evidence_graph.py::test_artifact_evidence_counts_as_complete_provenance",
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_artifact_evidence_counts_as_complete_provenance"
@@ -135,7 +210,17 @@
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_evidence_completeness_ignores_informational_and_rejects_invalid_results"
     },
+    "agentv_runtime/evidence_graph.py::build_evidence_graph::484::!=->==": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_evidence_completeness_ignores_informational_and_rejects_invalid_results",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_evidence_completeness_ignores_informational_and_rejects_invalid_results"
+    },
     "agentv_runtime/evidence_graph.py::build_evidence_graph::486::True->False": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_empty_evidence_graph_has_complete_vacuous_provenance",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_empty_evidence_graph_has_complete_vacuous_provenance"
+    },
+    "agentv_runtime/evidence_graph.py::build_evidence_graph::487::True->False": {
       "nodeid": "tests/unit/core/test_evidence_graph.py::test_empty_evidence_graph_has_complete_vacuous_provenance",
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_empty_evidence_graph_has_complete_vacuous_provenance"
@@ -155,6 +240,11 @@
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_required_direct_trace_result_is_complete"
     },
+    "agentv_runtime/evidence_graph.py::build_evidence_graph::498::==->!=": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_artifact_evidence_counts_as_complete_provenance",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_artifact_evidence_counts_as_complete_provenance"
+    },
     "agentv_runtime/evidence_graph.py::build_evidence_graph::498::and->or": {
       "nodeid": "tests/unit/core/test_evidence_graph.py::test_evidence_completeness_ignores_informational_and_rejects_invalid_results",
       "test_file": "tests/unit/core/test_evidence_graph.py",
@@ -165,7 +255,17 @@
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_evidence_completeness_ignores_informational_and_rejects_invalid_results"
     },
+    "agentv_runtime/evidence_graph.py::build_evidence_graph::498::or->and": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_required_direct_trace_result_is_complete",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_required_direct_trace_result_is_complete"
+    },
     "agentv_runtime/evidence_graph.py::build_evidence_graph::499::and->or": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_evidence_completeness_ignores_informational_and_rejects_invalid_results",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_evidence_completeness_ignores_informational_and_rejects_invalid_results"
+    },
+    "agentv_runtime/evidence_graph.py::build_evidence_graph::499::not->": {
       "nodeid": "tests/unit/core/test_evidence_graph.py::test_evidence_completeness_ignores_informational_and_rejects_invalid_results",
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_evidence_completeness_ignores_informational_and_rejects_invalid_results"
@@ -180,7 +280,22 @@
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_required_direct_trace_result_is_complete"
     },
+    "agentv_runtime/evidence_graph.py::build_evidence_graph::501::and->or": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_evidence_completeness_ignores_informational_and_rejects_invalid_results",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_evidence_completeness_ignores_informational_and_rejects_invalid_results"
+    },
+    "agentv_runtime/evidence_graph.py::build_evidence_graph::501::in->not in": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_required_direct_trace_result_is_complete",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_required_direct_trace_result_is_complete"
+    },
     "agentv_runtime/evidence_graph.py::build_evidence_graph::506::not in->in": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_build_evidence_graph_sequential_executions_and_missing_required",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_build_evidence_graph_sequential_executions_and_missing_required"
+    },
+    "agentv_runtime/evidence_graph.py::build_evidence_graph::507::not in->in": {
       "nodeid": "tests/unit/core/test_evidence_graph.py::test_build_evidence_graph_sequential_executions_and_missing_required",
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_build_evidence_graph_sequential_executions_and_missing_required"
@@ -190,7 +305,17 @@
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_build_evidence_graph_sequential_executions_and_missing_required"
     },
+    "agentv_runtime/evidence_graph.py::build_evidence_graph::509::==->!=": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_build_evidence_graph_sequential_executions_and_missing_required",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_build_evidence_graph_sequential_executions_and_missing_required"
+    },
     "agentv_runtime/evidence_graph.py::build_evidence_graph::510::True->False": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_empty_evidence_graph_has_complete_vacuous_provenance",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_empty_evidence_graph_has_complete_vacuous_provenance"
+    },
+    "agentv_runtime/evidence_graph.py::build_evidence_graph::511::True->False": {
       "nodeid": "tests/unit/core/test_evidence_graph.py::test_empty_evidence_graph_has_complete_vacuous_provenance",
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_empty_evidence_graph_has_complete_vacuous_provenance"
@@ -200,7 +325,17 @@
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_graph_links_assertion_via_carrier_seq"
     },
+    "agentv_runtime/evidence_graph.py::build_evidence_graph::522::evidence_root_hash->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_graph_links_assertion_via_carrier_seq",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_graph_links_assertion_via_carrier_seq"
+    },
     "agentv_runtime/evidence_graph.py::build_evidence_graph::527::not->": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_graph_links_assertion_via_carrier_seq",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_graph_links_assertion_via_carrier_seq"
+    },
+    "agentv_runtime/evidence_graph.py::build_evidence_graph::528::not->": {
       "nodeid": "tests/unit/core/test_evidence_graph.py::test_graph_links_assertion_via_carrier_seq",
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_graph_links_assertion_via_carrier_seq"
@@ -210,12 +345,27 @@
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_build_evidence_graph_from_events_with_tuples_and_carrier_upgrade"
     },
+    "agentv_runtime/evidence_graph.py::build_evidence_graph_from_events::570::in->not in": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_build_evidence_graph_from_events_with_tuples_and_carrier_upgrade",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_build_evidence_graph_from_events_with_tuples_and_carrier_upgrade"
+    },
     "agentv_runtime/evidence_graph.py::build_evidence_graph_from_events::598::in->not in": {
       "nodeid": "tests/unit/core/test_evidence_graph.py::test_build_evidence_graph_from_events_with_tuples_and_carrier_upgrade",
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_build_evidence_graph_from_events_with_tuples_and_carrier_upgrade"
     },
+    "agentv_runtime/evidence_graph.py::build_evidence_graph_from_events::599::in->not in": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_build_evidence_graph_from_events_with_tuples_and_carrier_upgrade",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_build_evidence_graph_from_events_with_tuples_and_carrier_upgrade"
+    },
     "agentv_runtime/evidence_graph.py::build_evidence_graph_from_events::631::==->!=": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_build_evidence_graph_ignores_unknown_events_and_keeps_first_unsequenced_assertion",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_build_evidence_graph_ignores_unknown_events_and_keeps_first_unsequenced_assertion"
+    },
+    "agentv_runtime/evidence_graph.py::build_evidence_graph_from_events::632::==->!=": {
       "nodeid": "tests/unit/core/test_evidence_graph.py::test_build_evidence_graph_ignores_unknown_events_and_keeps_first_unsequenced_assertion",
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_build_evidence_graph_ignores_unknown_events_and_keeps_first_unsequenced_assertion"
@@ -230,7 +380,22 @@
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_build_evidence_graph_from_events_dict_stream_and_execution_graph_node_metrics"
     },
+    "agentv_runtime/evidence_graph.py::build_evidence_graph_from_events::656::False->True": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_build_evidence_graph_from_events_dict_stream_and_execution_graph_node_metrics",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_build_evidence_graph_from_events_dict_stream_and_execution_graph_node_metrics"
+    },
+    "agentv_runtime/evidence_graph.py::build_evidence_graph_from_events::657::==->!=": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_build_evidence_graph_from_events_dict_stream_and_execution_graph_node_metrics",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_build_evidence_graph_from_events_dict_stream_and_execution_graph_node_metrics"
+    },
     "agentv_runtime/evidence_graph.py::build_evidence_graph_from_events::681::False->True": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_build_evidence_graph_sequential_executions_and_missing_required",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_build_evidence_graph_sequential_executions_and_missing_required"
+    },
+    "agentv_runtime/evidence_graph.py::build_evidence_graph_from_events::682::False->True": {
       "nodeid": "tests/unit/core/test_evidence_graph.py::test_build_evidence_graph_sequential_executions_and_missing_required",
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_build_evidence_graph_sequential_executions_and_missing_required"
@@ -240,7 +405,17 @@
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_build_evidence_graph_ignores_unknown_events_and_keeps_first_unsequenced_assertion"
     },
+    "agentv_runtime/evidence_graph.py::build_evidence_graph_from_events::688::in->not in": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_build_evidence_graph_ignores_unknown_events_and_keeps_first_unsequenced_assertion",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_build_evidence_graph_ignores_unknown_events_and_keeps_first_unsequenced_assertion"
+    },
     "agentv_runtime/evidence_graph.py::build_evidence_graph_from_events::709::not in->in": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_build_evidence_graph_from_events_with_tuples_and_carrier_upgrade",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_build_evidence_graph_from_events_with_tuples_and_carrier_upgrade"
+    },
+    "agentv_runtime/evidence_graph.py::build_evidence_graph_from_events::710::not in->in": {
       "nodeid": "tests/unit/core/test_evidence_graph.py::test_build_evidence_graph_from_events_with_tuples_and_carrier_upgrade",
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_build_evidence_graph_from_events_with_tuples_and_carrier_upgrade"
@@ -260,6 +435,21 @@
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_build_evidence_graph_sequential_executions_and_missing_required"
     },
+    "agentv_runtime/evidence_graph.py::build_evidence_graph_from_events::717::!=->==": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_build_evidence_graph_sequential_executions_and_missing_required",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_build_evidence_graph_sequential_executions_and_missing_required"
+    },
+    "agentv_runtime/evidence_graph.py::build_evidence_graph_from_events::717::and->or": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_build_evidence_graph_from_events_with_tuples_and_carrier_upgrade",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_build_evidence_graph_from_events_with_tuples_and_carrier_upgrade"
+    },
+    "agentv_runtime/evidence_graph.py::build_evidence_graph_from_events::717::is not->is": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_build_evidence_graph_sequential_executions_and_missing_required",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_build_evidence_graph_sequential_executions_and_missing_required"
+    },
     "agentv_runtime/evidence_graph.py::build_evidence_graph_from_events::719::and->or": {
       "nodeid": "tests/unit/core/test_evidence_graph.py::test_build_evidence_graph_ignores_unknown_events_and_keeps_first_unsequenced_assertion",
       "test_file": "tests/unit/core/test_evidence_graph.py",
@@ -270,7 +460,22 @@
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_build_evidence_graph_from_events_with_tuples_and_carrier_upgrade"
     },
+    "agentv_runtime/evidence_graph.py::build_evidence_graph_from_events::720::and->or": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_build_evidence_graph_ignores_unknown_events_and_keeps_first_unsequenced_assertion",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_build_evidence_graph_ignores_unknown_events_and_keeps_first_unsequenced_assertion"
+    },
+    "agentv_runtime/evidence_graph.py::build_evidence_graph_from_events::720::not->": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_build_evidence_graph_from_events_with_tuples_and_carrier_upgrade",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_build_evidence_graph_from_events_with_tuples_and_carrier_upgrade"
+    },
     "agentv_runtime/evidence_graph.py::compute_evidence_graph_root::735::evidence_root_hash->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_compute_evidence_graph_root_mapping_and_dicts",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_compute_evidence_graph_root_mapping_and_dicts"
+    },
+    "agentv_runtime/evidence_graph.py::compute_evidence_graph_root::736::evidence_root_hash->__mutation_missing_commitment__": {
       "nodeid": "tests/unit/core/test_evidence_graph.py::test_compute_evidence_graph_root_mapping_and_dicts",
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_compute_evidence_graph_root_mapping_and_dicts"
@@ -280,7 +485,17 @@
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_index_maps_seq_to_line_hash"
     },
+    "agentv_runtime/evidence_graph.py::index_events_by_seq::112::in->not in": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_index_maps_seq_to_line_hash",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_index_maps_seq_to_line_hash"
+    },
     "agentv_runtime/evidence_graph.py::link_assertion::311::False->True": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_link_assertion_preserves_direct_and_fallback_provenance_semantics",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_link_assertion_preserves_direct_and_fallback_provenance_semantics"
+    },
+    "agentv_runtime/evidence_graph.py::link_assertion::312::False->True": {
       "nodeid": "tests/unit/core/test_evidence_graph.py::test_link_assertion_preserves_direct_and_fallback_provenance_semantics",
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_link_assertion_preserves_direct_and_fallback_provenance_semantics"
@@ -300,7 +515,27 @@
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_link_assertion_all_outcome_states"
     },
+    "agentv_runtime/evidence_graph.py::link_assertion::322::True->False": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_link_assertion_all_outcome_states",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_link_assertion_all_outcome_states"
+    },
+    "agentv_runtime/evidence_graph.py::link_assertion::322::is->is not": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_link_assertion_preserves_direct_and_fallback_provenance_semantics",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_link_assertion_preserves_direct_and_fallback_provenance_semantics"
+    },
+    "agentv_runtime/evidence_graph.py::link_assertion::322::or->and": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_link_assertion_all_outcome_states",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_link_assertion_all_outcome_states"
+    },
     "agentv_runtime/evidence_graph.py::link_assertion::323::is not->is": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_link_assertion_preserves_direct_and_fallback_provenance_semantics",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_link_assertion_preserves_direct_and_fallback_provenance_semantics"
+    },
+    "agentv_runtime/evidence_graph.py::link_assertion::324::is not->is": {
       "nodeid": "tests/unit/core/test_evidence_graph.py::test_link_assertion_preserves_direct_and_fallback_provenance_semantics",
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_link_assertion_preserves_direct_and_fallback_provenance_semantics"
@@ -310,7 +545,17 @@
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_link_assertion_all_outcome_states"
     },
+    "agentv_runtime/evidence_graph.py::link_assertion::326::in->not in": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_link_assertion_all_outcome_states",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_link_assertion_all_outcome_states"
+    },
     "agentv_runtime/evidence_graph.py::link_assertion::327::in->not in": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_link_assertion_all_outcome_states",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_link_assertion_all_outcome_states"
+    },
+    "agentv_runtime/evidence_graph.py::link_assertion::328::in->not in": {
       "nodeid": "tests/unit/core/test_evidence_graph.py::test_link_assertion_all_outcome_states",
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_link_assertion_all_outcome_states"
@@ -320,7 +565,17 @@
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_link_assertion_all_outcome_states"
     },
+    "agentv_runtime/evidence_graph.py::link_assertion::330::in->not in": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_link_assertion_all_outcome_states",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_link_assertion_all_outcome_states"
+    },
     "agentv_runtime/evidence_graph.py::link_assertion::331::in->not in": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_link_assertion_all_outcome_states",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_link_assertion_all_outcome_states"
+    },
+    "agentv_runtime/evidence_graph.py::link_assertion::332::in->not in": {
       "nodeid": "tests/unit/core/test_evidence_graph.py::test_link_assertion_all_outcome_states",
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_link_assertion_all_outcome_states"
@@ -330,7 +585,17 @@
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_link_assertion_all_outcome_states"
     },
+    "agentv_runtime/evidence_graph.py::link_assertion::334::in->not in": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_link_assertion_all_outcome_states",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_link_assertion_all_outcome_states"
+    },
     "agentv_runtime/evidence_graph.py::link_assertion::335::in->not in": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_link_assertion_all_outcome_states",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_link_assertion_all_outcome_states"
+    },
+    "agentv_runtime/evidence_graph.py::link_assertion::336::in->not in": {
       "nodeid": "tests/unit/core/test_evidence_graph.py::test_link_assertion_all_outcome_states",
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_link_assertion_all_outcome_states"
@@ -340,7 +605,17 @@
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_link_assertion_preserves_direct_and_fallback_provenance_semantics"
     },
+    "agentv_runtime/evidence_graph.py::link_assertion::341::False->True": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_link_assertion_preserves_direct_and_fallback_provenance_semantics",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_link_assertion_preserves_direct_and_fallback_provenance_semantics"
+    },
     "agentv_runtime/evidence_graph.py::link_assertion::343::False->True": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_link_assertion_all_outcome_states",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_link_assertion_all_outcome_states"
+    },
+    "agentv_runtime/evidence_graph.py::link_assertion::344::False->True": {
       "nodeid": "tests/unit/core/test_evidence_graph.py::test_link_assertion_all_outcome_states",
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_link_assertion_all_outcome_states"
@@ -350,7 +625,17 @@
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_link_assertion_all_outcome_states"
     },
+    "agentv_runtime/evidence_graph.py::link_assertion::347::==->!=": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_link_assertion_all_outcome_states",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_link_assertion_all_outcome_states"
+    },
     "agentv_runtime/evidence_graph.py::link_assertion::352::in->not in": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_evidence_completeness_ignores_informational_and_rejects_invalid_results",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_evidence_completeness_ignores_informational_and_rejects_invalid_results"
+    },
+    "agentv_runtime/evidence_graph.py::link_assertion::353::in->not in": {
       "nodeid": "tests/unit/core/test_evidence_graph.py::test_evidence_completeness_ignores_informational_and_rejects_invalid_results",
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_evidence_completeness_ignores_informational_and_rejects_invalid_results"
@@ -360,7 +645,17 @@
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_graph_links_assertion_via_carrier_seq"
     },
+    "agentv_runtime/evidence_graph.py::link_assertion::369::in->not in": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_graph_links_assertion_via_carrier_seq",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_graph_links_assertion_via_carrier_seq"
+    },
     "agentv_runtime/evidence_graph.py::link_assertion::370::in->not in": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_graph_links_assertion_via_carrier_seq",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_graph_links_assertion_via_carrier_seq"
+    },
+    "agentv_runtime/evidence_graph.py::link_assertion::371::in->not in": {
       "nodeid": "tests/unit/core/test_evidence_graph.py::test_graph_links_assertion_via_carrier_seq",
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_graph_links_assertion_via_carrier_seq"
@@ -370,12 +665,27 @@
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_graph_links_assertion_via_carrier_seq"
     },
+    "agentv_runtime/evidence_graph.py::link_assertion::373::in->not in": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_graph_links_assertion_via_carrier_seq",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_graph_links_assertion_via_carrier_seq"
+    },
     "agentv_runtime/evidence_graph.py::link_assertion::376::is->is not": {
       "nodeid": "tests/unit/core/test_evidence_graph.py::test_incomplete_evidence_references_and_artifacts_remain_unresolved",
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_incomplete_evidence_references_and_artifacts_remain_unresolved"
     },
+    "agentv_runtime/evidence_graph.py::link_assertion::377::is->is not": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_incomplete_evidence_references_and_artifacts_remain_unresolved",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_incomplete_evidence_references_and_artifacts_remain_unresolved"
+    },
     "agentv_runtime/evidence_graph.py::link_assertion::380::is not->is": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_graph_links_assertion_via_carrier_seq",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_graph_links_assertion_via_carrier_seq"
+    },
+    "agentv_runtime/evidence_graph.py::link_assertion::381::is not->is": {
       "nodeid": "tests/unit/core/test_evidence_graph.py::test_graph_links_assertion_via_carrier_seq",
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_graph_links_assertion_via_carrier_seq"
@@ -390,12 +700,27 @@
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_link_assertion_preserves_direct_and_fallback_provenance_semantics"
     },
+    "agentv_runtime/evidence_graph.py::link_assertion::391::True->False": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_link_assertion_preserves_direct_and_fallback_provenance_semantics",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_link_assertion_preserves_direct_and_fallback_provenance_semantics"
+    },
     "agentv_runtime/evidence_graph.py::link_assertion::395::and->or": {
       "nodeid": "tests/unit/core/test_evidence_graph.py::test_incomplete_evidence_references_and_artifacts_remain_unresolved",
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_incomplete_evidence_references_and_artifacts_remain_unresolved"
     },
     "agentv_runtime/evidence_graph.py::link_assertion::395::in->not in": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_incomplete_evidence_references_and_artifacts_remain_unresolved",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_incomplete_evidence_references_and_artifacts_remain_unresolved"
+    },
+    "agentv_runtime/evidence_graph.py::link_assertion::396::and->or": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_incomplete_evidence_references_and_artifacts_remain_unresolved",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_incomplete_evidence_references_and_artifacts_remain_unresolved"
+    },
+    "agentv_runtime/evidence_graph.py::link_assertion::396::in->not in": {
       "nodeid": "tests/unit/core/test_evidence_graph.py::test_incomplete_evidence_references_and_artifacts_remain_unresolved",
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_incomplete_evidence_references_and_artifacts_remain_unresolved"
@@ -410,12 +735,32 @@
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_link_assertion_preserves_direct_and_fallback_provenance_semantics"
     },
+    "agentv_runtime/evidence_graph.py::link_assertion::402::True->False": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_link_assertion_preserves_direct_and_fallback_provenance_semantics",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_link_assertion_preserves_direct_and_fallback_provenance_semantics"
+    },
+    "agentv_runtime/evidence_graph.py::link_assertion::403::False->True": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_link_assertion_preserves_direct_and_fallback_provenance_semantics",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_link_assertion_preserves_direct_and_fallback_provenance_semantics"
+    },
     "agentv_runtime/evidence_graph.py::link_assertion::407::and->or": {
       "nodeid": "tests/unit/core/test_evidence_graph.py::test_link_assertion_preserves_direct_and_fallback_provenance_semantics",
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_link_assertion_preserves_direct_and_fallback_provenance_semantics"
     },
     "agentv_runtime/evidence_graph.py::link_assertion::407::in->not in": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_link_assertion_preserves_direct_and_fallback_provenance_semantics",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_link_assertion_preserves_direct_and_fallback_provenance_semantics"
+    },
+    "agentv_runtime/evidence_graph.py::link_assertion::408::and->or": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_link_assertion_preserves_direct_and_fallback_provenance_semantics",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_link_assertion_preserves_direct_and_fallback_provenance_semantics"
+    },
+    "agentv_runtime/evidence_graph.py::link_assertion::408::in->not in": {
       "nodeid": "tests/unit/core/test_evidence_graph.py::test_link_assertion_preserves_direct_and_fallback_provenance_semantics",
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_link_assertion_preserves_direct_and_fallback_provenance_semantics"
@@ -430,12 +775,27 @@
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_required_direct_trace_result_is_complete"
     },
+    "agentv_runtime/evidence_graph.py::link_assertion::415::True->False": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_required_direct_trace_result_is_complete",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_required_direct_trace_result_is_complete"
+    },
     "agentv_runtime/evidence_graph.py::link_assertion::419::and->or": {
       "nodeid": "tests/unit/core/test_evidence_graph.py::test_link_assertion_preserves_direct_and_fallback_provenance_semantics",
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_link_assertion_preserves_direct_and_fallback_provenance_semantics"
     },
     "agentv_runtime/evidence_graph.py::link_assertion::419::in->not in": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_graph_links_assertion_via_carrier_seq",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_graph_links_assertion_via_carrier_seq"
+    },
+    "agentv_runtime/evidence_graph.py::link_assertion::420::and->or": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_link_assertion_preserves_direct_and_fallback_provenance_semantics",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_link_assertion_preserves_direct_and_fallback_provenance_semantics"
+    },
+    "agentv_runtime/evidence_graph.py::link_assertion::420::in->not in": {
       "nodeid": "tests/unit/core/test_evidence_graph.py::test_graph_links_assertion_via_carrier_seq",
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_graph_links_assertion_via_carrier_seq"
@@ -450,12 +810,27 @@
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_link_assertion_preserves_direct_and_fallback_provenance_semantics"
     },
+    "agentv_runtime/evidence_graph.py::link_assertion::426::True->False": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_graph_links_assertion_via_carrier_seq",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_graph_links_assertion_via_carrier_seq"
+    },
+    "agentv_runtime/evidence_graph.py::link_assertion::427::False->True": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_link_assertion_preserves_direct_and_fallback_provenance_semantics",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_link_assertion_preserves_direct_and_fallback_provenance_semantics"
+    },
     "agentv_runtime/evidence_graph.py::link_assertion::437::False->True": {
       "nodeid": "tests/unit/core/test_evidence_graph.py::test_unresolved_assertions_never_invent_provenance",
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_unresolved_assertions_never_invent_provenance"
     },
     "agentv_runtime/evidence_graph.py::link_assertion::438::False->True": {
+      "nodeid": "tests/unit/core/test_evidence_graph.py::test_incomplete_evidence_references_and_artifacts_remain_unresolved",
+      "test_file": "tests/unit/core/test_evidence_graph.py",
+      "test_name": "test_incomplete_evidence_references_and_artifacts_remain_unresolved"
+    },
+    "agentv_runtime/evidence_graph.py::link_assertion::439::False->True": {
       "nodeid": "tests/unit/core/test_evidence_graph.py::test_incomplete_evidence_references_and_artifacts_remain_unresolved",
       "test_file": "tests/unit/core/test_evidence_graph.py",
       "test_name": "test_incomplete_evidence_references_and_artifacts_remain_unresolved"
@@ -1076,7 +1451,7 @@
       "test_name": "test_approval_consumption_validates_every_authorization_binding"
     },
     "eval_runner/approval_validation.py::consume_approval::39::in->not in": {
-      "nodeid": "tests/unit/core/test_approval_store.py::test_approval_consumption_validates_every_authorization_binding[pending-ApprovalNotGranted-file]",
+      "nodeid": "tests/unit/core/test_approval_store.py::test_approval_consumption_validates_every_authorization_binding[spent-ApprovalReplayBlocked-file]",
       "test_file": "tests/unit/core/test_approval_store.py",
       "test_name": "test_approval_consumption_validates_every_authorization_binding"
     },
@@ -3706,7 +4081,7 @@
       "test_name": "test_handle_hitl_ci_mode_and_env_suspension_guards"
     },
     "eval_runner/session.py::_handle_hitl::3204::and->or": {
-      "nodeid": "tests/unit/core/test_hitl_resumption_timing_contract.py::test_hitl_resumption_wait_uses_decision_time_only_when_available_and_ordered[0-3000.0]",
+      "nodeid": "tests/unit/core/test_hitl_resumption_timing_contract.py::test_hitl_resumption_wait_uses_decision_time_only_when_available_and_ordered[999-3000.0]",
       "test_file": "tests/unit/core/test_hitl_resumption_timing_contract.py",
       "test_name": "test_hitl_resumption_wait_uses_decision_time_only_when_available_and_ordered"
     },
@@ -4431,7 +4806,7 @@
       "test_name": "test_policy_evidence_target_is_a_nonempty_string_before_dispatch"
     },
     "eval_runner/session_components/state_parity.py::_resolve_target::455::not->": {
-      "nodeid": "tests/unit/core/test_ci_mutation_boundary_contracts.py::test_policy_evidence_target_is_a_nonempty_string_before_dispatch[42]",
+      "nodeid": "tests/unit/core/test_ci_mutation_boundary_contracts.py::test_policy_evidence_target_is_a_nonempty_string_before_dispatch[]",
       "test_file": "tests/unit/core/test_ci_mutation_boundary_contracts.py",
       "test_name": "test_policy_evidence_target_is_a_nonempty_string_before_dispatch"
     },
@@ -4746,7 +5121,7 @@
       "test_name": "test_policy_denial_without_detailed_violations_still_blocks_the_write"
     },
     "eval_runner/tool_sandbox.py::_execute_core::558::in->not in": {
-      "nodeid": "tests/unit/core/test_sandbox_policy_commit_contract.py::test_policy_denial_without_detailed_violations_still_blocks_the_write[violations2]",
+      "nodeid": "tests/unit/core/test_sandbox_policy_commit_contract.py::test_policy_denial_without_detailed_violations_still_blocks_the_write[violations1]",
       "test_file": "tests/unit/core/test_sandbox_policy_commit_contract.py",
       "test_name": "test_policy_denial_without_detailed_violations_still_blocks_the_write"
     },
@@ -6426,9 +6801,9 @@
       "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
     },
     "eval_runner/verifier.py::verify_certification_artifact::4096::and->or": {
-      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_coverage_booster",
-      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
-      "test_name": "test_verify_certification_artifact_coverage_booster"
+      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
+      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
+      "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
     },
     "eval_runner/verifier.py::verify_certification_artifact::4096::not->": {
       "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
@@ -6636,7 +7011,7 @@
       "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
     },
     "eval_runner/verifier.py::verify_package::3019::and->or": {
-      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package-altered-False]",
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package-matching-True]",
       "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
       "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
     },
@@ -7341,7 +7716,7 @@
       "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
     },
     "eval_runner/verifier.py::verify_package_artifacts::2313::and->or": {
-      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-altered-False]",
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
       "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
       "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
     },
@@ -9544,7 +9919,7 @@
       "test_name": "test_certificate_integrity_accepts_declared_scenario_hash_locations"
     }
   },
-  "total_mutants": 1781,
+  "total_mutants": 1856,
   "total_scopes": 127,
   "version": 1
 }

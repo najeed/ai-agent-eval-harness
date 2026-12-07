@@ -43,7 +43,7 @@ dependencies = [
 # 1. Direct Native Provider SDKs
 # (OpenAI, Anthropic, Grok, Ollama connect directly via aiohttp; no external Python SDKs required)
 provider-gemini = [
-    "google-genai==3.6.1",
+    "google-genai==3.7.0",
 ]
 
 # 2. Framework Environments (Evaluated and verified agent architectures)

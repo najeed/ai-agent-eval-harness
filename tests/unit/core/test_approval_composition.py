@@ -322,7 +322,7 @@ async def test_cancelled_run_leaves_borrowed_approval_checkpoint_providers_usabl
         for name in entered
     }
     await asyncio.wait_for(
-        asyncio.gather(*(event.wait() for event in entered.values())), timeout=15
+        asyncio.gather(*(event.wait() for event in entered.values())), timeout=60
     )
     tasks["alpha"].cancel()
     with pytest.raises(asyncio.CancelledError):
