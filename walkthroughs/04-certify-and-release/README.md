@@ -14,4 +14,4 @@ Labelled copies test rejection. Changed trace bytes must fail with a hash mismat
 
 A release process can invoke `agentv gate --run-id <your-run-id>` using the same isolated provider/trust configuration. Rejection returns nonzero. The outer demonstration asserts that expected failure without erasing the gate's recorded exit. The default gate checks certification/integrity; it does not enforce the withdrawn example Rho YAML policy.
 
-Continue with [credential-free local PQC](post_quantum_verification/README.md), with CycleCore available as an explicitly selected optional provider.
+Continue with [credential-free local PQC](post-quantum-verification/README.md), with CycleCore available as an explicitly selected optional provider.

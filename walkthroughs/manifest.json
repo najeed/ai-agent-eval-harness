@@ -15,7 +15,10 @@
   "optional_exercises": [
     {
       "id": "pqc",
-      "arguments": ["--pqc-provider", "cyclecore"],
+      "arguments": [
+        "--pqc-provider",
+        "cyclecore"
+      ],
       "provider": "CycleCore",
       "third_party": true,
       "requires": [
@@ -26,8 +29,7 @@
       ]
     }
   ],
-  "retained_importer": "Phase 4 - Production & Governance - Expert/trace_importer",
-  "withdrawn_legacy_modules": 24,
+  "retained_importer": "specialist-tracks/trace-importer",
   "specialist_exercises": [
     "multi-agent",
     "failed-handoff",
@@ -38,5 +40,12 @@
     "replay",
     "diagnose",
     "judges"
+  ],
+  "curriculum_roots": [
+    "01-first-verified-agent",
+    "02-break-before-deployment",
+    "03-complex-business-workflows",
+    "04-certify-and-release",
+    "specialist-tracks"
   ]
 }

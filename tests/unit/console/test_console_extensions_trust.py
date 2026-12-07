@@ -246,6 +246,7 @@ def test_publish_failure_leaves_no_partial_version(trust_jail):
     assert not (artifact_root / "bad-extension" / "1.0.0").exists()
 
 
+@pytest.mark.trust_root("provisioning")
 def test_publish_returns_signed_navigation_records_in_descriptor(trust_jail):
     source = trust_jail["root"] / "navigation-source"
     source.mkdir()
@@ -296,6 +297,7 @@ def test_publish_api_returns_origin_relative_descriptor(client, trust_jail):
     assert response.get_json()["sriHash"].startswith("sha3-256-")
 
 
+@pytest.mark.trust_root("provisioning")
 def test_verify_detects_corruption_and_repair_restores_only_identical_bytes(trust_jail):
     source = trust_jail["root"] / "repair-source"
     source.mkdir()
@@ -351,6 +353,7 @@ def test_verify_detects_corruption_and_repair_restores_only_identical_bytes(trus
         )
 
 
+@pytest.mark.trust_root("provisioning")
 class TestExtensionPublisherExhaustiveCoverage:
     """Exhaustive tests for edge cases across extension_publisher."""
 

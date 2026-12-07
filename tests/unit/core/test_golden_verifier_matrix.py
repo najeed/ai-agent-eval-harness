@@ -1121,6 +1121,7 @@ def test_verifier_invalid_manifest_branches(clean_vault_setup):
     assert TraceVerifier.verify_trace(trace_file, manifest_path) is False
 
 
+@pytest.mark.trust_root("provisioning")
 def test_verification_service_interceptor_pipeline():
     """
     Mutation Assurance Test: Verifies VerificationService interceptor pipeline

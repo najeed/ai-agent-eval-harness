@@ -1141,6 +1141,7 @@ def test_read_run_truth_level_behaviors(provider):
     )
 
 
+@pytest.mark.trust_root("provisioning")
 def test_extract_computed_run_outcome_behaviors():
     assert CertificationService.extract_computed_run_outcome() == ("inconclusive", 0.0)
     assert CertificationService.extract_computed_run_outcome(events=[]) == (
@@ -1765,6 +1766,7 @@ def test_read_run_truth_level_edge_cases(provider):
     ) == (None, False)
 
 
+@pytest.mark.trust_root("provisioning")
 def test_extract_computed_run_outcome_edge_cases():
 
     IdentityService._provision_local_identity("eval_kernel")

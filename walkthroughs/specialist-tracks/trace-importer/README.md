@@ -1,4 +1,4 @@
-# Module 10: Import a reviewed native recording
+# Import a reviewed native recording
 
 This walkthrough uses a synthetic native recorder fixture and the real
 `agentv import-drift` command. It requires an installed AgentV environment and
@@ -10,7 +10,7 @@ Run from the repository root, with the intended Python environment active. Choos
 a fresh working directory; the helper refuses to replace an existing recording.
 
 ```bash
-python "walkthroughs/Phase 4 - Production & Governance - Expert/trace_importer/Generate_Prod_Log.py" --work-dir .tmp/trace-import-demo
+python "walkthroughs/specialist-tracks/trace-importer/Generate_Prod_Log.py" --work-dir .tmp/trace-import-demo
 ```
 
 The resulting `recording.jsonl` contains a `run_start` for `recorded_session`,
@@ -27,7 +27,7 @@ independent state evidence. The importer never derives expected outcomes from
 the recorded answer or inserts an accuracy threshold.
 
 ```bash
-python "walkthroughs/Phase 4 - Production & Governance - Expert/trace_importer/Step_1_Import_to_Scenario.py" --work-dir .tmp/trace-import-demo
+python "walkthroughs/specialist-tracks/trace-importer/Step_1_Import_to_Scenario.py" --work-dir .tmp/trace-import-demo
 ```
 
 The helper calls the real CLI with explicit input format, expectations, scenario

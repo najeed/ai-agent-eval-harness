@@ -944,6 +944,7 @@ def test_public_verify_run_provisional_and_package_empty_line(client, console_ja
         assert body["terminal_verdict"] == "UNVERIFIED"
 
 
+@pytest.mark.trust_root("provisioning")
 def test_private_key_pem_bytes_production_and_dev_branches():
     from cryptography.hazmat.primitives.asymmetric import ed25519
 

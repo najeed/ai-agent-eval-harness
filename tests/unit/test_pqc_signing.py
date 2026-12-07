@@ -3,6 +3,8 @@ import tempfile
 import unittest
 from unittest.mock import MagicMock
 
+import pytest
+
 # Mock cyclecore_pq before importing eval_runner
 mock_cyclecore = MagicMock()
 sys.modules["cyclecore_pq"] = mock_cyclecore
@@ -12,6 +14,7 @@ from eval_runner import config, identity, verifier  # noqa: E402
 from eval_runner.reference.local_run_store import LocalFileRunStore  # noqa: E402
 
 
+@pytest.mark.trust_root("provisioning")
 class TestPQCSigning(unittest.TestCase):
     def setUp(self):
         # The local reference provider owns its files internally; tests seed

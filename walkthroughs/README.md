@@ -27,9 +27,26 @@ Choose a **new output directory** each time. Existing directories are refused. S
 | 3 | Observe bounded retries, exhaustion and durable approvals | [Complex business workflows](03-complex-business-workflows/README.md) |
 | 4 | Certify evidence, reject tampering and gate a release | [Certify and release](04-certify-and-release/README.md) |
 
-Run [local PQC verification](04-certify-and-release/post_quantum_verification/README.md) without credentials, or explicitly select optional CycleCore with its provider prerequisites. [Specialist tracks](specialist-tracks/README.md) cover independent agents, replay, adapters, packs, extraction, translation, actual judges and explicit label review. [Capabilities and migration](CAPABILITIES.md) lists exact interfaces and limitations.
+Run [local PQC verification](04-certify-and-release/post-quantum-verification/README.md) without credentials, or explicitly select optional CycleCore with its provider prerequisites. [Specialist tracks](specialist-tracks/README.md) cover independent agents, replay, adapters, packs, extraction, translation, actual judges and explicit label review. [Capabilities and migration](CAPABILITIES.md) lists exact interfaces and limitations.
 
 No score is promised in advance. The runner checks observed Runtime decisions against the deliberately constructed exercise and reads actual ledger state. Unexpected results fail; command logs remain available for diagnosis.
+
+## Folder disposition
+
+The numbered folders are the core curriculum. Public guide directories use lowercase, hyphenated names. The four old phase directories and their withdrawn entry points have been removed; there is one supported syllabus.
+
+| Path | Purpose |
+| --- | --- |
+| `01-first-verified-agent/` | **Keep**: phase 1. |
+| `02-break-before-deployment/` | **Keep**: phase 2. |
+| `03-complex-business-workflows/` | **Keep**: phase 3, including its optional multi-agent and replay guides. Specialist navigation links to those guides; they are not duplicated. |
+| `04-certify-and-release/` | **Keep**: phase 4, including `post-quantum-verification/`. Local `cryptography` is the default PQC path; CycleCore is optional 3PP. |
+| `specialist-tracks/` | **Keep**: optional integrations and calibration outside the core sequence. |
+| `support/`, `tests/` and root Python helpers | **Keep**: shared implementation, test coverage and command entry points; these are not extra learning phases. |
+| `specialist-tracks/trace-importer/` | **Keep**: the retained native recording importer, relocated from the removed legacy curriculum. |
+| `__pycache__/` | Generated cache, not curriculum or source to retain. |
+
+The manifest and smoke runner check this structure, documented commands and local links. Superseded demonstrations and stories remain in Git history. The current guides retain the Aethelgard business context; retired implementations are not shipped alongside them.
 
 ## Inspect the Console
 
@@ -51,4 +68,4 @@ python walkthroughs/smoke.py --work-dir scratch/walkthrough-smoke
 
 The [exercise manifest](manifest.json) drives actual core runs, positive and negative paths, agent-outage propagation, invalid-schema rejection, output-reuse refusal and local Markdown target checks. Child paths contain spaces. Fresh logs and `acceptance.json` go to your output directory. Failed checks return nonzero. Local PQC runs in the core suite. Optional CycleCore is reported separately and never counted as a passed live-provider test without execution.
 
-The previous 24 simulated modules are withdrawn. Their entry points return code 2 without modifying configuration; surviving synthetic input fixtures are labelled archived examples. The honest trace importer is retained. This narrower curriculum claims no blanket OS isolation, NIST compliance, universal judge threshold or commercial model ranking.
+The previous 24 simulated modules and their retirement shims have been removed. The honest trace importer is retained under `specialist-tracks/trace-importer/`. This narrower curriculum claims no blanket OS isolation, NIST compliance, universal judge threshold or commercial model ranking.

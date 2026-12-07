@@ -43,7 +43,7 @@ The unscoped `hitl-resume` CLI rejected provider ownership in testing. Approval 
 
 The installed Runtime calibration console mislabels Pearson as Rho and optimized F1 as baseline F1. The walkthrough executes that API while reporting explicitly defined held-out metrics separately. Runtime `Weighted_Average` does not consume unequal judge weights; no such behavior is claimed. The earlier audit observed FAIL/INCONCLUSIVE consensus alongside positive successful-attempt counts. Native required consensus now uses the typed required-oracle path, persisted vote evidence and certification/verification enforcement. See the [consensus contract](../docs/consensus-gating.md). Historical audit artifacts retain the original discrepancy. These are recorded capability boundaries, not walkthrough-local simulations of missing Runtime features.
 
-The [specialist guides](specialist-tracks/README.md) replace the retired demonstrations. The old entry points remain migration shims. Fabricated commercial benchmarking remains removed by design.
+The [specialist guides](specialist-tracks/README.md) replace the retired demonstrations. The withdrawn legacy phase folders and entry points have been removed. The retained native recording importer lives in `specialist-tracks/trace-importer/`. Fabricated commercial benchmarking remains removed by design.
 
 ## Acceptance limits
 

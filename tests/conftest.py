@@ -472,6 +472,7 @@ def isolate_trust_root(request, monkeypatch):
     from eval_runner.identity import IdentityService
 
     monkeypatch.setattr(IdentityService, "_pqc_client", None)
+    monkeypatch.setattr(IdentityService, "_pqc_client_config", None)
 
     for name in tuple(os.environ):
         if name.startswith(("CORE_ARTIFACT_SIGNING_PEM_", "AES_PUBLIC_KEY_")) or name in {
@@ -509,12 +510,15 @@ def isolate_trust_root(request, monkeypatch):
         raise ValueError(f"Unknown trust_root mode: {mode}")
 
     if mode in {"shared", "empty"}:
+        original_provision = IdentityService._provision_local_identity
 
         def unexpected_provisioning(identity_id):
-            pytest.fail(
-                f"Unexpected provisioning of {identity_id!r} in {mode} trust mode; "
-                "request a private or provisioning root"
-            )
+            if mode == "empty" or Path(config.TRUST_ROOT).resolve() == Path(root).resolve():
+                pytest.fail(
+                    f"Unexpected provisioning of {identity_id!r} in {mode} trust mode; "
+                    "request a private or provisioning root"
+                )
+            return original_provision(identity_id)
 
         monkeypatch.setattr(IdentityService, "_provision_local_identity", unexpected_provisioning)
 

@@ -90,16 +90,16 @@ Autonomous software must be provably trustworthy before it earns the right to ac
 
 ## 🎓 Master the Art of Industrial Verification
 
-Embark on a **4-Phase, 18-Milestone Hands-on Curriculum** designed to take you from foundational agent discovery through zero-trust production governance concepts. This is a learn-by-doing short-story based roadmap for anyone building reliable agentic systems.
+Follow Aethelgard's disputed-transaction workflow from a first verified credit to mutation testing, durable approvals and signed release evidence. The four-phase curriculum executes real Runtime commands against fictional business data.
 
-| Phase | Path to Mastery | Milestones |
-| :--- | :--- | :--- |
-| 🟢 **Foundations** | Discovery, Native Adapters, and Sandboxing. | [Start Here](./walkthroughs/Phase%201%20-%20Foundations%20-%20Beginner) |
-| 🟡 **Scale** | Batch Evaluation, Pack Management, and Mutation. | [Go Intermediate](./walkthroughs/Phase%202%20-%20Scale%20%26%20Robustness%20-%20Intermediate) |
-| 🔴 **Intelligence** | Auto-Translation, Multi-Agent, and DAG Loops. | [Go Advanced](./walkthroughs/Phase%203%20-%20Intelligence%20%26%20Complexity%20-%20Advanced) |
-| 🟣 **Governance** | Trace Replay, IJA Consensus, and HITL Overrides. | [Become Expert](./walkthroughs/Phase%204%20-%20Production%20%26%20Governance%20-%20Expert) |
+| Phase | Accomplishment | Guide |
+| --- | --- | --- |
+| 1 | Execute a credit, inspect business state and verify evidence | [My first verified agent](walkthroughs/01-first-verified-agent/README.md) |
+| 2 | Detect wrong-account credits, mutate scenarios and exercise tool restrictions | [Break before deployment](walkthroughs/02-break-before-deployment/README.md) |
+| 3 | Observe bounded workflows, coordinated agents and durable approvals | [Complex business workflows](walkthroughs/03-complex-business-workflows/README.md) |
+| 4 | Certify evidence, reject tampering and enforce a release gate | [Certify and release](walkthroughs/04-certify-and-release/README.md) |
 
-👉 **[Launch the Master Syllabus](./walkthroughs/README.md)** to begin your journey.
+Start with the [walkthrough installation and syllabus](walkthroughs/README.md). [Specialist tracks](walkthroughs/specialist-tracks/README.md) cover optional integrations and calibration. Local PQC uses credential-free `cryptography`; CycleCore is an optional third-party provider.
 
 ## Getting Started
 

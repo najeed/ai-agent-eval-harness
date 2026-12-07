@@ -15,8 +15,8 @@ Approval runs until Runtime creates a durable pending request and checkpoint. Th
 
 The API resume path is intentional: the unscoped `hitl-resume` CLI rejected provider ownership during validation. This guide neither changes Runtime nor substitutes an ApprovalStore-only success claim. Persistence across child processes is exercised; host crashes, remote worker migration and authenticated role enforcement are not claimed.
 
-The [native recording importer](<../Phase 4 - Production & Governance - Expert/trace_importer/README.md>) remains available. Its synthetic input becomes an authored draft. Import alone does not establish deterministic replay, independent state verification or certification.
+The [native recording importer](<../specialist-tracks/trace-importer/README.md>) remains available. Its synthetic input becomes an authored draft. Import alone does not establish deterministic replay, independent state verification or certification.
 
-Continue with [independent agents](multi_agent/README.md) and [verified deterministic evidence replay](replay/README.md).
+Continue with [independent agents](multi-agent/README.md) and [verified deterministic evidence replay](replay/README.md).
 
 Next, [certify and gate](../04-certify-and-release/README.md).

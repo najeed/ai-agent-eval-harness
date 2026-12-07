@@ -96,21 +96,31 @@ def main():
     results.append(
         {"id": "schema-invalid-rejected", "passed": "required property" in validation.stderr}
     )
-    retired_failures = []
-    for phase in GUIDE.glob("Phase *"):
-        for script in phase.rglob("*.py"):
-            if script.parent.name == "trace_importer":
-                continue
-            result = subprocess.run(
-                [sys.executable, str(script)], cwd=work, capture_output=True, timeout=10
-            )
-            if result.returncode != 2 or b"withdrawn" not in result.stderr:
-                retired_failures.append(str(script.relative_to(GUIDE)))
+    expected_roots = set(manifest["curriculum_roots"]) | {"support", "tests"}
+    observed_roots = {
+        path.name
+        for path in GUIDE.iterdir()
+        if path.is_dir() and not path.name.startswith((".", "__"))
+    }
+    structure_failures = [
+        *[f"missing directory: {name}" for name in sorted(expected_roots - observed_roots)],
+        *[f"unexpected directory: {name}" for name in sorted(observed_roots - expected_roots)],
+    ]
+    for root in manifest["curriculum_roots"]:
+        for path in (GUIDE / root).rglob("*"):
+            if (
+                path.is_dir()
+                and not path.name.startswith((".", "__"))
+                and not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", path.name)
+            ):
+                structure_failures.append(
+                    f"noncanonical guide directory: {path.relative_to(GUIDE)}"
+                )
     results.append(
         {
-            "id": "retired-entry-points-refuse-execution",
-            "passed": not retired_failures,
-            "failures": retired_failures,
+            "id": "canonical-curriculum-structure",
+            "passed": not structure_failures,
+            "failures": structure_failures,
         }
     )
     bad_code_paths = []

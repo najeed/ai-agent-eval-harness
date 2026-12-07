@@ -4,6 +4,8 @@ import sys
 import unittest
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 # Mock cyclecore_pq to prevent import errors during CLI loading
 mock_cyclecore = MagicMock()
 sys.modules["cyclecore_pq"] = mock_cyclecore
@@ -55,6 +57,7 @@ class TestPQCCLI(unittest.TestCase):
             cli.main()
             self.assertTrue(config.PQC_ENABLED)
 
+    @pytest.mark.trust_root("provisioning")
     def test_strict_mode_fail_closed_signing(self):
         # Test TraceVerifier.sign_trace behavior across all strict mode combinations.
         # NOTE: sign_trace now includes a post-signature self-verification step.
