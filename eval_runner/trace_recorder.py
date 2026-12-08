@@ -17,6 +17,8 @@ import aiohttp
 from agentv_runtime.canonical import canonical_json_encode
 from eval_runner.sanitizer import sanitize_credentials
 
+logger = logging.getLogger(__name__)
+
 
 @dataclass(frozen=True)
 class RecordingTurn:
@@ -94,7 +96,11 @@ async def _persist_turn(writer, batch):
                 await asyncio.shield(operation)
             except asyncio.CancelledError:
                 continue
-            except BaseException:
+            except BaseException as exc:
+                logger.debug(
+                    "Recording persistence failed while awaiting cancellation (%s)",
+                    type(exc).__name__,
+                )
                 break
         try:
             operation.result()
@@ -361,7 +367,12 @@ async def record_interaction(
                 except asyncio.CancelledError as exc:
                     interrupted = exc
                     status = "interrupted"
-                except Exception:
+                except Exception as exc:
+                    logger.warning(
+                        "Recording turn %s transport error (%s)",
+                        sequence,
+                        type(exc).__name__,
+                    )
                     status = "transport_error"
                 turn = RecordingTurn(run_id, sequence, status, content)
                 if turn_writer is not None:
