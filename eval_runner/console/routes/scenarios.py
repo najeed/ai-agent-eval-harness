@@ -1,4 +1,5 @@
 import asyncio
+import copy
 import ipaddress
 import json
 import logging
@@ -12,7 +13,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from flask import Blueprint, g, jsonify, request, session
+from flask import Blueprint, current_app, g, jsonify, request, session
+from werkzeug.exceptions import HTTPException
 
 import eval_runner
 from agentv_runtime.manifest import (
@@ -1563,6 +1565,50 @@ def evaluate_scenario():
             400,
         )
 
+    run_store = get_run_store()
+    composed = {}
+    if "agentv_execution_composer" in current_app.extensions:
+        try:
+            composer = current_app.extensions["agentv_execution_composer"]
+            if not callable(composer):
+                raise ValueError("Invalid execution composer")
+            composed = composer(scope=dict(scope), run_store=run_store)
+            if not isinstance(composed, dict):
+                raise ValueError("Invalid execution composition")
+            for key, methods in {
+                "runner": ("run",),
+                "approval_store": ("get_request",),
+                "checkpoint_store": ("save", "load"),
+                "artifact_store": ("store_artifact", "get_artifact"),
+            }.items():
+                if any(
+                    not callable(getattr(composed.get(key), method, None)) for method in methods
+                ):
+                    raise ValueError("Incomplete execution composition")
+            composed_meta = copy.deepcopy(composed.get("metadata"))
+            if (
+                not isinstance(composed_meta, dict)
+                or not isinstance(composed_meta.get("actor"), dict)
+                or not composed_meta["actor"]
+                or not isinstance(composed_meta.get("provider_fingerprint"), str)
+                or not composed_meta["provider_fingerprint"]
+                or (
+                    "runtime_context" in composed_meta and composed_meta["runtime_context"] != scope
+                )
+            ):
+                raise ValueError("Missing trusted execution binding")
+            composed = dict(composed, metadata=composed_meta)
+        except HTTPException:
+            raise
+        except Exception:
+            logger.error("Application execution composition failed", exc_info=True)
+            return jsonify({"error": "Application execution composition unavailable"}), 503
+    composed_meta = dict(composed.get("metadata") or {})
+    trusted_metadata = {
+        **(data.get("metadata") if isinstance(data.get("metadata"), dict) else {}),
+        **composed_meta,
+        "runtime_context": dict(scope),
+    }
     manifest = ManifestBuilder.build(
         scenario_data=scen,
         agent_config=agent_config,
@@ -1571,10 +1617,7 @@ def evaluate_scenario():
         workspace_id=str(scope.get("workspace_id") or "default"),
         scope=scope,
         created_by=str(getattr(g, "verified_principal", {}).get("id", "system")),
-        metadata={
-            **(data.get("metadata") if isinstance(data.get("metadata"), dict) else {}),
-            "runtime_context": dict(scope),
-        },
+        metadata=trusted_metadata,
         execution_mode=exec_mode,
         preflight_fingerprint=expected_fingerprint,
         seed=resolved_seed,
@@ -1585,12 +1628,12 @@ def evaluate_scenario():
     # The index authorizes a run; the provider owns its lifecycle and trace.
     # Dispatching before this succeeds lets a HITL pause be acknowledged with
     # no durable record to transition.
-    run_store = get_run_store()
     run_store.reserve_submission(
         run_id=run_id,
         scenario_id=str(scen.get("id") or identifier),
         agent_id=str(agent_config.get("agent_name") or "default_agent"),
         metadata={
+            **trusted_metadata,
             "agent_name": str(agent_config.get("agent_name") or "default_agent"),
             "protocol": agent_config.get("protocol"),
             "model": agent_config.get("model"),
@@ -1606,9 +1649,11 @@ def evaluate_scenario():
     # authoritative provider.  Leaving this injection out permits the backend
     # to resolve a different/default store after dispatch, splitting a single
     # run between the Control Plane lifecycle record and local trace files.
-    set_dependency_graph = getattr(backend, "set_dependency_graph", None)
-    if callable(set_dependency_graph):
-        set_dependency_graph(run_store=run_store)
+    submit_deps = {
+        key: composed[key]
+        for key in ("runner", "approval_store", "checkpoint_store", "artifact_store")
+        if composed.get(key) is not None
+    }
     run_store.transition_submission(run_id, "RESERVED", "DISPATCHED", context=dict(scope))
     backend.submit(
         run_id=run_id,
@@ -1616,13 +1661,14 @@ def evaluate_scenario():
         background=True,
         run_store=run_store,
         context=scope,
+        **submit_deps,
         # This is an internal handoff, not a caller-controlled collision
         # override.  ``Runner.run`` validates that the provider record is an
         # empty OPEN submission in this exact scope before accepting it.
         provider_submission=True,
         max_turns=resolved_max_turns,
         metadata={
-            **data.get("metadata", {}),
+            **trusted_metadata,
             # The execution manifest already records this resolved target, but
             # the runner also needs it at dispatch time.  Without these fields
             # a console-launched run silently falls back to AGENT_API_URL and

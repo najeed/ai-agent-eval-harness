@@ -9,7 +9,8 @@ from io import BytesIO
 from pathlib import Path
 from typing import Any
 
-from flask import Blueprint, Response, g, jsonify, request, send_file
+from flask import Blueprint, Response, current_app, g, jsonify, request, send_file
+from werkzeug.exceptions import HTTPException
 
 from agentv_runtime.discovery import get_registered_extension, set_extension
 from agentv_runtime.manifest import resolve_artifact_scope
@@ -748,6 +749,43 @@ def resume_run(run_id):
     context = active_runtime_context()
     if not _run_is_in_active_context(run_id, context=context, run_store=store):
         return jsonify({"error": "Not found"}), 404
+
+    if "agentv_resume_dispatcher" in current_app.extensions:
+        try:
+            dispatcher = current_app.extensions["agentv_resume_dispatcher"]
+            if not callable(dispatcher):
+                raise ValueError("Invalid resume dispatcher")
+            data = request.get_json()
+            if not isinstance(data, dict):
+                return jsonify({"error": "A decision JSON object is required"}), 400
+            result = dispatcher(run_id=run_id, context=dict(context), data=data)
+            response = current_app.make_response(result)
+            payload = response.get_json(silent=True)
+            if not isinstance(payload, dict) or response.status_code not in {
+                200,
+                202,
+                400,
+                401,
+                403,
+                404,
+                409,
+                422,
+                503,
+            }:
+                raise ValueError("Invalid resume dispatcher response")
+            if response.status_code in {200, 202} and (
+                not isinstance(payload.get("operation_id"), str)
+                or not payload["operation_id"]
+                or not isinstance(payload.get("state"), str)
+                or not payload["state"]
+            ):
+                raise ValueError("Resume dispatcher omitted its durable receipt")
+            return response
+        except HTTPException:
+            raise
+        except Exception:
+            logger.error("Application resume dispatch failed", exc_info=True)
+            return jsonify({"error": "Application resume dispatch unavailable"}), 503
 
     from eval_runner.runtime_services import resolve_approval_store, resolve_execution_backend
     from eval_runner.session_components.approval_manager import SessionApprovalManager

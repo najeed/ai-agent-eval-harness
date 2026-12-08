@@ -224,6 +224,17 @@ class InProcessExecutionBackend(ExecutionBackend):
 
         with self._lock:
             self = copy.copy(self)
+        requested_runner = kwargs.pop("runner", None)
+        if requested_runner is not None:
+            self._runner = requested_runner
+        for kw_key, attr_name in (
+            ("checkpoint_store", "_checkpoint_store"),
+            ("approval_store", "_approval_store"),
+            ("artifact_store", "_artifact_store"),
+        ):
+            requested_dep = kwargs.pop(kw_key, None)
+            if requested_dep is not None:
+                setattr(self, attr_name, requested_dep)
         if self._runner is not None:
             capture = getattr(self._runner, "_capture_invocation", None)
             self._runner = capture() if callable(capture) else copy.copy(self._runner)

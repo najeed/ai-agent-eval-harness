@@ -235,6 +235,14 @@ class AgentAdapterRegistry:
         return sorted(list(known))
 
     @classmethod
+    def snapshot_adapters(cls) -> dict[str, Callable]:
+        """Return an explicit snapshot of all registered protocol adapters."""
+        if not cls._discovered:
+            cls._discover()
+        cls._ensure_baseline()
+        return dict(cls._adapters)
+
+    @classmethod
     def reset(cls):
         """Resets the registry state for tests."""
         cls._discovered = False
@@ -363,7 +371,11 @@ class AgentAdapterRegistry:
             else cls._resolve_adapter(normalized_proto)
         )
         if not adapter_func:
-            available = list(cls._adapters.keys())
+            available = (
+                list(explicit_adapters.keys())
+                if explicit_adapters is not None
+                else list(cls._adapters.keys())
+            )
             raise ValueError(f"Unsupported protocol '{protocol}'. Available: {available}")
 
         # 2. Wire Payload — only what an agent in the wild would receive from a human caller.

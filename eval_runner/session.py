@@ -860,6 +860,7 @@ class SessionManager:
             cancellation_event=self.cancellation_event,
         )
         self.sandbox = sandbox
+        suspended_for_approval = False
         try:
             await sandbox.setup()
 
@@ -1270,6 +1271,7 @@ class SessionManager:
             all_task_results.append(verdict_target)
 
         except RunSuspendedForApproval:
+            suspended_for_approval = True
             raise
         except Exception as e:
             logger.debug(
@@ -1301,7 +1303,7 @@ class SessionManager:
         finally:
             # [Industrial Resilience] Ensure teardown runs even if IR compilation fails
             # or if initialization crashes before execution begins.
-            await self.teardown(sandbox)
+            await self.teardown(sandbox, suspended=suspended_for_approval)
 
         return all_task_results
 
@@ -2557,7 +2559,7 @@ class SessionManager:
         self.plugin_manager.trigger_interceptor("on_step_end", self, node_id, verdict)
         return task_results
 
-    async def teardown(self, sandbox: Any):
+    async def teardown(self, sandbox: Any, *, suspended: bool = False):
         """
         Industrial Lifecycle Teardown.
         Ensures resources are released, listeners detached, and forensics collected.
@@ -2578,14 +2580,15 @@ class SessionManager:
                 "      [Session] Forensic collection flagged incomplete evidence for run_id: %s",
                 self.run_id,
             )
-            self.event_bus.emit(
-                CoreEvents.RUN_ERROR,
-                {
-                    "run_id": self.run_id,
-                    "error": "Forensic evidence collection incomplete",
-                    "evidence_incomplete": True,
-                },
-            )
+            if not suspended:
+                self.event_bus.emit(
+                    CoreEvents.RUN_ERROR,
+                    {
+                        "run_id": self.run_id,
+                        "error": "Forensic evidence collection incomplete",
+                        "evidence_incomplete": True,
+                    },
+                )
 
         # 3. Lifecycle Defense: Detach Bridge & Reset Bus (Ghost Listener Prevention)
         self.event_bus.unsubscribe(self._bridge_ref)

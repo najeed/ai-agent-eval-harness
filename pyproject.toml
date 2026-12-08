@@ -43,7 +43,7 @@ dependencies = [
 # 1. Direct Native Provider SDKs
 # (OpenAI, Anthropic, Grok, Ollama connect directly via aiohttp; no external Python SDKs required)
 provider-gemini = [
-    "google-genai==3.7.0",
+    "google-genai==3.8.0",
 ]
 
 # 2. Framework Environments (Evaluated and verified agent architectures)
@@ -72,13 +72,13 @@ langchain-anthropic = [
     "langchain-anthropic>=1.9.0",
 ]
 langchain-gemini = [
-    "langchain-google-genai>=4.5.4",
+    "langchain-google-genai>=4.6.0",
 ]
 langchain-ollama = [
     "langchain-ollama>=1.2.0",
 ]
 langsmith = [
-    "langsmith==0.16.9",
+    "langsmith==0.16.10",
 ]
 
 # 4. Domain & Task Extras
@@ -88,7 +88,7 @@ nlp = [
     "datasets==5.2.0",
 ]
 docs = [
-    "pypdf==7.3.0",
+    "pypdf==7.3.1",
     "python-docx==1.2.0",
     "lxml==6.2.1",
     "weasyprint>=70.0",

@@ -206,13 +206,191 @@ def test_async_evaluation_registration_does_not_reserve_evidence_vault(client, c
             assert response.status_code == 200
             run_id = response.get_json()["run_id"]
             assert started.wait(timeout=3)
-            assert backend._run_store is active_store
+            assert backend._run_providers[run_id][0] is active_store
+            assert backend._run_store is None
             release.set()
             backend._threads[run_id].join(timeout=3)
     finally:
         client.application.extensions["agentv_run_store"] = orig_store
 
     assert executed.is_set()
+
+
+def test_evaluate_forwards_execution_composer_providers_to_backend(client, console_jail):
+    scenario_path = console_jail["root"] / "composed.json"
+    scenario_path.write_text('{"id": "composed-scenario", "steps": []}', encoding="utf-8")
+
+    sentinel_runner = MagicMock()
+    sentinel_approvals = MagicMock()
+    sentinel_checkpoints = MagicMock()
+    sentinel_artifacts = MagicMock()
+    captured = {}
+
+    def fake_composer(*, scope, run_store=None):
+        captured["composer_calls"] = captured.get("composer_calls", 0) + 1
+        captured["composer_scope"] = scope
+        captured["composer_run_store"] = run_store
+        return {
+            "runner": sentinel_runner,
+            "approval_store": sentinel_approvals,
+            "checkpoint_store": sentinel_checkpoints,
+            "artifact_store": sentinel_artifacts,
+            "metadata": {
+                "actor": {"account_id": "acct-1"},
+                "provider_fingerprint": "fp-1",
+            },
+        }
+
+    class StubRunStore:
+        def reserve_submission(self, **_kwargs):
+            assert captured["composer_calls"] == 1
+            captured["reserve_kwargs"] = _kwargs
+            return {"state": "RESERVED"}
+
+        def transition_submission(self, *_args, **_kwargs):
+            return {"state": "RUNNING"}
+
+    class StubBackend:
+        def submit(self, **kwargs):
+            assert captured["reserve_kwargs"]["metadata"]["actor"] == kwargs["metadata"]["actor"]
+            assert (
+                captured["reserve_kwargs"]["metadata"]["provider_fingerprint"]
+                == kwargs["metadata"]["provider_fingerprint"]
+            )
+            captured["submit_kwargs"] = kwargs
+            return kwargs["run_id"]
+
+    orig_composer = client.application.extensions.get("agentv_execution_composer")
+    orig_store = client.application.extensions.get("agentv_run_store")
+    client.application.extensions["agentv_execution_composer"] = fake_composer
+    client.application.extensions["agentv_run_store"] = StubRunStore()
+    try:
+        with (
+            patch(
+                "eval_runner.runtime_services.resolve_execution_backend",
+                return_value=StubBackend(),
+            ),
+            patch("eval_runner.loader.load_scenario", return_value={"id": "composed-scenario"}),
+        ):
+            response = client.post(
+                "/api/v1/evaluate",
+                json={
+                    "path": str(scenario_path),
+                    "metadata": {
+                        "actor": {"account_id": "forged"},
+                        "provider_fingerprint": "forged",
+                    },
+                },
+            )
+            assert response.status_code == 200
+    finally:
+        if orig_composer is None:
+            client.application.extensions.pop("agentv_execution_composer", None)
+        else:
+            client.application.extensions["agentv_execution_composer"] = orig_composer
+        client.application.extensions["agentv_run_store"] = orig_store
+
+    submit_kwargs = captured["submit_kwargs"]
+    assert submit_kwargs["runner"] is sentinel_runner
+    assert submit_kwargs["approval_store"] is sentinel_approvals
+    assert submit_kwargs["checkpoint_store"] is sentinel_checkpoints
+    assert submit_kwargs["artifact_store"] is sentinel_artifacts
+    assert submit_kwargs["metadata"]["actor"] == {"account_id": "acct-1"}
+    assert submit_kwargs["metadata"]["provider_fingerprint"] == "fp-1"
+
+
+@pytest.mark.parametrize(
+    "failure", ["none", "not_callable", "raises", "not_mapping", "partial", "missing_binding"]
+)
+def test_invalid_installed_composer_cannot_reserve_or_dispatch(client, console_jail, failure):
+    scenario_path = console_jail["root"] / "invalid-composition.json"
+    scenario_path.write_text('{"id": "invalid-composition", "steps": []}', encoding="utf-8")
+    store = MagicMock()
+
+    def compose(**kwargs):
+        if failure == "raises":
+            raise RuntimeError("unavailable application")
+        if failure == "not_mapping":
+            return []
+        result = {
+            key: MagicMock()
+            for key in ["runner", "approval_store", "checkpoint_store", "artifact_store"]
+        }
+        if failure != "missing_binding":
+            result["metadata"] = {
+                "actor": {"id": "trusted"},
+                "provider_fingerprint": "trusted-provider",
+            }
+        if failure == "partial":
+            result.pop("approval_store")
+        return result
+
+    client.application.extensions["agentv_execution_composer"] = (
+        None if failure == "none" else object() if failure == "not_callable" else compose
+    )
+    client.application.extensions["agentv_run_store"] = store
+    with (
+        patch(
+            "eval_runner.runtime_services.resolve_execution_backend",
+            side_effect=AssertionError("Invalid composition reached backend"),
+        ),
+        patch("eval_runner.loader.load_scenario", return_value={"id": "invalid-composition"}),
+    ):
+        response = client.post("/api/v1/evaluate", json={"path": str(scenario_path)})
+    assert response.status_code == 503
+    store.reserve_submission.assert_not_called()
+    store.transition_submission.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "kind", ["valid", "none", "raises", "html", "missing_receipt", "invalid_status"]
+)
+def test_resume_application_dispatch_preserves_receipt_without_ambient_calls(
+    client, monkeypatch, kind
+):
+    context = {"org_id": "owned"}
+    monkeypatch.setattr("eval_runner.console.routes.runs.active_runtime_context", lambda: context)
+    store = MagicMock()
+    store.get_run.side_effect = lambda rid, context=None: (
+        {"run_id": rid} if rid == "owned-run" and context == {"org_id": "owned"} else None
+    )
+    client.application.extensions["agentv_run_store"] = store
+    receipt = {"operation_id": "durable-operation", "state": "pending", "runtime_dispatched": False}
+    seen = []
+
+    def dispatch(**kwargs):
+        seen.append(kwargs)
+        if kind == "raises":
+            raise RuntimeError("unavailable dispatcher")
+        if kind == "html":
+            return "not a JSON receipt", 202
+        if kind == "missing_receipt":
+            return {"status": "RUNNING"}, 202
+        return receipt, 201 if kind == "invalid_status" else 202
+
+    client.application.extensions["agentv_resume_dispatcher"] = None if kind == "none" else dispatch
+    with (
+        patch(
+            "eval_runner.runtime_services.resolve_approval_store",
+            side_effect=AssertionError("Ambient approval store used"),
+        ),
+        patch(
+            "eval_runner.runtime_services.resolve_execution_backend",
+            side_effect=AssertionError("Ambient backend used"),
+        ),
+    ):
+        response = client.post(
+            "/api/v1/runs/owned-run/resume",
+            json={"resumption_token": "token", "decision": "APPROVED", "reason": "Reviewed"},
+        )
+        assert response.status_code == (202 if kind == "valid" else 503)
+        if kind == "valid":
+            assert response.json == receipt
+            assert seen[0]["run_id"] == "owned-run" and seen[0]["context"] == context
+        before = len(seen)
+        foreign = client.post("/api/v1/runs/foreign-run/resume", json={"resumption_token": "token"})
+        assert foreign.status_code == 404
+        assert len(seen) == before
 
 
 def test_mutate_scenario_raw(client):
