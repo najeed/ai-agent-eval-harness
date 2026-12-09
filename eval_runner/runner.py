@@ -356,6 +356,7 @@ class DefaultRunner(BaseRunner):
         resumption_checkpoint: dict | None = None,
         resumption_token: str | None = None,
         provider_submission: bool = False,
+        cost_guardrail: Any | None = None,
     ) -> EvaluationResult:
         from types import SimpleNamespace
 
@@ -372,6 +373,7 @@ class DefaultRunner(BaseRunner):
             resumption_checkpoint=resumption_checkpoint,
             resumption_token=resumption_token,
             provider_submission=provider_submission,
+            cost_guardrail=cost_guardrail,
         )
         if invocation.plugin_registry is None:
             return await invocation._run(**call)
@@ -450,6 +452,7 @@ class DefaultRunner(BaseRunner):
         resumption_token: str | None = None,
         provider_submission: bool = False,
         composition: Any = None,
+        cost_guardrail: Any | None = None,
     ) -> EvaluationResult:
         import copy
 
@@ -1609,6 +1612,7 @@ class DefaultRunner(BaseRunner):
                     resume_authorization=getattr(self, "_resume_authorization", None)
                     if k == start_attempt
                     else None,
+                    cost_guardrail=cost_guardrail,
                 )
                 try:
                     attempt_results = await session.execute_tasks(k)

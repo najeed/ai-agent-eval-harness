@@ -65,7 +65,17 @@ async def calculate_luna_judge_score(
 
         # [Industrial Determinism] Propagate seed from session context
         seed = (session_metadata or {}).get("seed")
+        guardrail = (session_metadata or {}).get("cost_guardrail")
+        if guardrail is not None:
+            guardrail.preflight_llm_call(estimated_tokens=max(1, len(prompt) // 4))
         response_text = await provider.generate(prompt, temperature=temperature, seed=seed)
+        if guardrail is not None:
+            est_prompt = max(1, len(prompt) // 4)
+            est_completion = max(1, len(str(response_text or "")) // 4)
+            guardrail.record_llm_usage(
+                prompt_tokens=est_prompt,
+                completion_tokens=est_completion,
+            )
         try:
             # Try to parse float with robustness for reasoning-heavy responses
             import re

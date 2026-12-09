@@ -125,6 +125,7 @@ class SessionManager:
         branch_id: str = "root",
         attempt_number: int = 1,
         resume_authorization: Any | None = None,
+        cost_guardrail: Any | None = None,
     ):
         try:
             self._initialize(
@@ -150,6 +151,7 @@ class SessionManager:
                 branch_id=branch_id,
                 attempt_number=attempt_number,
                 resume_authorization=resume_authorization,
+                cost_guardrail=cost_guardrail,
             )
         except BaseException:
             manager = getattr(self, "plugin_manager", None)
@@ -182,6 +184,7 @@ class SessionManager:
         branch_id: str = "root",
         attempt_number: int = 1,
         resume_authorization: Any | None = None,
+        cost_guardrail: Any | None = None,
     ):
         from .runtime_services import resolve_plugin_registry
 
@@ -223,6 +226,8 @@ class SessionManager:
         # context must exist before that binding so normal runner construction
         # cannot read an uninitialized instance attribute.
         self.metadata = dict(metadata or {})
+        self.metadata.pop("cost_guardrail", None)
+        self._explicit_cost_guardrail = cost_guardrail
         from .flight_recorder import FlightRecorderPlugin
 
         if execution is None:
@@ -278,6 +283,14 @@ class SessionManager:
 
         self.max_turns = int(scenario.get("max_turns", config.EVAL_MAX_TURNS)) or 10
         self.fork_depth = scenario.get("_fork_depth", 0)
+        # Dedicated runtime-only guardrail parameter (never read from caller metadata)
+        self.session_metadata.pop("cost_guardrail", None)
+        self.cost_guardrail = self._explicit_cost_guardrail
+        if self.cost_guardrail is not None:
+            self.session_metadata["cost_guardrail"] = self.cost_guardrail
+            max_turns_cap = getattr(self.cost_guardrail, "max_turns", None)
+            if max_turns_cap is not None:
+                self.max_turns = min(self.max_turns, int(max_turns_cap))
 
         # [AgentV v2.0.0] Explicit execution truth mode:
         # simulated | record_replay | live | hybrid. Simulation must never
@@ -1887,6 +1900,8 @@ class SessionManager:
                 )
                 break
             self.turn_number = turn
+            if self.cost_guardrail is not None and hasattr(self.cost_guardrail, "check_turn"):
+                self.cost_guardrail.check_turn(turn)
             if config.EVAL_TURN_THROTTLE > 0:
                 await asyncio.sleep(config.EVAL_TURN_THROTTLE)
 
