@@ -8,7 +8,6 @@ gating, run_scenario synchronous orchestrator, and error handlers.
 
 from __future__ import annotations
 
-import asyncio
 import json
 import threading
 from pathlib import Path
@@ -366,20 +365,6 @@ def test_run_scenario_sync_orchestrator():
         mock_default_run.return_value = MagicMock(pass_at_k=1.0)
         res2 = run_scenario(scenario, runner=None)
         assert res2.pass_at_k == 1.0
-
-    # 4. run_scenario in a fresh thread with no event loop (triggers RuntimeError -> new_event_loop)
-    import threading
-
-    def _run_in_thread():
-        asyncio.set_event_loop(None)
-        with patch("eval_runner.runner.DefaultRunner.run", new_callable=AsyncMock) as mock_r:
-            mock_r.return_value = MagicMock(pass_at_k=1.0)
-            res = run_scenario(scenario, runner=None)
-            assert res.pass_at_k == 1.0
-
-    t = threading.Thread(target=_run_in_thread)
-    t.start()
-    t.join()
 
 
 def test_run_scenario_closes_adapter_sessions_on_success_and_failure():

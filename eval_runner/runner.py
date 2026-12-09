@@ -12,6 +12,7 @@ import asyncio  # noqa: E402
 import logging  # noqa: E402
 import os  # noqa: E402
 import uuid  # noqa: E402
+import warnings  # noqa: E402
 from abc import ABC, abstractmethod  # noqa: E402
 from collections.abc import Mapping  # noqa: E402
 from pathlib import Path  # noqa: E402
@@ -2437,11 +2438,24 @@ def run_scenario(
 
             await close_adapter_sessions()
 
+    no_current_loop = "There is no current event loop"
     try:
-        loop = asyncio.get_event_loop()
+        with warnings.catch_warnings():
+            # On Python 3.12 and 3.13 the default policy warns before lazily
+            # creating a main-thread loop. Let asyncio.run own that lifecycle.
+            warnings.filterwarnings(
+                "error", message=f"^{no_current_loop}$", category=DeprecationWarning
+            )
+            loop = asyncio.get_event_loop()
     except RuntimeError:
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
+        loop = None
+    except DeprecationWarning as warning:
+        if str(warning) != no_current_loop:
+            raise
+        loop = None
+
+    if loop is None:
+        return asyncio.run(_run_with_adapter_cleanup())
 
     if loop.is_running():
         import concurrent.futures
@@ -2451,5 +2465,4 @@ def run_scenario(
                 asyncio.run,
                 _run_with_adapter_cleanup(),
             ).result()
-    else:
-        return loop.run_until_complete(_run_with_adapter_cleanup())
+    return loop.run_until_complete(_run_with_adapter_cleanup())
