@@ -92,7 +92,7 @@ The following tables summarize the licenses of our core dependencies and optiona
 | **langchain-google-genai** | 4.6.0 | Apache 2.0 | [Apache-2.0.txt](LICENSES/Apache-2.0.txt) |
 | **langchain-ollama** | 1.2.0 | MIT | [MIT.txt](LICENSES/MIT.txt) |
 | **langchain-openai** | 1.8.8 | MIT | [MIT.txt](LICENSES/MIT.txt) |
-| **langgraph** | 1.2.25 | MIT | [MIT.txt](LICENSES/MIT.txt) |
+| **langgraph** | 1.3.0 | MIT | [MIT.txt](LICENSES/MIT.txt) |
 | **langserve** | 0.3.3 | MIT | [MIT.txt](LICENSES/MIT.txt) |
 | **langsmith** | 0.16.10 | MIT | [MIT.txt](LICENSES/MIT.txt) |
 | **lxml** | 6.2.1 | BSD-3-Clause | [BSD-3-Clause.txt](LICENSES/BSD-3-Clause.txt) |
