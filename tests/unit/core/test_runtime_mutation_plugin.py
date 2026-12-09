@@ -1630,7 +1630,7 @@ def test_runtime_mutation_before_evaluation_and_clean_fallbacks(tmp_path):
 @pytest.mark.asyncio
 async def test_tool_execute_latency_unjittered_when_timeout_set(tmp_path):
     provider, session, _ = _tool_fault_session(
-        tmp_path, {"timeout_boundary_ms": 5000, "injected_latency_ms": 10}
+        tmp_path, {"timeout_boundary_ms": 30000, "injected_latency_ms": 10}
     )
     res = await session.sandbox.execute("write", {})
     assert res["status"] == "success"

@@ -48,7 +48,7 @@ provider-gemini = [
 
 # 2. Framework Environments (Evaluated and verified agent architectures)
 framework-langchain = [
-    "langchain==1.5.2",
+    "langchain==1.5.3",
     "langchain-core>=1.9.2",
 ]
 framework-langserve = [
