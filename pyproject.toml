@@ -84,7 +84,7 @@ langsmith = [
 # 4. Domain & Task Extras
 nlp = [
     "sentence-transformers==6.3.0",
-    "transformers==5.27.0",
+    "transformers==5.27.1",
     "datasets==5.2.0",
 ]
 docs = [
