@@ -69,7 +69,7 @@ langchain-openai = [
     "langchain-openai==1.8.8",
 ]
 langchain-anthropic = [
-    "langchain-anthropic>=1.9.0",
+    "langchain-anthropic>=1.9.1",
 ]
 langchain-gemini = [
     "langchain-google-genai>=4.6.0",
