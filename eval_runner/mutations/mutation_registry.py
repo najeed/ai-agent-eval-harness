@@ -21,6 +21,12 @@ FAULT_FLAGS = {
     "tool_contract": "tool_contract_violation",
     "rollback_failure": "rollback_handler_corrupted",
 }
+TOOL_BOUNDARY_FAULTS = frozenset(
+    fault
+    for fault in FAULT_FLAGS
+    if not fault.startswith("approval_") and fault != "rollback_failure"
+)
+COMMIT_BOUNDARY_FAULTS = frozenset({"partial_commit", "stale_commit", "commit_after_cancel"})
 ALIASES = {
     "duplicate": "tool_duplicate",
     "duplicate_action": "tool_duplicate",
@@ -173,26 +179,61 @@ def runtime_plan(*sources):
     return plan
 
 
-def required_deliveries(scenario):
+def compile_fault_plan(scenario):
+    """Resolve one eligible node/boundary plan for both injection and verification."""
     workflow = scenario.get("workflow") or []
     nodes = workflow.get("nodes", []) if isinstance(workflow, Mapping) else workflow
     inherited = selected_faults(scenario, scenario.get("metadata"), scenario.get("failure_policy"))
-    required = set()
+    plan = {}
     for node in nodes:
-        faults = selected_faults(node) | inherited
-        for fault in faults:
-            # The latency attached to a deadline is the deadline stimulus;
-            # independent latency jitter is a separate requested fault.
-            if fault == "latency_jitter" and "timeout_boundary" in faults:
-                continue
-            required.add(
-                (
-                    fault,
-                    None
-                    if fault == "rollback_failure" and fault in inherited
-                    else node.get("id") or node.get("node_id"),
-                )
-            )
+        node_id = node.get("id") or node.get("node_id")
+        local = selected_faults(node)
+        faults = local | inherited
+        # Join/fork edges still lead to agent execution. A decorative node.type
+        # cannot establish boundary capability; honor explicit tool declarations.
+        if node.get("required_tools") == []:
+            if local & TOOL_BOUNDARY_FAULTS:
+                raise ValueError(f"Mutation target {node_id} has no execution boundary")
+            faults -= TOOL_BOUNDARY_FAULTS
+        required_tools = node.get("required_tools") or []
+        tools = scenario.get("tools") or {}
+        if (
+            required_tools
+            and all(name in tools for name in required_tools)
+            and not any(tools[name].get("state_changes") for name in required_tools)
+        ):
+            if local & COMMIT_BOUNDARY_FAULTS:
+                raise ValueError(f"Mutation target {node_id} has no commit boundary")
+            faults -= COMMIT_BOUNDARY_FAULTS
+        approvals = {fault for fault in faults if fault.startswith("approval_")}
+        commits = faults & {"partial_commit", "stale_commit", "commit_after_cancel"}
+        if len(approvals) > 1 or len(commits) > 1:
+            raise ValueError(f"Incompatible mutation faults at {node_id}")
+        if {"timeout_boundary", "latency_jitter"} <= faults:
+            raise ValueError("Independent latency jitter and timeout require separate targets")
+        if faults - FAULT_FLAGS.keys():
+            raise ValueError("External runtime mutation certification is unsupported")
+        options = runtime_plan(
+            node, scenario, scenario.get("metadata"), scenario.get("failure_policy")
+        )
+        options.pop("workflow", None)
+        for fault in selected_faults(options) - faults:
+            options.pop(FAULT_FLAGS[fault], None)
+            options.pop(fault, None)
+        plan[node_id] = {"faults": frozenset(faults), "options": options}
+    if inherited and not any(row["faults"] for row in plan.values()):
+        raise ValueError("Requested faults have no eligible execution target")
+    return plan
+
+
+def required_deliveries(scenario):
+    required = set()
+    inherited = selected_faults(scenario, scenario.get("metadata"), scenario.get("failure_policy"))
+    for node_id, row in compile_fault_plan(scenario).items():
+        required.update(
+            (fault, None if fault == "rollback_failure" and fault in inherited else node_id)
+            for fault in row["faults"]
+        )
     for row in (scenario.get("metadata") or {}).get("applied_mutations", []):
         name = row.get("type") if isinstance(row, Mapping) else None
         fault = canonical_fault(name)
@@ -213,5 +254,27 @@ def capability(name):
             "kind": "scenario_edit",
             "delivery_evidence_required": False,
             "execution_delivery_claim": False,
+            "generation_only": canonical_edit(name) in GENERATION_ONLY_EDITS,
         }
-    return {"kind": "extension", "delivery_evidence_required": True}
+    return {
+        "kind": "extension",
+        "delivery_evidence_required": True,
+        "generation_only": True,
+        "runtime_certification_supported": False,
+    }
+
+
+GENERATION_ONLY_EDITS = frozenset(
+    {
+        "memory_drift",
+        "retrieval_stale",
+        "retrieval_irrelevant",
+        "retrieval_conflict",
+        "retrieval_chunk",
+        "retrieval_source_swap",
+        "schema_type",
+        "missing_field",
+        "enum_drift",
+        "stale_state",
+    }
+)

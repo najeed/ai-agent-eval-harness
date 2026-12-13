@@ -146,7 +146,7 @@ export const Settings: React.FC = () => {
                 </div>
                 <div className="p-3 rounded-lg bg-slate-950/40 border border-slate-800/60 space-y-1">
                   <span className="text-slate-500 text-[10px] uppercase font-semibold tracking-wider">Environment Simulators</span>
-                  <p className="text-xl font-bold text-slate-200">{audit.simulator_count} Active</p>
+                  <p className="text-xl font-bold text-slate-200">{audit.simulator_count} Registered</p>
                 </div>
               </div>
               <div className="p-3 rounded-lg bg-slate-950/40 border border-slate-800/60 text-xs space-y-1">

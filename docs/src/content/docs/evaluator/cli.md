@@ -87,6 +87,11 @@ agentv run \
 
 ---
 
+The recorded `--execution-mode` and administrator `AGENTV_SIMULATION_PROFILE`
+serve different purposes. A `live`/`hybrid` label does not enable external
+simulators or host commands. The default simulator profile remains `offline`;
+see [execution profiles](/extender/pluggable-simulators-triage/#execution-profiles-and-supported-state-operations).
+
 ### `agentv quickstart`
 Run a self-contained 60-second baseline execution of a real telecom support benchmark scenario (`13814_home_internet_slow_speed.json`) against the local sample agent service.
 
@@ -161,17 +166,19 @@ agentv auto-translate --input docs/api_guide.md --industry telecom --model llama
 ### `agentv mutate`
 Generate adversarial, edge-case, or perturbed scenario variants from existing baselines using the installed mutation catalog. The formal vector vocabulary has 14 values; executable delivery depends on each provider descriptor.
 
-The mutation command chains the in-memory **Scenario Linter** (`ScenarioLinter.lint_dict`) and reports its quality tier, score, errors and warnings before writing the variant. Tiers are `GOLD` at ≥90, `SILVER` at ≥70, `BRONZE` at ≥50, and `UNRANKED` below 50; registry input returns `REGISTRY`. A tier summarizes static quality and does not itself reject execution.
+The mutation command chains the in-memory **Scenario Linter** (`ScenarioLinter.lint_dict`) and reports its quality tier, score, errors and warnings before writing the variant. Tiers are `GOLD` at ≥90, `SILVER` at ≥70, `BRONZE` at ≥50, and `UNRANKED` below 50; registry input returns `REGISTRY`. A tier summarizes static quality; a failing lint status or authoritative AES schema error rejects generation before writing and returns a nonzero exit. Warnings do not automatically reject a variant. Successful generation does not execute or verify a fault.
 
 ```bash
-agentv mutate --input scenarios/baseline.json --type injection --output scenarios/adversarial.json
+agentv mutate --input scenarios/baseline.json --type injection --seed 42 --output scenarios/adversarial.json
 ```
 
 #### Options:
 - `--input`, `--path` *(required)*: Path to baseline scenario JSON.
 - `--type` *(required)*: Mutation strategy from the catalog (e.g. `injection`, `typo`, `ambiguity`).
-- `--output`: Destination path for the mutated scenario (defaults to auto-derived `[baseline]_mutated_[type].json`).
-- `-f`, `--force`: Overwrite existing output file.
+- `--seed`: Optional integer from `0` through `2**53 - 1`; the effective seed is recorded even when omitted.
+- `--output`: Destination path for the mutated scenario (default: `mutated.json`). Choose a separate filename for each retained variant.
+
+The backend derives `metadata.id` from baseline identity, normalized options, seed and provider versions; it is independent of the output filename. See [generation, validation and identity](/evaluator/mutation-generation/).
 
 ---
 

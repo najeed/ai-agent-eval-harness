@@ -217,7 +217,7 @@ def test_scenarios_evaluate_async_eval_fails(client, console_jail):
         assert mock_submit.called
 
 
-def test_scenarios_mutate_by_id_success(client, console_jail):
+def test_scenarios_mutate_by_id_success(client, console_jail, valid_aes_scenario):
     """Cover mutate_scenario with scenario_id lookup (lines 182-187)."""
     from eval_runner.catalog import ScenarioCatalog
 
@@ -231,11 +231,11 @@ def test_scenarios_mutate_by_id_success(client, console_jail):
 
     with patch(
         "eval_runner.mutations.mutator.mutate_scenario",
-        return_value={"id": "scen_mutate_id", "title": "Mutated"},
+        return_value=valid_aes_scenario,
     ):
         res = client.post("/api/v1/mutate", json={"scenario_id": "scen_mutate_id", "type": "typo"})
         assert res.status_code == 200
-        assert res.get_json()["mutated"]["title"] == "Mutated"
+        assert res.get_json()["mutated"] == valid_aes_scenario
 
 
 def test_debugger_state_store_run_end_variations():

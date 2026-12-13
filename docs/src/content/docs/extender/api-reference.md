@@ -92,7 +92,11 @@ runtime views. `POST /api/v1/spec-to-eval` accepts Markdown content or an input
 path. `GET /api/v1/mutations` uses organization scope from authenticated context;
 `?org_id=` cannot select a tenant. `POST /api/v1/mutate` accepts `type` plus
 `scenario_id`, `input_path`, or `raw_json` and returns a generated variant with
-`delivery_status: "NOT_EXECUTED"`. Generation is not proof of executed faults.
+`delivery_status: "NOT_EXECUTED"`. Generation is not proof of executed faults. Seeds are integers in `[0, 2**53)`;
+wrong types/ranges return 400. Schema/lint failures return 422 before persistence,
+and selected-provider failures cannot produce success. See
+[generation and delivery](/evaluator/mutation-generation/) for options,
+response details, canonical identity and catalog-save idempotency.
 
 ## Python APIs
 

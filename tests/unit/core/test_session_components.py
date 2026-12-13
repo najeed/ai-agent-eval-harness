@@ -188,8 +188,8 @@ async def test_session_state_parity_verifier_comprehensive():
     del mock_sim1.get_state
 
     mock_sim2 = MagicMock()
-    mock_sim2.get_state = async_state
-    del mock_sim2.get_snapshot
+    mock_sim2.get_snapshot = async_state
+    del mock_sim2.get_state
 
     mock_sim3 = MagicMock()
     mock_sim3.get_snapshot.return_value = {"sync_snap": True}
@@ -220,8 +220,8 @@ async def test_session_state_parity_verifier_comprehensive():
     assert snaps["s1"] == {"val": 42, "data": {"val": 42}}
     assert snaps["s2"] == {"ready": True}
     assert snaps["s3"] == {"sync_snap": True}
-    assert snaps["s4"] == {"sync_state": True}
-    assert snaps["s5"] == {"raw_state": True}
+    assert "s4" not in snaps
+    assert "s5" not in snaps
 
     # 3. All assertion comparison modes
     node_pass = {

@@ -203,7 +203,10 @@ class MyCloudPlugin(BaseEvalPlugin):
         registry["s3_bucket"] = S3Simulator
 ```
 
-Once registered, any scenario referencing `s3_bucket` will automatically use this logic.
+Registration makes the class discoverable. Scenario activation and the global
+shim gate must also permit it; required unavailable simulators fail explicitly.
+See [discovery](/evaluator/discovery/) and
+[world shimming](/extender/shimming/) for profiles, middleware and physical-state limits.
 
 ---
 
@@ -280,6 +283,13 @@ class EnterpriseHsmPlugin(BaseEvalPlugin):
 ```
 
 ### 3. Registering an Adversarial Scenario Mutator
+
+Register shared providers once during host composition; use
+`override_provider` for invocation-scoped overrides. A provider can access the
+complete normalized specification and invocation RNG through
+`current_generation_context()`. Selected failures propagate, and external
+generation does not imply runtime certification. See
+[mutation provider ownership](/extender/mutation-providers/).
 Custom plugins can register a `ScenarioMutator` using `mutation_service.register_provider(...)` to dynamically intercept and customize how adversarial variants are generated.
 
 ```python
@@ -288,6 +298,8 @@ from eval_runner.mutations.mutator import ScenarioMutator, mutation_service
 
 
 class IndustrialScenarioAugmentor(ScenarioMutator):
+    version = "1"
+
     def can_mutate(self, mutation_type: str) -> bool:
         return mutation_type == "industrial_perturbation"
 
@@ -298,9 +310,8 @@ class IndustrialScenarioAugmentor(ScenarioMutator):
         return next_mutator(modified_scenario, mutation_type)
 
 
-class ScenarioAugmentPlugin(BaseEvalPlugin):
-    def before_evaluation(self, context):
-        mutation_service.register_provider(IndustrialScenarioAugmentor())
+# Register once during host composition, before generating variants.
+mutation_service.register_provider(IndustrialScenarioAugmentor())
 ```
 
 ---

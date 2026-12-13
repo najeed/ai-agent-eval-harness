@@ -30,7 +30,10 @@ class MyShimPlugin(BaseEvalPlugin):
 The sandbox instantiates the registered class with `config=shim_cfg`. Dynamic
 guest data belongs under `payload`: `ShimResultProxy` only exposes its allowed
 guest keys (`status`, `message`, stdout/stderr, returncode, cwd and payload).
-Private forensic metadata belongs in the secure metadata channel.
+Known built-in business fields such as issue IDs, search matches and tokens are
+normalized into `payload`; unknown top-level fields are not automatically exposed.
+Private forensic metadata belongs in the separate metadata channel. This Python
+wrapper is not a security boundary for arbitrary host code holding the object.
 
 Add this root fragment to a valid AES scenario:
 
@@ -46,8 +49,13 @@ scenario remains the declarative contract; register the plugin through
 
 `SimulatorMiddleware.process_action(simulator, action, params, next_call)` wraps
 dispatch. Register middleware with `sim.register_middleware(instance)`.
+Every middleware may call `next_call()` at most once. Errors propagate before
+or after the handler; no retry or fallback repeats an ambiguous state change.
+API/terminal aliases and IoT dispatch enter the same middleware pipeline.
 `quiesce()` settles asynchronous work before verification; the sandbox applies
-a five-second timeout. Cleanup releases simulator resources during teardown.
+a five-second timeout. Failure returns `SIMULATOR_OBSERVATION_INVALID`, preserves
+`action_status` separately and invalidates the required observation. The action
+is not retried. Cleanup releases resources according to the provider lifecycle.
 
 The built-in registry includes 20 simulators, such as git, database, terminal,
 browser, CRM, Stripe and IoT. Their actions and state behavior are defined in
@@ -58,4 +66,13 @@ browser, CRM, Stripe and IoT. Their actions and state behavior are defined in
 `GLOBAL_ENABLED_SHIMS=*` permits all registered names through the global gate;
 `GLOBAL_ENABLED_SHIMS=git,api` permits only those names. An absent scenario list
 activates relevant shims; a present list restricts activation to its names or `*`.
-See [discovery](/evaluator/discovery/) for the exact policy.
+See [discovery](/evaluator/discovery/) for the exact policy. Common argument-schema,
+policy, cancellation and shared-state authorization checks precede simulator
+dispatch. Per-action simulator schemas belong in `config["tools"]`.
+
+The default administrator profile is `offline`. External effects and terminal
+commands require the capabilities described in
+[execution profiles](/extender/pluggable-simulators-triage/#execution-profiles-and-supported-state-operations).
+Physical database/Git/browser/terminal providers reject checkpoint, fork and replay;
+pure dictionary state can branch. Do not inherit `checkpoint_supported = True`
+for an external resource without implementing its physical state contract.

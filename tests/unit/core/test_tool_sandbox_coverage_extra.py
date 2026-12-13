@@ -138,8 +138,11 @@ async def test_sandbox_active_simulators_instantiation_error(tmp_path):
             patch("eval_runner.simulators._INTERNAL_SIMULATOR_CLASSES", {"dummy": BrokenShim}),
             patch("eval_runner.config.GLOBAL_ENABLED_SHIMS", ["*"]),
         ):
-            sims = sandbox.get_active_simulators()
-            assert "dummy" not in sims
+            with pytest.raises(
+                RuntimeError, match="Required simulator dummy failed initialization"
+            ):
+                sandbox.get_active_simulators()
+            assert sandbox.simulator_status["dummy"]["status"] == "unavailable"
 
 
 def test_sandbox_sanitize_value_dict_list():

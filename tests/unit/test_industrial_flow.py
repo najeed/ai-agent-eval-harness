@@ -169,26 +169,15 @@ def test_identity_public_key_fallbacks(mock_config):
 
 def test_mutator_typos_edge_cases():
     assert mutator.mutate_text_with_typos("") == ""
-
-    # Force 'delete' branch
-    with patch("random.random", return_value=0.01), patch("random.choice", return_value="delete"):
-        # Since it deletes everything, it might return empty or hit the 'not mutated' branch
-        res = mutator.mutate_text_with_typos("abc", probability=1.0)
-        # delete abc -> mutated=True, result=[] -> returns ""
-        assert res == ""
-
-    # Test small string guaranteed mutation (1 char)
-    # mutated=False branch
-    with patch("random.random", return_value=0.5):  # no mutation in loop
-        # char 'a' -> mutated=False -> idx=0 -> len(chars)=1 -> return ""
+    with patch.object(mutator, "_rng") as rng_factory:
+        rng = rng_factory.return_value
+        rng.random.return_value = 0.01
+        rng.choice.return_value = "delete"
+        assert mutator.mutate_text_with_typos("abc", probability=1.0) == ""
+        rng.random.return_value = 0.5
+        rng.randint.return_value = 0
         assert mutator.mutate_text_with_typos("a", probability=0.1) == ""
-
-    # Test swap logic for 2 chars
-    with patch("random.random", return_value=0.5):
-        # 'ab' -> mutated=False -> idx=0 -> len(chars)=2 -> swap(idx, idx+1) -> 'ba'
-        # Force idx=0 for swap logic
-        with patch("random.randint", return_value=0):
-            assert mutator.mutate_text_with_typos("ab", probability=0.1) == "ba"
+        assert mutator.mutate_text_with_typos("ab", probability=0.1) == "ba"
 
 
 def test_mutator_scenario_id_metadata(mock_config):
@@ -197,9 +186,11 @@ def test_mutator_scenario_id_metadata(mock_config):
         "metadata": {"id": "m1"},
         "workflow": {"nodes": [{"task_description": "test"}]},
     }
-    mutated = mutator.mutate_scenario(scenario, "typos")
-    assert mutated["id"].endswith("_mutated_typos")
-    assert mutated["metadata"]["id"].endswith("_mutated_typos")
+    mutated = mutator.mutate_scenario(scenario, "typos", seed=42)
+    assert mutated["id"] == mutated["metadata"]["id"]
+    assert mutated["id"].startswith("m1_mutated_")
+    assert mutated["id"].endswith(mutated["metadata"]["mutation_variant"]["identity"])
+    assert mutated["metadata"]["parent_scenario_id"] == "m1"
 
 
 # --- Handlers Coverage ---

@@ -19,6 +19,11 @@ The retained curriculum uses real installed Runtime entry points. This record sc
 | Local PQC | Native `IdentityService` local provider and `PQCSigningBackend`, real ML-DSA-65 keys, pinned public trust and verification without the private key. No credentials or remote service required. |
 | Optional PQC 3PP | Actual `PQCSigningBackend` and `IdentityService` CycleCore adapter; opt-in, installed extra, API key and externally trusted public key required. Provider/network-dependent and separately reported. |
 
+Mutation variants are generated before the separate evaluation step. The CLI
+rejects invalid variants before persistence and records an effective seed and
+canonical identity; the walkthrough does not infer verified fault delivery from
+changed text or a generated file. See [generation semantics](../docs/src/content/docs/evaluator/mutation-generation.md).
+
 ## Isolation and configuration
 
 Every invocation uses a fresh working directory. Child `PYTHONPATH` pins this checkout; `PROJECT_ROOT`, `TRUST_ROOT`, `RUN_LOG_DIR`, `REPORTS_DIR` and `AGENTV_CONFIG_DIR` are set before Runtime import. `PYTHON_DOTENV_DISABLED=1` prevents repository dotenv loading. A small allowlist of operating-system environment variables is inherited. Credentials are supplied to the child only for an explicitly opted-in optional CycleCore exercise. Provider/default configuration is resolved by this Runtime checkout, not rewritten in repository-level `eval_config.json`.

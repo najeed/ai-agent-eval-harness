@@ -365,6 +365,7 @@ CRITICAL_MUTATION_TARGETS: tuple[CriticalMutationTarget, ...] = (
         frozenset({"execute", "_execute_core", "get_bounded_state", "_sanitize_path", "fork"}),
         scope_test_names={
             "fork": (
+                "test_simulator_physical_checkpoint_rejection_and_branch_owned_resources",
                 "test_branch_join_atomically_rejects_conflicts_and_preserves_disjoint_deltas",
                 "test_branch_join_merges_stateful_simulator_deltas_without_sharing_instances",
             ),
@@ -373,6 +374,9 @@ CRITICAL_MUTATION_TARGETS: tuple[CriticalMutationTarget, ...] = (
                 "test_tool_sandbox_execution_quiesce_and_policy_branches",
             ),
             "_execute_core": (
+                "test_simulator_common_enforcement_precedes_side_effects",
+                "test_simulator_quiescence_failure_invalidates_required_observation",
+                "test_simulator_transition_rejection_and_database_preflight",
                 "test_policy_denial_without_detailed_violations_still_blocks_the_write",
                 "test_policy_input_commitment_supports_yaml_date_values",
                 "test_commit_interceptor_decision_controls_the_observed_state",
@@ -1046,6 +1050,7 @@ CRITICAL_MUTATION_TARGETS += tuple(
                 ),
                 "execute": (
                     "test_prepared_tool_ticket_requires_each_ownership_binding",
+                    "test_tool_fault_executor_rejects_independent_jitter_with_timeout",
                     "test_tool_execute_deadline_validation_and_premature_cancellation",
                     "test_tool_execute_latency_unjittered_when_timeout_set",
                     "test_tool_timeout_boundary_interception",
@@ -1126,6 +1131,8 @@ CRITICAL_MUTATION_TARGETS += tuple(
             ("fault_receipt_failures", "_valid_fault_observations"),
             {
                 "fault_receipt_failures": (
+                    "test_receipts_require_independent_attempt_in_complete_trace",
+                    "test_targeted_rollback_fault_does_not_require_injection_into_other_compensations",
                     "test_malformed_receipt_fields_return_verification_failures",
                     "test_fault_receipt_failures_graph_node_parsing",
                     "test_fault_receipt_failures_observation_schema_mutations",
@@ -1169,6 +1176,7 @@ CRITICAL_MUTATION_TARGETS += tuple(
         (
             "mutation_registry.py",
             (
+                "compile_fault_plan",
                 "selected_faults",
                 "required_deliveries",
                 "runtime_plan",
@@ -1177,6 +1185,10 @@ CRITICAL_MUTATION_TARGETS += tuple(
                 "canonical_edit",
             ),
             {
+                "compile_fault_plan": (
+                    "test_mutation_compiler_rejects_incompatible_boundaries_and_preserves_targets",
+                    "test_boundary_mutations_compile_requests_without_fabricating_results",
+                ),
                 "required_deliveries": (
                     "test_deadline_stimulus_does_not_erase_independent_fault_requirements",
                 ),
@@ -1232,6 +1244,7 @@ CRITICAL_MUTATION_TARGETS += (
         (
             "tests/unit/core/test_state_authority.py",
             "tests/unit/core/test_parity_hardened.py",
+            "tests/unit/core/test_ci_mutation_boundary_contracts.py::test_shim_snapshot_failures_are_invalid_observations",
             "tests/unit/core/test_ci_mutation_boundary_contracts.py::test_mixed_authority_projections_capture_the_complete_required_prestate",
             "tests/unit/core/test_ci_mutation_boundary_contracts.py::test_invalid_authority_identity_is_typed_unobservable_evidence",
             "tests/unit/core/test_ci_mutation_boundary_contracts.py::test_async_authority_identity_is_closed_and_rejected_before_fetch",
@@ -1244,8 +1257,20 @@ CRITICAL_MUTATION_TARGETS += (
             "tests/unit/core/test_ci_mutation_boundary_contracts.py::test_explicit_agent_message_does_not_invoke_summary_fallback",
             "tests/unit/core/test_ci_mutation_boundary_contracts.py::test_prestate_receipt_requires_digest_and_phase_independently",
         ),
-        frozenset({"capture_external_prestate", "preexecution_failure", "_resolve_target"}),
+        frozenset(
+            {
+                "capture_external_prestate",
+                "preexecution_failure",
+                "_resolve_target",
+                "get_shim_snapshots",
+            }
+        ),
         scope_test_names={
+            "get_shim_snapshots": (
+                "test_shim_snapshot_failures_are_invalid_observations",
+                "test_verify_state_parity_parallel",
+                "test_state_parity_verifier_shim_snapshots_edge_cases",
+            ),
             "capture_external_prestate": (
                 "test_prestate_observes_each_authority_once_and_skips_non_authorities",
                 "test_prestate_receipt_requires_digest_and_phase_independently",

@@ -15,7 +15,7 @@ The foundation of the harness, designed for framework-agnostic execution and hig
 - **Flight Recorder (`run.jsonl`)**: Captures every state transition, tool call, and agent response in a deterministic, append-only log with intrinsically fail-closed persistence in certification mode.
 - **Centralized LLM Resilience & Error Classifier**: Domain-specific error classification (`LLMRateLimitError`, `LLMQuotaExceededError`, `LLMTransientError`) and full-jitter exponential backoff retry harness (`execute_with_resilience`).
 - **Dedicated Acceptance Testing Layer**: Comprehensive schema-driven acceptance suite (`tests/acceptance/`) paired with the zero-tolerance CI release gate (`tools/ci/acceptance_gate.py`).
-- **Virtual File System (VFS)**: State-aware sandboxing for tool execution with automated rollback and isolation.
+- **State-aware sandbox**: Declarative state transitions and isolated dictionary branches. Physical simulator resources reject checkpoint/fork/replay; dictionary rollback does not restore databases, repositories, browsers or host processes.
 - **Asymmetric Trust Protocol (ED25519 & Hybrid PQC)**: Integrated cryptographic verification for detached envelopes, pure RFC 8785 JSON Canonicalization Scheme (JCS), and mandatory external trust roots.
 - **NIST AI-100-1 Trustworthiness Alignment**: Standardized scoring based on the Weighted Severity Model (WSM) across 7 critical AI dimensions, aligned with **NIST AI RMF principles**.
 
@@ -23,7 +23,7 @@ The foundation of the harness, designed for framework-agnostic execution and hig
 
 Enterprise-grade protection and regulatory audit tools.
 - **Three-Pillar Authentication Architecture**: Persistent zero-config bootstrap key onboarding (`.aes/keys/bootstrap.key`), authenticated access to protected scenario/run reads, sliding-window IP rate limiting (10 attempts/min on `/api/auth/login`), secure session cookie flags (`HttpOnly`, `SameSite=Lax`), and production fail-fast enforcement.
-- **Hardened Sandbox (VFS / Jails)**: Isolated execution for agent tools using local process jails and virtualized file systems to prevent host contamination.
+- **Simulator execution profiles**: Offline by default; external effects require administrator opt-in. Terminal calls require an isolated provider or explicit trusted-host execution. The built-in subprocess provider does not contain untrusted commands. See [profiles](/extender/pluggable-simulators-triage/#execution-profiles-and-supported-state-operations).
 - **Shell Metacharacter Filtering**: Multi-layered defense against command injection in tool parameters.
 - **Credential Stripping**: Automated logic to strip sensitive keys from metadata before trace signing.
 - **In-Archive Direct ZIP Verification**: Verifies internal bundle byte streams directly without disk extraction, enforcing strict path traversal guards (`..`, absolute paths, drive prefixes).
@@ -35,7 +35,7 @@ Enterprise-grade protection and regulatory audit tools.
 Closing the loop between production behavior and evaluation rigor.
 - **Import Drift**: CLI utility to convert production JSONL traces into editable AES scaffolds; add meaningful assertions before using them as regression cases.
 - **AES (Agent Eval Specification)**: A portable, YAML/JSON-based benchmark format for sharing and versioning complex agentic tasks.
-- **Adversarial Mutation Engine**: Uses a 14-value formal MutationVector vocabulary, including `time` (not `temporal`); installed executable providers determine available vectors, catalog size and delivery capabilities. Generates variants with strict Draft-07 schema compliance (preserving `failure_policy` string enum and safe `metadata.name` updates), and automated in-memory `ScenarioLinter` quality gating.
+- **Adversarial Mutation Engine**: Uses a 14-value formal MutationVector vocabulary, including `time` (not `temporal`); installed executable providers determine available vectors, catalog size and delivery capabilities. Generates variants with strict Draft-07 schema compliance (preserving `failure_policy` string enum and safe `metadata.name` updates), and authoritative schema/lint checks before CLI/API persistence. Generation-only template edits do not prove runtime stress delivery. Invocation-local seeds and provider versions determine canonical variant identity; see [mutation generation](/evaluator/mutation-generation/).
 - **Algebraic Mutation Combinators**: Compose complex mutation pipelines using functional primitives (`sequence`, `repeat`, `probability`, `after_event`, `before_commit`, `between_steps`). Core `concurrent` delivery is reserved and raises UnsupportedMutationError; inspect catalog capability metadata before execution.
 
 ## 4. Ecosystem & Framework Adapters

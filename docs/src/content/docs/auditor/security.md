@@ -49,8 +49,25 @@ external dependencies but do not replace network enforcement.
 
 `AEH_STRICT_JAIL=1` restricts path checks to the project jail; standard mode also
 permits designated temporary locations. Tool execution and shims apply their
-own parameter/policy checks. The default subprocess jail is not an OS container;
-choose an appropriate jail provider when stronger process isolation is required.
+common argument-schema, policy, cancellation and shared-state authorization checks
+before dispatch. The default subprocess provider executes on the host and is denied
+unless the administrator selects `AGENTV_SIMULATION_PROFILE=trusted_host`. An
+installed provider declaring and enforcing `isolated = True` can execute terminal
+actions under the other profiles. A capability flag is not containment evidence.
+
+`AGENTV_SIMULATION_PROFILE` defaults to `offline`, allowing synthetic fixtures and
+sandbox-owned SQLite. Live API requests, Git/browser operations and configured
+external database resources require `live` or `trusted_host`. Scenario metadata and
+`--execution-mode` cannot grant these privileges. `IS_LIVE=true` selects API live
+mode but does not bypass the profile. This is a built-in simulator boundary, not
+a process-wide network sandbox for arbitrary adapters/plugins.
+
+SQLite queries are authorized against forensic/audit tampering, attach/detach,
+PRAGMA and trigger changes. Required observations read actual state with row/byte,
+query-time and native allocation limits. Failed/truncated acquisition is INVALID;
+quiescence errors cannot establish parity. Physical simulator checkpoint/replay
+and simulator commit-fault combinations are rejected. See
+[simulator capabilities](/extender/pluggable-simulators-triage/#execution-profiles-and-supported-state-operations).
 
 The Console PID guard is local process management, not ownership authorization.
 See [the actual guard checks](/builder/stability-guard/).

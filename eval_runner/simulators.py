@@ -13,6 +13,8 @@ from agentv_runtime.canonical import canonical_json_encode
 from agentv_runtime.contracts import EvidenceBoundednessLimits, EvidenceReference
 from agentv_runtime.interfaces import BoundedStateProvider
 
+from .simulation_safety import require_live, require_terminal
+
 logger = logging.getLogger(__name__)
 
 
@@ -40,6 +42,8 @@ class BaseJailProvider(ABC):
     Defaults to SubprocessJailProvider in Core, can be swapped for containerized providers.
     """
 
+    isolated = False
+
     @abstractmethod
     async def execute_command(
         self, cmd: str, cwd: str, env: dict[str, str], timeout: float
@@ -56,7 +60,7 @@ class BaseJailProvider(ABC):
 
 class SubprocessJailProvider(BaseJailProvider):
     """
-    Default Core implementation executing commands via isolated subprocesses.
+    Trusted-host execution only. This provider does not provide OS isolation.
     """
 
     def __init__(self) -> None:
@@ -67,6 +71,7 @@ class SubprocessJailProvider(BaseJailProvider):
     ) -> dict[str, Any]:
         import sys
 
+        require_terminal(self)
         is_windows = sys.platform == "win32"
         run_id = env.get("AGENTV_RUN_ID", "default_run")
         self._active_runs[run_id] = {"last_cmd": cmd, "cwd": cwd}
@@ -133,6 +138,38 @@ class ShimResultProxy(dict):
 
     def __init__(self, result: dict[str, Any], metadata: dict[str, Any] | None = None):
         guest_payload = {k: v for k, v in result.items() if k in self._GUEST_KEYS}
+        # Explicit business fields are normalized; unknown internals stay private.
+        business = {
+            k: result[k]
+            for k in (
+                "issues",
+                "messages",
+                "matches",
+                "token",
+                "upserted_count",
+                "lead",
+                "event",
+                "charge_id",
+                "order_id",
+                "instance_id",
+                "build_id",
+                "post_id",
+                "id",
+                "issue",
+                "folder",
+                "new_status",
+                "push",
+                "results",
+                "state",
+                "title",
+                "total",
+                "ts",
+                "url",
+            )
+            if k in result
+        }
+        if business:
+            guest_payload["payload"] = {**business, **result.get("payload", {})}
         super().__init__(guest_payload)
         self._secure_metadata = metadata or {}
 
@@ -145,6 +182,7 @@ class BaseSimulator:
     """Base class for all world shims with state management."""
 
     is_external: bool = False
+    checkpoint_supported: bool = True
 
     def __init__(self, initial_state: dict[str, Any] = None, config: dict[str, Any] = None):
         self.state = initial_state or {}
@@ -178,6 +216,8 @@ class BaseSimulator:
                 "message": f"Unknown action: {action} on {self.__class__.__name__}",
             }
 
+        invoked = set()
+
         def make_next(index: int) -> Callable[[], Coroutine[Any, Any, dict[str, Any]]]:
             if index >= len(self._middlewares):
                 return _core_execute
@@ -185,18 +225,15 @@ class BaseSimulator:
             middleware = self._middlewares[index]
 
             async def call_next() -> dict[str, Any]:
-                try:
-                    return await middleware.process_action(
-                        self, action, params, make_next(index + 1)
-                    )
-                except Exception as e:
-                    import logging
+                downstream = make_next(index + 1)
 
-                    logging.getLogger(__name__).error(
-                        f"[BaseSimulator] Middleware {middleware.__class__.__name__} failed: {e}. "
-                        "Bypassing to next handler."
-                    )
-                    return await make_next(index + 1)()
+                async def invoke_once():
+                    if index in invoked:
+                        raise RuntimeError("Simulator middleware invoked downstream more than once")
+                    invoked.add(index)
+                    return await downstream()
+
+                return await middleware.process_action(self, action, params, invoke_once)
 
             return call_next
 
@@ -226,7 +263,7 @@ class BaseSimulator:
         if condition in self.state:
             return bool(self.state[condition])
 
-        return True
+        raise ValueError(f"Unsupported polling condition: {condition}")
 
     async def on_verify(self, params: dict[str, Any]) -> dict[str, Any]:
         """
@@ -235,7 +272,7 @@ class BaseSimulator:
         """
         criteria = params.get("criteria", {})
         if not criteria:
-            return {"status": "success"}
+            return {"status": "error", "message": "Verification criteria are required"}
 
         errors = []
         for key, expected in criteria.items():
@@ -260,6 +297,7 @@ class BaseSimulator:
 
 
 class GitSimulator(BaseSimulator):
+    checkpoint_supported = False
     """Simulates a dynamic Git repository state."""
 
     def __init__(self, *args, **kwargs):
@@ -293,6 +331,7 @@ class GitSimulator(BaseSimulator):
 
         from git import Repo
 
+        require_live()
         url = params.get("url")
         dest = Path(self.terminal_jail or ".tmp") / "repo"
 
@@ -367,6 +406,7 @@ class GitSimulator(BaseSimulator):
 
     async def handle_git_push(self, params: dict) -> dict:
         """Simulates a push to origin and records pushed branch/commit state."""
+        require_live()
         remote_raw = params.get("remote", "origin")
         branch_raw = params.get("branch", self.state.get("active_branch", "main"))
         remote = str(remote_raw).strip() if remote_raw is not None else ""
@@ -474,7 +514,9 @@ class ApiSimulator(BaseSimulator):
         is_live = os.getenv("IS_LIVE", "false").lower() == "true"
 
         if not is_live:
-            # Standard Industry Mock behavior (Turn 1/2)
+            if method != "GET":
+                return {"status": "error", "message": "Fixture API supports GET only"}
+            # Static fixtures intentionally do not model CRUD transitions.
             path = params.get("path", "/")
             result = self.state["endpoints"].get(path, {"error": "Not Found (MOCK_MODE)"})
             return {
@@ -482,6 +524,7 @@ class ApiSimulator(BaseSimulator):
                 "payload": {"data": result},
             }
 
+        require_live()
         request_kwargs = {
             "method": method,
             "url": url,
@@ -536,12 +579,13 @@ class ApiSimulator(BaseSimulator):
     # Backward compatibility shim for old execute calls
     async def execute(self, action: str, params: dict) -> dict:
         if action in ["GET", "POST", "PUT", "DELETE"]:
-            params["method"] = action
-            return await self.handle_api_request(params)
+            params = {**params, "method": action}
+            action = "api_request"
         return await super().execute(action, params)
 
 
 class DatabaseSimulator(BaseSimulator, BoundedStateProvider):
+    checkpoint_supported = False
     """Simulates a dynamic secure SQL environment conforming to Evidence Boundedness Contract."""
 
     is_external: bool = True
@@ -571,41 +615,35 @@ class DatabaseSimulator(BaseSimulator, BoundedStateProvider):
 
         from sqlalchemy import text
 
+        from .database_observation import bounded_rows, sql_guard
+
         engine = self._get_engine()
         query_str = selector if isinstance(selector, str) else str(selector.get("query", ""))
-        limit = min(
-            max_items or EvidenceBoundednessLimits.MAX_INLINE_ITEMS,
-            EvidenceBoundednessLimits.MAX_INLINE_ITEMS,
-        )
-
-        with engine.connect() as conn:
+        limit = EvidenceBoundednessLimits.MAX_INLINE_ITEMS if max_items is None else max_items
+        byte_limit = EvidenceBoundednessLimits.MAX_INLINE_BYTES if max_bytes is None else max_bytes
+        if type(limit) is not int or type(byte_limit) is not int or limit <= 0 or byte_limit <= 0:
+            raise ValueError("Observation budgets must be positive integers")
+        limit = min(limit, EvidenceBoundednessLimits.MAX_INLINE_ITEMS)
+        byte_limit = min(byte_limit, EvidenceBoundednessLimits.MAX_INLINE_BYTES)
+        with engine.connect() as conn, sql_guard(conn, read_only=True):
             result = conn.execute(text(query_str))
-            rows = []
-            if result.returns_rows:
-                fetched = result.fetchmany(limit + 1)
-                for r in fetched:
-                    rows.append(dict(r._mapping))
-
-            result_count = len(rows)
-            sampled = rows[:limit]
-            raw_bytes = canonical_json_encode(sampled)
-            result_hash = hashlib.sha3_256(raw_bytes).hexdigest()
-            query_hash = hashlib.sha3_256(query_str.encode("utf-8")).hexdigest()
-
-            return EvidenceReference(
-                source_id=f"db://{scope}",
-                scope=scope,
-                selector_hash=query_hash,
-                query_or_operation_hash=query_hash,
-                result_hash=result_hash,
-                result_count=result_count,
-                sampled_result=sampled,
-                provenance={
-                    "engine": "sqlite",
-                    "bounded": True,
-                    "max_items": limit,
-                },
-            )
+            rows = bounded_rows(result, limit, byte_limit)
+        return EvidenceReference(
+            source_id=f"db://{scope}",
+            scope=scope,
+            selector_hash=hashlib.sha3_256(query_str.encode("utf-8")).hexdigest(),
+            query_or_operation_hash=hashlib.sha3_256(query_str.encode("utf-8")).hexdigest(),
+            result_hash=hashlib.sha3_256(canonical_json_encode(rows)).hexdigest(),
+            result_count=len(rows),
+            sampled_result=rows,
+            provenance={
+                "engine": "sqlite",
+                "bounded": True,
+                "complete": True,
+                "max_items": limit,
+                "max_bytes": byte_limit,
+            },
+        )
 
     def commit_state_transition(
         self,
@@ -651,15 +689,24 @@ class DatabaseSimulator(BaseSimulator, BoundedStateProvider):
             "resources", {}
         ).get("primary_db", {}).get("connection")
 
+        if db_uri:
+            from .simulation_safety import execution_profile
+
+            if execution_profile() == "offline" and db_uri != "sqlite:///:memory:":
+                raise PermissionError(
+                    "Configured database resources require an explicit live profile"
+                )
+
         if not db_uri:
             db_path = Path(self.terminal_jail or ".tmp").resolve() / "state.db"
             # [Iteration 3 Normalization] Windows absolute path handling (sqlite:///C:/...)
             db_path_str = str(db_path).replace("\\", "/")
             db_uri = f"sqlite:///{db_path_str}"
 
-        from sqlalchemy.pool import NullPool
+        from sqlalchemy.pool import NullPool, StaticPool
 
-        self._engine = create_engine(db_uri, poolclass=NullPool)
+        pool = StaticPool if db_uri == "sqlite:///:memory:" else NullPool
+        self._engine = create_engine(db_uri, poolclass=pool)
 
         # [Iteration 3 Init] Baseline Table Provisioning (Pre-Forensic)
         with self._engine.connect() as conn:
@@ -802,10 +849,20 @@ class DatabaseSimulator(BaseSimulator, BoundedStateProvider):
 
         try:
             with engine.connect() as conn:
-                result = conn.execute(text(q))
-                if result.returns_rows:
-                    rows = [dict(row._mapping) for row in result]
+                from .database_observation import bounded_rows, sql_guard
 
+                with sql_guard(conn):
+                    result = conn.execute(text(q))
+                    rows = (
+                        bounded_rows(
+                            result,
+                            EvidenceBoundednessLimits.MAX_INLINE_ITEMS,
+                            EvidenceBoundednessLimits.MAX_INLINE_BYTES,
+                        )
+                        if result.returns_rows
+                        else None
+                    )
+                if rows is not None:
                     # [Forensic Hardening] Log RS (Read/Search) Metadata
                     if q.strip().upper().startswith(("SELECT", "WITH")):
                         self.log_forensic_event(
@@ -829,76 +886,29 @@ class DatabaseSimulator(BaseSimulator, BoundedStateProvider):
             )
             return {"status": "error", "message": f"Database Error: {str(e)}"}
 
-    async def get_snapshot(self) -> dict[str, Any]:
-        """
-        [Lean Forensics] Returns only the CRUDS audit log since the beginning of the turn.
-        Never captures full table state, ensuring zero-leak compliance.
-        """
-        self._get_engine()
-        if not self._engine:
-            return {"audit_log": [], "engine": "mock"}
+    async def get_snapshot(self):
+        from sqlalchemy.exc import SQLAlchemyError
 
-        import json
+        from .database_observation import actual_snapshot
+        from .simulation_safety import SimulatorObservation
 
-        from sqlalchemy import text
-
-        snapshot = {"tables": {}, "audit_log": [], "engine": "sqlite"}
         try:
-            with self._engine.connect() as conn:
-                # [Industrial Rule] Only return the forensic log.
-                # This ensures we don't snapshot a "trillion row db".
-                result = conn.execute(
-                    text("SELECT * FROM _forensic_audit_log ORDER BY timestamp ASC")
-                ).fetchall()
-
-                # We'll use a temporary map to track the latest state of each row
-                # to provide a virtual 'tables' view for state parity checks.
-                # Key: (table_name, row_identity)
-                latest_rows = {}
-
-                for row in result:
-                    entry = dict(row._mapping)
-                    tname = entry.get("table_name")
-                    action = entry.get("action")
-
-                    # Parse JSON data
-                    old_data = None
-                    new_data = None
-                    if entry.get("old_data"):
-                        try:
-                            old_data = json.loads(entry.get("old_data"))
-                        except Exception:
-                            logger.debug("Failed to decode forensic old_data JSON", exc_info=True)
-                    if entry.get("new_data"):
-                        try:
-                            new_data = json.loads(entry.get("new_data"))
-                        except Exception:
-                            logger.debug("Failed to decode forensic new_data JSON", exc_info=True)
-
-                    entry["old_data"] = old_data
-                    entry["new_data"] = new_data
-                    snapshot["audit_log"].append(entry)
-
-                    # Virtual Table Reconstruction (Lean Parity Support)
-                    if tname and tname != "N/A":
-                        row_id = entry.get("row_identity")
-                        if action == "DELETE":
-                            if (tname, row_id) in latest_rows:
-                                del latest_rows[(tname, row_id)]
-                        else:
-                            latest_rows[(tname, row_id)] = new_data
-
-                # Build the 'tables' view from latest_rows
-                for (tname, _), data in latest_rows.items():
-                    if tname not in snapshot["tables"]:
-                        snapshot["tables"][tname] = []
-                    snapshot["tables"][tname].append(data)
-
-        except Exception as e:
-            logger.debug("Failure in DatabaseSimulator.get_snapshot", exc_info=True)
-            snapshot["error"] = f"Forensic snapshot failed: {e}"
-
-        return snapshot
+            value = actual_snapshot(
+                self._get_engine(),
+                EvidenceBoundednessLimits.MAX_INLINE_ITEMS,
+                EvidenceBoundednessLimits.MAX_INLINE_BYTES,
+            )
+            return SimulatorObservation(
+                getattr(self, "observation_source", "database"), value=value
+            )
+        except (OSError, RuntimeError, ValueError, SQLAlchemyError) as exc:
+            logger.warning("Database snapshot failed", exc_info=True)
+            return SimulatorObservation(
+                getattr(self, "observation_source", "database"),
+                valid=False,
+                complete=False,
+                error=str(exc),
+            )
 
     async def quiesce(self) -> None:
         """Flush pending SQLite WAL frames and release pooled database connections."""
@@ -1027,8 +1037,13 @@ class CalendarSimulator(BaseSimulator):
         )
 
     def handle_calendar_book(self, params: dict) -> dict:
-        # Check for conflicts in a real implementation
-        self.state["events"].append(params)
+        # This fixture supports discrete time slots, not interval scheduling.
+        slot = params.get("time")
+        if not isinstance(slot, str) or not slot or "start" in params or "end" in params:
+            return {"status": "error", "message": "Booking requires a discrete time slot"}
+        if any(event.get("time") == slot for event in self.state["events"]):
+            return {"status": "error", "message": "Calendar time slot is occupied"}
+        self.state["events"].append(dict(params))
         return {"status": "success"}
 
 
@@ -1156,6 +1171,7 @@ class CloudSimulator(BaseSimulator):
 
 
 class TerminalSimulator(BaseSimulator):
+    checkpoint_supported = False
     """Simulates a dynamic SSH/Bash terminal."""
 
     def __init__(self, *args, **kwargs):
@@ -1189,6 +1205,7 @@ class TerminalSimulator(BaseSimulator):
         """
         from .utils import is_path_safe
 
+        require_terminal(self.jail_provider)
         cmd = params.get("cmd") or ""
         if not cmd:
             return {"status": "error", "message": "Command not provided."}
@@ -1234,8 +1251,8 @@ class TerminalSimulator(BaseSimulator):
     # Backward compatibility shim for execute(cmd, params)
     async def execute(self, action: str, params: dict) -> dict:
         if action not in ["terminal_execute"]:
-            params["cmd"] = action  # If called directly as execute("ls", {})
-            return await self.handle_terminal_execute(params)
+            params = {**params, "cmd": action}
+            action = "terminal_execute"
         return await super().execute(action, params)
 
 
@@ -1264,6 +1281,7 @@ class ERPSimulator(BaseSimulator):
 
 
 class BrowserSimulator(BaseSimulator):
+    checkpoint_supported = False
     """Simulates dynamic headless browser DOM."""
 
     def __init__(self, *args, **kwargs):
@@ -1294,6 +1312,7 @@ class BrowserSimulator(BaseSimulator):
         Navigates to a real URL using Playwright.
         Captures Page DNA (Title, URL, Screenshot metadata).
         """
+        require_live()
         url = params.get("url", "https://google.com")
         page = await self._get_page()
 
@@ -1457,16 +1476,23 @@ class VectorDBSimulator(BaseSimulator):
         super().__init__({"vectors": []}, *args, **kwargs)
 
     def handle_vector_upsert(self, params: dict) -> dict:
-        vectors = params.get("vectors")
-        if isinstance(vectors, list):
-            self.state.setdefault("vectors", []).extend(vectors)
-            count = len(vectors)
-        elif isinstance(params.get("id"), str):
-            self.state.setdefault("vectors", []).append(dict(params))
-            count = 1
-        else:
-            return {"status": "error", "message": "No valid vectors provided for upsert."}
-        return {"status": "success", "upserted_count": count}
+        import copy
+
+        vectors = params.get("vectors", [params])
+        if (
+            not isinstance(vectors, list)
+            or not vectors
+            or any(
+                not isinstance(row, dict) or not isinstance(row.get("id"), str) or not row["id"]
+                for row in vectors
+            )
+        ):
+            return {"status": "error", "message": "Upsert requires records with nonempty IDs"}
+        current = {row["id"]: row for row in self.state["vectors"]}
+        for row in vectors:
+            current[row["id"]] = copy.deepcopy(row)
+        self.state["vectors"] = list(current.values())
+        return {"status": "success", "upserted_count": len(vectors)}
 
     def handle_vector_query(self, params: dict) -> dict:
         """Rank stored vectors by cosine similarity or text-term overlap."""
@@ -1591,8 +1617,6 @@ class IoTSimulator(BaseSimulator):
 
     # Special case execute for IoT
     async def execute(self, action: str, params: dict) -> dict:
-        if action == "iot_update":
-            return self.handle_iot_update(params)
         return await super().execute(action, params)
 
 
@@ -1609,7 +1633,17 @@ class SecuritySimulator(BaseSimulator):
         """
         import uuid
 
+        identity = params.get("identity")
+        principal = self.config.get("identities", {}).get(identity)
         scope = params.get("scope", "read-only")
+        if (
+            not principal
+            or params.get("credential") != principal.get("credential")
+            or not principal.get("credential")
+        ):
+            return {"status": "error", "message": "Identity authentication failed"}
+        if scope not in principal.get("scopes", []):
+            return {"status": "error", "message": "Requested scope is not authorized"}
         token = str(uuid.uuid4())
 
         self.state["active_tokens"] = self.state.get("active_tokens", {})

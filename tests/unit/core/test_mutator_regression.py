@@ -73,17 +73,15 @@ def clean_mutation_service():
 
 
 def test_standard_exception_fault_tolerance():
-    """Verify that a standard Exception is caught, logged, and gracefully bypassed."""
+    """A selected mutator failure must remain a failure."""
     scenario = {
         "id": "base",
         "workflow": {"nodes": [{"id": "n1", "task_description": "Initial text"}]},
     }
     mutation_service.register_provider(CrashyMutator())
 
-    # Should gracefully bypass CrashyMutator and fall back to standard core mutations
-    mutated = mutate_scenario(scenario, "ambiguity")
-    assert mutated["id"] == "base_mutated_ambiguity"
-    assert "Initial text" in mutated["workflow"]["nodes"][0]["task_description"]
+    with pytest.raises(RuntimeError, match="Something went wrong"):
+        mutate_scenario(scenario, "ambiguity")
 
 
 @pytest.mark.parametrize("exc", [RecursionError, KeyboardInterrupt, SystemExit, GeneratorExit])

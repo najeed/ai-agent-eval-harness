@@ -60,9 +60,7 @@ framework-langgraph = [
 framework-ag2 = [
     "ag2==1.4.1",
 ]
-framework-crewai = [
-#    "crewai==1.15.50; python_version < '3.14'",    # crewai doesn't support python 3.14 yet. add when it does.
-]
+# Native CrewAI remains unqualified with the current Core dependency baseline.
 
 # 3. Framework-to-Provider Integrations (LangChain Wrappers)
 langchain-openai = [
@@ -82,10 +80,15 @@ langsmith = [
 ]
 
 # 4. Domain & Task Extras
-nlp = [
+embeddings = [
     "sentence-transformers==6.3.0",
     "transformers==5.27.1",
+]
+datasets = [
     "datasets==5.2.0",
+]
+nlp = [
+    "agentv-runtime[datasets,embeddings]",
 ]
 docs = [
     "pypdf==7.3.1",
@@ -103,7 +106,7 @@ vcs = [
 
 # 5. Composed Ecosystem Extras
 frameworks = [
-    "agentv-runtime[framework-langchain,framework-ag2,framework-langgraph,framework-langserve,framework-crewai]",
+    "agentv-runtime[framework-langchain,framework-ag2,framework-langgraph,framework-langserve]",
 ]
 langchain-all = [
     "agentv-runtime[framework-langchain,langchain-openai,langchain-anthropic,langchain-gemini,langchain-ollama,langsmith]",

@@ -87,6 +87,12 @@ def write_scenario(path, data, expected_revision, *, preserve_status=True):
             current = None
         # All other read/parse/hash errors propagate; none permits an overwrite.
         current_hash = compute_scenario_hash(current) if current is not None else None
+        if current is not None and expected_revision is None:
+            from eval_runner.mutations.generation import variant_content
+
+            variant = data.get("metadata", {}).get("mutation_variant", {})
+            if variant.get("identity") and variant_content(current) == variant_content(data):
+                return current_hash
         if (current is not None and not expected_revision) or expected_revision != current_hash:
             raise ScenarioRevisionConflict(current_hash, expected_revision)
         metadata = data.setdefault("metadata", {})

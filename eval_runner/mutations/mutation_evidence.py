@@ -24,23 +24,51 @@ def fault_receipt_failures(events, required_faults=(), *, run_id=None):
     executions = {}
     compensations = set()
     failures = []
+    ledger = set()
+    owners = {}
+    events = list(events or [])
+    # Receipts can precede terminal graph events. Reconcile against the whole trace.
+    for event in events:
+        if not isinstance(event, Mapping) or event.get("event") != "execution_graph_node":
+            continue
+        data = event.get("data") if isinstance(event.get("data"), Mapping) else event
+        if data.get("status") not in (
+            "running",
+            "started",
+            "completed",
+            "failed",
+            "success",
+            "failure",
+            "cancelled",
+            "blocked",
+        ):
+            continue
+        identity = (
+            data.get("run_id") or event.get("run_id"),
+            data.get("scenario_node_id") or data.get("node_id"),
+            data.get("execution_instance_id"),
+        )
+        if not all(isinstance(value, str) and value for value in identity):
+            failures.append("InvalidMutationExecutionIdentity")
+            continue
+        execution_run, node, execution = identity
+        if run_id is not None and execution_run != run_id:
+            failures.append("MutationExecutionRunMismatch")
+            continue
+        owner = owners.setdefault((execution_run, execution), node)
+        if owner != node:
+            failures.append("ConflictingMutationExecutionIdentity")
+            continue
+        ledger.add(identity)
+        executions.setdefault(node, set()).add(execution)
+        if data.get("compensating") is True:
+            compensations.add(execution)
+    receipt_ids = set()
     for position, event in enumerate(events or []):
         if not isinstance(event, Mapping):
             failures.append("InvalidMutationDeliveryEvent")
             continue
         data = event.get("data") if isinstance(event.get("data"), dict) else event
-        if event.get("event") == "execution_graph_node" and data.get("status") in (
-            "completed",
-            "failed",
-            "success",
-            "failure",
-        ):
-            node = data.get("scenario_node_id") or data.get("node_id")
-            execution = data.get("execution_instance_id")
-            if isinstance(node, str) and isinstance(execution, str) and execution:
-                executions.setdefault(node, set()).add(execution)
-                if data.get("compensating") is True:
-                    compensations.add(execution)
         if event.get("event") == "runtime_fault_observation":
             evidence = data.get("evidence") or {}
             if (
@@ -103,7 +131,16 @@ def fault_receipt_failures(events, required_faults=(), *, run_id=None):
                 )
             )
             and (run_id is None or receipt.get("run_id") == run_id)
+            and (
+                receipt.get("run_id"),
+                receipt.get("node_id"),
+                receipt.get("execution_instance_id"),
+            )
+            in ledger
+            and receipt.get("fault_id") not in receipt_ids
         )
+        if isinstance(receipt.get("fault_id"), str):
+            receipt_ids.add(receipt["fault_id"])
         if not isinstance(refs, list):
             refs = []
         observed_positions = {}
@@ -174,7 +211,9 @@ def fault_receipt_failures(events, required_faults=(), *, run_id=None):
             for found_fault, found_node, execution in delivered
             if found_fault == fault and (node is None or found_node == node)
         }
-        expected = executions.get(node, set())
+        expected = (
+            set().union(*executions.values()) if node is None else executions.get(node, set())
+        )
         if fault == "rollback_failure":
             expected = compensations if node is None else expected.intersection(compensations)
         if not found or not expected.issubset(found):

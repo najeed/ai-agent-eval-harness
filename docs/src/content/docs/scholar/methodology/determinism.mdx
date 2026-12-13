@@ -5,7 +5,7 @@ description: Freezing stochasticity with deterministic seeds for reproducible re
 
 # Seeds and reproducibility
 
-DefaultRunner seeds Python's `random` for attempt k using:
+The reference CLI runner path seeds Python's `random` for attempt k using:
 
 ```text
 attempt_seed = base_seed + (k - 1)
@@ -27,6 +27,21 @@ entry point produced the experiment.
 Equal seeds cannot guarantee equal model responses, external service state,
 network behavior or cross-machine execution. A low temperature can reduce some
 variation, but is not proof of deterministic inference.
+
+## Mutation generation and explicit composition
+
+Mutation generation uses an invocation-local RNG, not a process-global seed.
+Seeds must be integers in `[0, 2**53)`; an omitted seed is chosen and recorded as
+`metadata.mutation_seed`. Reproduction also requires the baseline hash, full
+normalized options and selected provider versions. Canonical input identity and
+substantive output content have separate commitments; audit timestamps/UUIDs do
+not define deterministic content. See [generation and identity](/evaluator/mutation-generation/).
+
+The [explicit composition path](/evaluator/execution-composition/) uses attempt-
+and branch-local RNG streams. Provider code must consume its supplied RNG;
+independent SDK randomness is outside that guarantee. Physical simulator
+checkpoint/fork/replay is unsupported, so a logical checkpoint or matching seed
+cannot reproduce external resource state.
 
 ## Revisit a failure
 

@@ -69,7 +69,22 @@ class RuntimeMutationPlugin(BaseEvalPlugin):
 
     @property
     def active_node_data(self) -> dict[str, Any]:
-        from .mutation_registry import runtime_plan
+        from .mutation_registry import compile_fault_plan, runtime_plan
+
+        scenario = self.scenario
+        if self.active_node_id and not scenario.get("workflow"):
+            scenario = {
+                **scenario,
+                "workflow": [
+                    {
+                        **self._node_context.get()[1],
+                        "id": self.active_node_id,
+                    }
+                ],
+            }
+        plan = compile_fault_plan(scenario)
+        if self.active_node_id in plan:
+            return plan[self.active_node_id]["options"]
 
         return runtime_plan(
             self._node_context.get()[1],

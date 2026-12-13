@@ -97,7 +97,10 @@ on this path; there is no state-inference compatibility layer.
 `session.fork(history, {}, branch_id="candidate-a")` constructs isolated plugin state
 and a fresh random stream within the same run. Each explicit session uses its own
 attempt-specific scratch jail, so child teardown cannot remove its parent jail. Tool/sandbox snapshots must be forked
-through their sandbox provider. Nonempty raw `sandbox_state` is rejected by explicit
+through their sandbox provider. Built-in physical database/Git/browser/terminal
+simulators reject checkpoint, fork and replay; JSON composition state does not
+restore physical resources. Supported dictionary simulator branches own distinct
+resource directories. Nonempty raw `sandbox_state` is rejected by explicit
 session forks rather than treated as a durable session checkpoint. The caller owns
 unused child-session cleanup; executed sessions clean up through normal teardown.
 

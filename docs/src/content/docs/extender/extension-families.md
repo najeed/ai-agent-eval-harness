@@ -272,6 +272,11 @@ def list_supported_mutators(self) -> list[dict[str, Any]]: ...
 def list_mutation_catalog(self, org_id: str | None=None) -> list[MutationDescriptor]: ...
 ```
 
+Reference mutation generation captures provider snapshots and uses invocation-local
+RNG. Complete dictionary options survive in-run application. Selected provider
+failures propagate; external generation does not establish runtime fault
+certification. See [mutation providers](/extender/mutation-providers/).
+
 ### BoundedStateProvider
 
 ```python

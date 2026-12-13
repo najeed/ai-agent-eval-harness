@@ -64,7 +64,9 @@ class ToolFaultExecutor:
         sequence = self.sequences.get(sequence_key, 0) + 1
         self.sequences[sequence_key] = sequence
         timeout_ms = plan.get("timeout_boundary_ms")
-        latency_ms = plan.get("injected_latency_ms", 0)
+        if plan.get("timeout_boundary_ms") is not None and plan.get("injected_latency_ms"):
+            raise ValueError("Independent latency jitter and timeout require separate targets")
+        latency_ms = plan.get("injected_latency_ms", plan.get("timeout_stimulus_ms", 0))
         if timeout_ms is not None and (
             type(timeout_ms) not in (int, float) or not math.isfinite(timeout_ms) or timeout_ms <= 0
         ):

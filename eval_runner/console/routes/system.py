@@ -705,6 +705,7 @@ def get_doctor_audit():
             "plugins_loaded": bool(getattr(manager, "_loaded", False)),
             "catalog_size": len(ScenarioCatalog.get_instance().scenarios),
             "simulator_count": len(get_simulator_registry()),
+            "simulator_scope": "registered",
             "available_protocols": AgentAdapterRegistry.get_available_protocols(),
             "pid": os.getpid(),
         }

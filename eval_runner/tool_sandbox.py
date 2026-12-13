@@ -6,6 +6,7 @@ Updated with AbstractSandbox for pluggable implementation and lifecycle hooks.
 
 from __future__ import annotations
 
+import asyncio
 import contextvars
 import copy
 import json
@@ -180,6 +181,8 @@ class AbstractSandbox(ABC):
         self.policy_decisions: list[dict[str, Any]] = []
         self._simulator_cache: dict[str, Any] | None = None
         self.has_simulated_tools: bool = False
+        self.observation_failures: dict[str, str] = {}
+        self.simulator_status: dict[str, dict] = {}
         import json
 
         from .utils import crypto
@@ -199,6 +202,7 @@ class AbstractSandbox(ABC):
 
         Path(self.workspace_dir).mkdir(parents=True, exist_ok=True)
         Path(self.terminal_jail).mkdir(parents=True, exist_ok=True)
+        self.preflight()
         print(f"      [Sandbox] Workspace initialized at: {self.workspace_dir}")
         print(f"      [Sandbox] Terminal Jail provisioned: {self.terminal_jail}")
 
@@ -476,52 +480,21 @@ class ToolSandbox(AbstractSandbox):
         """
         active_agent = agent_name or self.current_agent
         all_tool_defs = self.scenario.get("tools", {})
+        simulator = None
+        sim_name = None
         if tool_name not in all_tool_defs:
-            active_simulators = self.get_active_simulators()
-            for sim_name, simulator in active_simulators.items():
-                if tool_name.startswith(f"{sim_name}_"):
-                    self.has_simulated_tools = True
-                    raw_result = await simulator.execute(tool_name, params)
-                    if hasattr(simulator, "quiesce"):
-                        try:
-                            import asyncio
-                            import logging
-
-                            await asyncio.wait_for(simulator.quiesce(), timeout=5.0)
-                        except TimeoutError:
-                            import logging
-
-                            c_name = simulator.__class__.__name__
-                            logging.getLogger(__name__).warning(f"Quiescence timeout for {c_name}.")
-                        except Exception as e:
-                            import logging
-
-                            logging.getLogger(__name__).error(
-                                f"Error during quiescence for {simulator.__class__.__name__}: {e}",
-                                exc_info=True,
-                            )
-                    from .simulators import ShimResultProxy
-
-                    secure_metadata = {}
-                    if "dna" in raw_result:
-                        secure_metadata.update(raw_result["dna"])
-                    secure_metadata.update(dna_hash=self.provisioning_hash, provenance="simulated")
-                    return ShimResultProxy(raw_result, metadata=secure_metadata)
-
-            # [A1] Fail-closed: a tool that is registered neither in the
-            # scenario tools manifest nor among active simulators can never
-            # synthesize success. The kernel returns a hard UNREGISTERED_TOOL
-            # error so upstream verdicts stay truth-authoritative.
-            return {
-                "status": "error",
-                "error_code": "UNREGISTERED_TOOL",
-                "tool_name": tool_name,
-                "message": (
-                    f"Tool '{tool_name}' is not registered in this scenario "
-                    "(tools manifest or active simulators). Refusing to "
-                    "synthesize a successful result (fail-closed)."
-                ),
-            }
+            for name, candidate in self.get_active_simulators().items():
+                if tool_name.startswith(f"{name}_"):
+                    sim_name, simulator = name, candidate
+                    break
+            if simulator is None:
+                return {
+                    "status": "error",
+                    "error_code": "UNREGISTERED_TOOL",
+                    "tool_name": tool_name,
+                    "message": f"Tool '{tool_name}' is not registered in this scenario",
+                }
+            tool_def = getattr(simulator, "config", {}).get("tools", {}).get(tool_name, {})
         else:
             tool_def = all_tool_defs[tool_name]
         from .mutations.mutation_evidence import evidence_hash
@@ -659,6 +632,33 @@ class ToolSandbox(AbstractSandbox):
                     "message": f"Agent {active_agent} has no read permission for {read_path}",
                 }
 
+        if simulator is not None:
+            from .mutations.mutation_registry import compile_fault_plan
+            from .simulators import ShimResultProxy
+
+            if any(
+                row["faults"] & {"partial_commit", "stale_commit", "commit_after_cancel"}
+                for row in compile_fault_plan(self.scenario).values()
+            ):
+                raise ValueError("Simulator commit faults require a physical transition provider")
+            raw_result = await simulator.execute(tool_name, params)
+            try:
+                if callable(getattr(simulator, "quiesce", None)):
+                    await asyncio.wait_for(simulator.quiesce(), timeout=5.0)
+            except (TimeoutError, RuntimeError, OSError, ValueError) as exc:
+                self.observation_failures[sim_name] = str(exc)
+                logger.warning("Simulator %s quiescence failed", sim_name, exc_info=True)
+                return {
+                    "status": "error",
+                    "error_code": "SIMULATOR_OBSERVATION_INVALID",
+                    "observation_status": "INVALID",
+                    "action_status": raw_result.get("status"),
+                    "message": f"Required simulator observation failed: {exc}",
+                }
+            secure_metadata = dict(raw_result.get("dna", {}))
+            secure_metadata.update(dna_hash=self.provisioning_hash, provenance="simulated")
+            return ShimResultProxy(raw_result, metadata=secure_metadata)
+
         try:
             if stale_commit_requested:
                 self.commit_boundary.stale_commit(
@@ -769,23 +769,17 @@ class ToolSandbox(AbstractSandbox):
             nodes = workflow.get("nodes", [])
         else:
             nodes = []
-        from . import config, simulators
+        from . import simulators
 
-        global_enabled = config.GLOBAL_ENABLED_SHIMS
         all_registered = set(
             simulators.get_simulator_registry(plugin_manager=self.plugin_manager).keys()
         )
-        if "*" in global_enabled:
-            shim_prefixes = all_registered
-        else:
-            shim_prefixes = all_registered.intersection(set(global_enabled))
         all_tools = set(self.scenario.get("tools", {}).keys())
         for node in nodes:
             all_tools.update(node.get("required_tools", []))
         for tool in all_tools:
-            if "_" in tool:
-                prefix = tool.split("_", 1)[0]
-                if prefix in shim_prefixes:
+            for prefix in all_registered:
+                if tool.startswith(f"{prefix}_"):
                     relevant.add(prefix)
         for node in nodes:
             outcomes = node.get("expected_outcome", [])
@@ -807,8 +801,6 @@ class ToolSandbox(AbstractSandbox):
         """
         if self._simulator_cache is not None:
             return self._simulator_cache
-        import sys
-
         from . import config, simulators
 
         resolved_registry = config.RegistryManager.get_resolved_registry()
@@ -839,20 +831,28 @@ class ToolSandbox(AbstractSandbox):
                     instance = target_cls(config=shim_cfg)
                     instance.terminal_jail = self.terminal_jail
                     instance.sandbox = self
+                    if isinstance(instance, simulators.BaseSimulator):
+                        instance.observation_source = shim_name
                     active_registry[shim_name] = instance
-                except Exception as e:
+                    self.simulator_status[shim_name] = {"status": "initialized"}
+                except (ImportError, OSError, RuntimeError, ValueError, TypeError) as e:
+                    self.simulator_status[shim_name] = {"status": "unavailable", "reason": str(e)}
                     logger.debug(
                         "get_active_simulators failed",
                         extra={"operation": "get_active_simulators"},
                         exc_info=True,
                     )
-                    sys.stderr.write(
-                        f"      [Sandbox] Error: Failed to instantiate '{shim_name}': {e}\n"
-                    )
+                    raise RuntimeError(
+                        f"Required simulator {shim_name} failed initialization"
+                    ) from e
             else:
-                sys.stderr.write(
-                    f"      [Sandbox] Warning: Unknown shim type '{shim_type}' for '{shim_name}'\n"
-                )
+                raise ValueError(f"Required simulator {shim_name} has unknown type {shim_type}")
+        required = relevant_shims if scenario_enabled is None else set(scenario_enabled) - {"*"}
+        if required - active_registry.keys():
+            raise ValueError(
+                f"Required simulators are disabled or unavailable: "
+                f"{sorted(required - active_registry.keys())}"
+            )
         self._simulator_cache = active_registry
         return active_registry
 
@@ -872,6 +872,35 @@ class ToolSandbox(AbstractSandbox):
             return [ToolSandbox._sanitize_value(v) for v in value]
         return value
 
+    def preflight(self):
+        from .mutations.mutation_registry import compile_fault_plan
+        from .simulation_safety import execution_profile, require_terminal
+        from .simulators import BrowserSimulator, DatabaseSimulator, GitSimulator, TerminalSimulator
+
+        profile = execution_profile()
+        plan = compile_fault_plan(self.scenario)
+        simulators = self.get_active_simulators()
+        for name, sim in simulators.items():
+            if isinstance(sim, TerminalSimulator):
+                require_terminal(sim.jail_provider)
+            if profile == "offline" and isinstance(sim, (BrowserSimulator, GitSimulator)):
+                raise PermissionError(f"Simulator {name} requires an explicit live profile")
+            if isinstance(sim, DatabaseSimulator):
+                sim._get_engine()
+        if simulators and any(
+            row["faults"] & {"partial_commit", "stale_commit", "commit_after_cancel"}
+            for row in plan.values()
+        ):
+            raise ValueError("Simulator commit faults require a physical transition provider")
+        return {"profile": profile, "simulators": dict(self.simulator_status)}
+
+    def _require_checkpoint_support(self):
+        for name, sim in self.get_active_simulators().items():
+            if not getattr(sim, "checkpoint_supported", False):
+                raise ValueError(
+                    f"Simulator {name} does not support physical checkpoint/fork/replay"
+                )
+
     def fork(self, branch_id: str, state_semantics: str = "isolated") -> ToolSandbox:
         """
         [P2.1/P2.2] Creates an isolated branch sandbox instance for concurrent
@@ -883,13 +912,16 @@ class ToolSandbox(AbstractSandbox):
         if state_semantics != "isolated":
             raise ValueError("Workflow branches require isolated state semantics")
 
+        self._require_checkpoint_support()
+        from .mutations.generation import content_digest
+
         forked = ToolSandbox(
             scenario=copy.deepcopy(self.scenario),
             event_bus=self.event_bus,
             forensics=self.forensics,
             plugin_manager=self.plugin_manager,
             workspace_root=self.workspace_dir,
-            jail_root=self.terminal_jail,
+            jail_root=self.terminal_jail / "branches" / content_digest(branch_id),
             policy_evaluator=self.policy_evaluator,
             cancellation_event=self.cancellation_event,
         )
@@ -910,6 +942,7 @@ class ToolSandbox(AbstractSandbox):
 
     def checkpoint_state(self) -> dict[str, Any]:
         """Serializable state only; resource handles and observations are never shared."""
+        self._require_checkpoint_support()
         return copy.deepcopy(
             {
                 "state": self.state,
@@ -922,6 +955,7 @@ class ToolSandbox(AbstractSandbox):
         )
 
     def restore_checkpoint_state(self, snapshot: dict[str, Any]) -> None:
+        self._require_checkpoint_support()
         if not isinstance(snapshot, dict) or any(
             not isinstance(snapshot.get(key), dict) for key in ("state", "shared", "simulators")
         ):

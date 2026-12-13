@@ -55,7 +55,10 @@ AES v1.4 replaces linear tasks with a **Workflow DAG**, allowing for complex, mu
 ## 3. High-Fidelity Infrastructure
 
 ### World Shims
-Scenarios can explicitly mount the required environment simulators.
+Scenarios can explicitly request environment simulators, subject to the global
+activation gate and administrator execution profile. A required missing, disabled
+or failing simulator rejects execution; configuration does not establish
+operational readiness or physical isolation. See [discovery](/evaluator/discovery/).
 
 ```json
 "enabled_shims": ["database", "stripe", "security", "slack"]

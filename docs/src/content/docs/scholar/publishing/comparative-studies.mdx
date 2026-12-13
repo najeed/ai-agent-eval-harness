@@ -12,7 +12,14 @@ For academic research, a single agent's performance is rarely enough. Researcher
 A "Model War" ensures that all agents in a study are evaluated under identical conditions:
 1.  **Shared Scenarios**: All agents run against the exact same AES scenario set.
 2.  **Shared Seeds**: The same base seed is used for every agent's campaign.
-3.  **Identical Registry**: All agents interact with the same world shims and simulators.
+3.  **Equivalent environments**: Record identical simulator configuration,
+    administrator execution profiles and independently initialized resource state;
+    a shared registry alone does not establish equivalent state. Physical simulator
+    fork/replay is unsupported, so provision fresh resources per comparison.
+4.  **Pinned mutation inputs**: Use the same generated variant, effective seed,
+    baseline hash, options and provider versions for every agent. Separate
+    generation-only templates from verified runtime fault delivery. See
+    [mutation generation](/evaluator/mutation-generation/).
 
 ---
 

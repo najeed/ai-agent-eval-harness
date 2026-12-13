@@ -9,36 +9,43 @@ We actively maintain and provide security updates for the following versions:
 | Latest  | :white_check_mark: |
 | < Latest| :x:                |
 
-## Industrial Security & Trust (v1.7.3)
+## Runtime security boundaries
 
-The Evaluation Harness v1.7.3 includes advanced **Industrial Security Hardening**, a **Cryptographic Trust Protocol (v3.0.0)**, **Post-Quantum Cryptographic (PQC) Certification**, and **Runtime Micro-Frontend Sandbox Isolation** to guarantee the integrity and non-repudiability of your evaluations and console interfaces.
+The current Runtime separates authenticated management, provider-owned execution
+evidence and public certificate projections. Configure controls for the actual
+deployment; a successful run, simulator name or signature alone does not prove
+containment or compliance.
 
-For detailed technical information on these features, please refer to:
-- **[COMPLIANCE.md](COMPLIANCE.md)**: Deep dive into **NIST AI RMF Alignment**, the **Weighted Severity Model (WSM)**, and our **Hybrid PQC Protocol**.
-- **[Industrial Security Hardening (R1-R3)](docs-v1-deprecated-reference/guides/07_SECURITY_AND_AUTHENTICATION.md#5-industrial-security-hardening-v123)**: Details on SSRF protection, telemetry masking, and operational controls.
-- **[The Trust Protocol](docs-v1-deprecated-reference/guides/07_SECURITY_AND_AUTHENTICATION.md#6-the-trust-protocol-fingerprinting--certification)**: Overview of trace fingerprinting and the public Certification API.
+- **Simulator profiles**: `AGENTV_SIMULATION_PROFILE` defaults to `offline`.
+  Built-in external API/Git/browser actions and configured external database
+  resources require administrator opt-in. The recorded execution mode cannot
+  grant those privileges. See [profiles and resource limits](docs/src/content/docs/extender/pluggable-simulators-triage.md#execution-profiles-and-supported-state-operations).
+- **Terminal containment**: The default subprocess provider runs on the host.
+  It is denied unless `trusted_host` is explicitly selected; other terminal
+  profiles require a provider that declares and enforces isolation. Path checks
+  and dictionary state branching do not provide OS process/network containment.
+  Physical simulator checkpoint/fork/replay is unsupported.
+- **Enforcement and observation**: Common schema, policy, cancellation and
+  shared-state authorization checks precede simulator actions. Middleware does
+  not retry ambiguous actions. SQLite observations are bounded and protected
+  against guest evidence tampering; failed required observations are INVALID.
+- **Evidence**: Mutation generation is separate from runtime delivery. Receipts
+  must bind to independent execution attempts in the complete trace. Certification
+  additionally requires eligible execution truth, required outcomes, exact trace
+  bytes and trusted signing policy. See [event integrity](docs/src/content/docs/auditor/event-stream-integrity.md).
+- **Signing**: Current certificate, package and finalization signing uses the
+  [digest-envelope contract](docs/src/content/docs/spec/digest-signature-envelope.md).
+  Signing backend and trust policy determine the required algorithms; do not
+  infer mandatory hybrid signing from a feature label. See
+  [hybrid signing](docs/src/content/docs/auditor/hybrid-signing.mdx).
+- **Extensions**: Verified React modules execute in the host. An error boundary
+  does not isolate JavaScript privileges; publisher verification and server-side
+  authorization remain required. See [GUI extension boundaries](docs/src/content/docs/extender/gui-extensions.md).
 
-- **[GUI Extensibility & Micro-Frontends](docs/src/content/docs/extender/gui-extensions.md)**: Architecture for fault-isolated runtime module federation.
-
-### Core Security Guarantees
-
-1. **Hybrid Post-Quantum Cryptography (PQC)**:
-   * Aligned with NIST standards, evaluations employ a dual-layer cryptographic signature scheme: a **Classical Layer (Ed25519)** coupled with a **Post-Quantum Layer (ML-DSA-65)**.
-   * Signatures are chained inside the `provenance_chain` of the **Verification Certificate (VC) v3.0.0** manifest, protecting reports against quantum-aided decryption or forgery.
-
-2. **Zero-Exposure Signing (ZES)**:
-   * To prevent any leak of proprietary trajectories, agent data, or environment configurations, the framework implements **Zero-Exposure Signing (ZES)**.
-   * Traces are hashed locally using **SHAKE-256**, and only the resulting digest is securely transmitted to post-quantum key management endpoints (such as CycleCore) for signing.
-
-3. **Strict Policy Enforcement (Fail-Closed)**:
-   * When `PQC_STRICT_MODE=true` is enabled, the pipeline enforces a strict, fail-closed policy. If the PQC validation fails or the provider is unreachable, evaluations are automatically marked **NON-COMPLIANT**, blocking promotion.
-
-4. **Hardened Sandboxed Isolation (VFS/Jails)**:
-   * Untrusted agent code is executed within structurally isolated sandboxes utilizing **Virtual File Systems (VFS)** and restricted jail environments. This ensures tight path jail enforcement, memory limits, and strict network routing restrictions to prevent jailbreak attempts.
-
-5. **Micro-Frontend Runtime Isolation & CSP Boundaries**:
-   * Dynamic console tabs loaded via runtime module federation execute within browser Content Security Policy (CSP) and CORS boundaries.
-   * Every dynamically imported ESM micro-frontend is isolated inside a React `RemoteErrorBoundary`, ensuring unhandled component exceptions never crash the host application or compromise adjacent session state.
+See the [security guide](docs/src/content/docs/auditor/security.md) for
+network/airgap limits, authentication, storage retention and sensitive evidence.
+[Compliance documentation](COMPLIANCE.md) describes scoring and evidence
+mechanisms; these do not establish regulatory compliance on their own.
 
 ---
 

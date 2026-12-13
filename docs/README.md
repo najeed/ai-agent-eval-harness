@@ -56,3 +56,18 @@ Before committing documentation updates, run the path integrity sentinel from th
 ```bash
 python docs/check_doc_paths.py
 ```
+
+## Mutation and simulator documentation
+
+| Reader | Current behavior reference |
+| --- | --- |
+| Evaluator/integrator | [Mutation generation and delivery](src/content/docs/evaluator/mutation-generation.md): CLI/API validation, seed range, identity, persistence and evidence. |
+| Provider author | [Mutation providers](src/content/docs/extender/mutation-providers.md): invocation RNG, options, registration and composition. |
+| Simulator author/operator | [Simulators and execution profiles](src/content/docs/extender/pluggable-simulators-triage.md): containment capabilities, middleware, observations and physical-state limits. |
+| Auditor | [Security boundaries](src/content/docs/auditor/security.md) and [event integrity](src/content/docs/auditor/event-stream-integrity.md). |
+
+Sidebar entries are generated from content directories. Keep shared operational
+rules in these references and link other guides to them. Check behavior against
+the implementation and run both the path sentinel and the Astro build when
+changing content. Historical changelog/archive entries describe their release;
+record current behavior in the unreleased entry instead of rewriting history.

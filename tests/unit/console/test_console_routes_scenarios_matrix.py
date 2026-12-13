@@ -25,6 +25,16 @@ from eval_runner.console.routes.scenarios import (
 )
 
 
+def _valid_mutation_variant():
+    return {
+        "aes_version": 1.4,
+        "industry": "generic",
+        "evaluation": {},
+        "metadata": {"id": "variant", "name": "Variant", "compliance_level": "Standard"},
+        "workflow": {"nodes": [], "edges": []},
+    }
+
+
 def _competing_scenario_update(path, revision, barrier, outcomes, value):
     from pathlib import Path
 
@@ -39,8 +49,96 @@ def _competing_scenario_update(path, revision, barrier, outcomes, value):
         outcomes.put("saved")
 
 
+@pytest.mark.parametrize("seed", [True, "42", -1, 1.5, 2**53])
+def test_mutation_api_strict_seed_validation_prevents_generation(client, seed):
+    with patch("eval_runner.mutations.mutator.mutate_scenario") as generate:
+        response = client.post("/v1/mutate", json={"seed": seed, "raw_json": {}})
+    assert response.status_code == 400
+    assert response.get_json()["error"] == "invalid_seed"
+    generate.assert_not_called()
+
+
+@pytest.mark.parametrize("verdict", ["pass", "warning", "fail"])
+def test_mutation_api_validation_and_generation_status(client, tmp_path, verdict):
+    variant = _valid_mutation_variant()
+    lint = {"status": verdict, "errors": ["invalid"] if verdict == "fail" else []}
+    output = tmp_path / "variant.json"
+    with (
+        patch("eval_runner.mutations.mutator.mutate_scenario", return_value=variant),
+        patch(
+            "eval_runner.linter.ScenarioLinter.lint_dict",
+            return_value=lint,
+        ),
+    ):
+        response = client.post(
+            "/v1/mutate", json={"raw_json": {"metadata": {}}, "seed": 0, "output_path": str(output)}
+        )
+    result = response.get_json()
+    assert response.status_code == (422 if verdict == "fail" else 200)
+    assert result["operation"] == "scenario_generation"
+    assert result["delivery_status"] == "NOT_EXECUTED"
+    assert output.exists() == (verdict != "fail")
+
+
+def test_mutation_api_output_guard_precedes_generation(client):
+    with patch("eval_runner.mutations.mutator.mutate_scenario") as generate:
+        response = client.post(
+            "/v1/mutate",
+            json={"raw_json": {"invalid": True}, "output_path": "../../escape.json"},
+        )
+    assert response.status_code == 403
+    assert "Access denied" in response.get_json()["error"]
+    generate.assert_not_called()
+
+
+def test_mutation_api_rejects_nonobject_request(client):
+    assert client.post("/v1/mutate", json=["invalid"]).status_code == 400
+    assert (
+        client.post("/v1/mutate", json={"raw_json": {"workflow": []}, "type": {}}).status_code
+        == 400
+    )
+
+
+def test_mutation_api_provider_failure_is_not_generation_success(client):
+    with patch(
+        "eval_runner.mutations.mutator.mutate_scenario", side_effect=OSError("provider unavailable")
+    ):
+        response = client.post("/v1/mutate", json={"raw_json": {"workflow": []}})
+    assert response.status_code == 500
+    assert response.get_json()["status"] == "error"
+
+
+def test_variant_store_idempotency_keeps_revision_protection(tmp_path):
+    from copy import deepcopy
+
+    from eval_runner.console.scenario_store import ScenarioRevisionConflict, write_scenario
+    from eval_runner.mutations.mutator import MutationService
+
+    base = {
+        "metadata": {"id": "base"},
+        "workflow": [{"id": "n", "task_description": "Inspect this record"}],
+    }
+    service = MutationService()
+    first = service.mutate_scenario(base, "typo", seed=1)
+    path = tmp_path / "variant.json"
+    revision = write_scenario(path, first, None)
+    original_bytes = path.read_bytes()
+    identical = service.mutate_scenario(base, "typo", seed=1)
+    assert write_scenario(path, identical, None) == revision
+    assert path.read_bytes() == original_bytes
+    changed = deepcopy(identical)
+    changed["workflow"][0]["task_description"] = "different"
+    with pytest.raises(ScenarioRevisionConflict):
+        write_scenario(path, changed, None)
+    second = service.mutate_scenario(base, "typo", seed=2)
+    assert second["metadata"]["id"] != first["metadata"]["id"]
+    write_scenario(tmp_path / "second.json", second, None)
+    assert write_scenario(path, changed, revision) != revision
+
+
 @pytest.fixture
-def client(tmp_path):
+def client(tmp_path, console_auth_bypass, monkeypatch):
+    monkeypatch.setenv("AGENTV_TEST_AUTH_BYPASS", "1")
     app = Flask(__name__)
     app.secret_key = "test-secret"
     app.config["TESTING"] = True
@@ -56,9 +154,8 @@ def client(tmp_path):
         (tmp_path / "industries" / "finance" / "scenarios").mkdir(parents=True, exist_ok=True)
         (tmp_path / "scenarios").mkdir(parents=True, exist_ok=True)
 
-        with patch("eval_runner.console.auth_manager.require_permission", lambda _: lambda f: f):
-            with app.test_client() as c:
-                yield c
+        with app.test_client() as c:
+            yield c
 
 
 @pytest.mark.parametrize("carrier", ["root", "metadata"])
@@ -602,10 +699,15 @@ def test_taxonomy_mutate_and_spec_endpoints(client, tmp_path):
         "metadata": {"id": "sc_mut"},
         "workflow": {"nodes": [{"id": "n1", "task_description": "task"}]},
     }
-    with patch("eval_runner.mutations.mutator.mutate_scenario", return_value={"mutated": True}):
+    with (
+        patch(
+            "eval_runner.mutations.mutator.mutate_scenario", return_value=_valid_mutation_variant()
+        ),
+        patch("eval_runner.linter.ScenarioLinter.lint_dict", return_value={"status": "pass"}),
+    ):
         res_mut = client.post("/v1/mutate", json={"raw_json": raw_sc, "type": "typo"})
         assert res_mut.status_code == 200
-        assert res_mut.get_json()["mutated"] == {"mutated": True}
+        assert res_mut.get_json()["mutated"] == _valid_mutation_variant()
 
     # 3. Spec to eval endpoint
     with patch(
@@ -1739,9 +1841,12 @@ def test_mutate_scenario_extended_matrix(client):
     }
 
     # 1. Injection mutation with all options
-    with patch(
-        "eval_runner.mutations.mutator.mutate_scenario", return_value={"mutated": True}
-    ) as mock_mut:
+    with (
+        patch(
+            "eval_runner.mutations.mutator.mutate_scenario", return_value=_valid_mutation_variant()
+        ) as mock_mut,
+        patch("eval_runner.linter.ScenarioLinter.lint_dict", return_value={"status": "pass"}),
+    ):
         res_inj = client.post(
             "/v1/mutate",
             json={
@@ -1761,9 +1866,12 @@ def test_mutate_scenario_extended_matrix(client):
         assert spec["placement"] == "prefix"
 
     # 2. Injection mutation with options omitted (exercises option in data False branch)
-    with patch(
-        "eval_runner.mutations.mutator.mutate_scenario", return_value={"mutated": True}
-    ) as mock_mut_sparse:
+    with (
+        patch(
+            "eval_runner.mutations.mutator.mutate_scenario", return_value=_valid_mutation_variant()
+        ) as mock_mut_sparse,
+        patch("eval_runner.linter.ScenarioLinter.lint_dict", return_value={"status": "pass"}),
+    ):
         res_inj_sparse = client.post(
             "/v1/mutate",
             json={

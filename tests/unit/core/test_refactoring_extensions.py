@@ -56,10 +56,12 @@ async def test_simulator_middleware_error_isolation():
     sim = DummySimulator()
     sim.register_middleware(ErrorMiddleware())
 
-    # ErrorMiddleware raises error, but BaseSimulator execute should isolate it and continue
-    res = await sim.execute("dummy_action", {})
-    assert res["status"] == "success"
-    assert res["original"] == "value"
+    from unittest.mock import AsyncMock, patch
+
+    with patch.object(sim, "handle_dummy_action", new_callable=AsyncMock) as handler:
+        with pytest.raises(ValueError, match="Simulated middleware error"):
+            await sim.execute("dummy_action", {})
+        handler.assert_not_awaited()
 
 
 # 2. Test Jail Provider Interface & Custom Teardown Hook
@@ -83,7 +85,8 @@ class DummyJailProvider(BaseJailProvider):
 
 
 @pytest.mark.asyncio
-async def test_terminal_simulator_jail_provider():
+async def test_terminal_simulator_jail_provider(monkeypatch):
+    monkeypatch.setenv("AGENTV_SIMULATION_PROFILE", "trusted_host")
     sim = TerminalSimulator()
     provider = DummyJailProvider()
     sim.set_jail_provider(provider)
@@ -211,22 +214,26 @@ async def test_quiesce_timeout_guard():
     sim_hang = DummyQuiesceSimulator(hang=True)
     sandbox._simulator_cache = {"dummy_quiesce": sim_hang}
 
-    import time
+    import asyncio
+    from unittest.mock import patch
 
-    start = time.time()
     # Executing should time out after 5.0 seconds
-    res_hang = await sandbox.execute("dummy_quiesce_action", {})
-    end = time.time()
-    assert (end - start) < 6.0  # Assert it timed out around 5s and didn't hang for 10s
+    with patch("eval_runner.tool_sandbox.asyncio.wait_for", wraps=asyncio.wait_for) as bounded:
+        res_hang = await sandbox.execute("dummy_quiesce_action", {})
+    assert bounded.call_args.kwargs["timeout"] == 5.0
     assert not sim_hang.quiesced
-    assert res_hang["status"] == "success"
+    assert res_hang["status"] == "error"
+    assert res_hang["error_code"] == "SIMULATOR_OBSERVATION_INVALID"
+    assert res_hang["action_status"] == "success"
 
     # Crashing quiesce simulator should log an error and yield without raising
     sim_fail = DummyQuiesceSimulator(raise_err=True)
     sandbox._simulator_cache = {"dummy_quiesce": sim_fail}
     res_fail = await sandbox.execute("dummy_quiesce_action", {})
     assert not sim_fail.quiesced
-    assert res_fail["status"] == "success"
+    assert res_fail["status"] == "error"
+    assert res_fail["error_code"] == "SIMULATOR_OBSERVATION_INVALID"
+    assert "dummy_quiesce" in sandbox.observation_failures
 
 
 # 6. Test BaseWitness Abstract Class

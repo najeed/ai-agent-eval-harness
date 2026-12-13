@@ -106,7 +106,7 @@ workflow and separately authorize execution with `agentv-enterprise run`.
 
 ### The Triage Engine
 AgentV isolates failures by combining three layers:
-1.  **State Layer (VFS)**: Compares physical sandbox changes against expectations.
+1.  **State Layer**: Compares declared expected state with valid provider observations. SQLite snapshots read actual bounded table state; unavailable or incomplete required observations yield INVALID. Physical resources do not gain rollback/replay through dictionary checkpoints.
 2.  **Logic Layer**: Detects reasoning loops and infinite re-planning stalls.
 3.  **Security Layer**: Pinpoints guardrail violations and PII leaks.
 

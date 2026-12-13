@@ -152,7 +152,10 @@ def state_claim_failures(
     from eval_runner.mutations.mutation_evidence import fault_receipt_failures
     from eval_runner.mutations.mutation_registry import required_deliveries
 
-    requested_faults = required_deliveries(scenario)
+    try:
+        requested_faults = required_deliveries(scenario)
+    except ValueError as exc:
+        return [*failures, f"InvalidMutationPlan:{exc}"]
     failures.extend(fault_receipt_failures(events, requested_faults, run_id=expected_run_id))
     for node in _extract_scenario_nodes(scenario):
         node_id = node.get("id") or node.get("node_id")

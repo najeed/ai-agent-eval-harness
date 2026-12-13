@@ -47,7 +47,7 @@ class LatencySimulationMiddleware(SimulatorMiddleware):
 Middlewares can be registered dynamically on any simulator instance:
 
 ```python
-sim = TerminalSimulator()
+sim = BaseSimulator()
 sim.register_middleware(LatencySimulationMiddleware())
 ```
 
@@ -65,11 +65,13 @@ from typing import Any
 
 
 class BaseJailProvider(ABC):
+    isolated = False
+
     @abstractmethod
     async def execute_command(
         self, cmd: str, cwd: str, env: dict[str, str], timeout: float
     ) -> dict[str, Any]:
-        """Execute a shell command within the isolated jail environment."""
+        """Execute using the containment enforced by this provider."""
         pass
 
     @abstractmethod
@@ -80,26 +82,21 @@ class BaseJailProvider(ABC):
 
 ### Swapping Jail Providers
 
-By default, AgentV OS Runtime uses the lightweight `SubprocessJailProvider`. Enterprise extensions can swap this for containerized layers (e.g. Docker or gVisor):
+The default `SubprocessJailProvider` executes on the trusted host and does not provide OS isolation. Terminal commands are denied unless a trusted installed provider enforces isolation (`isolated = True`), or the administrator explicitly selects the `trusted_host` execution profile. Setting the capability flag alone does not implement containment: providers must enforce filesystem, network, process and resource limits and pass their containment tests.
 
 ```python
 from eval_runner.simulators import TerminalSimulator
+from my_deployment.jails import IsolatedJailProvider
 
-
-class DockerJailProvider(BaseJailProvider):
-    async def execute_command(self, cmd, cwd, env, timeout):
-        # Implementation executing cmd inside a dedicated Docker container...
-        pass
-
-    async def cleanup(self, run_id):
-        # Teardown and remove the container for run_id
-        pass
-
-
-# Instantiate and configure
+# IsolatedJailProvider is an application-supplied, tested implementation,
+# not a built-in Core backend. It must implement execution and cleanup.
 sim = TerminalSimulator()
-sim.set_jail_provider(DockerJailProvider())
+sim.set_jail_provider(IsolatedJailProvider())
 ```
+
+`SubprocessJailProvider.cleanup()` clears tracking metadata; it does not implement
+container teardown or termination of arbitrary descendant processes.
+
 
 ---
 
@@ -112,26 +109,41 @@ Simulators executing asynchronous background threads, caching database connectio
 To implement quiescence, override the `quiesce` coroutine on your simulator:
 
 ```python
+import asyncio
 from eval_runner.simulators import BaseSimulator
 
 
-class DynamicDatabaseSimulator(BaseSimulator):
-    async def quiesce(self) -> None:
-        # Flush connection pools and await outstanding disk commits
-        await self.db_engine.dispose()
+class BackgroundSimulator(BaseSimulator):
+    def __init__(self, config=None):
+        super().__init__(config=config)
+        self.pending_tasks = set()
+
+    async def quiesce(self):
+        # Handlers must add their background tasks to this collection.
+        await asyncio.gather(*tuple(self.pending_tasks))
 ```
 
+Settle required writes before observation. Disposing an in-memory database
+connection is not a substitute for quiescence: it can destroy the state to be read.
+
+
 ### Quiescence Timeout Guard
-To prevent a slow or hanging custom simulator from blocking the main execution pipeline, the Core tool sandbox wraps all `quiesce()` invocations in a **5.0-second timeout guard** (`asyncio.wait_for`). If the simulator's quiesce phase hangs, the execution loop will log a warning and proceed without raising a blocking exception.
+To prevent a slow or hanging custom simulator from blocking the main execution pipeline, the Core tool sandbox wraps all `quiesce()` invocations in a **5.0-second timeout guard** (`asyncio.wait_for`). A timeout or failure returns `SIMULATOR_OBSERVATION_INVALID`, preserves the action outcome separately, and invalidates required state observations. The action is never retried to recover an observation.
 
 ---
 
 ## 📦 4. Memory Partitioning (ShimResultProxy)
 
-To satisfy zero-trust security boundaries, all simulator execution outcomes are wrapped inside a secure `ShimResultProxy` context.
+Built-in simulator result wrappers expose guest data through `ShimResultProxy`.
 
 ### Encapsulation Rationale
-The `ShimResultProxy` inherits directly from `dict` to ensure 100% backward compatibility with existing adapters, tests, and runner execution lines. However, it isolates raw metadata and cryptographic materials (like Ed25519 signing keys or raw telemetry DNA) away from standard dictionary keys.
+`ShimResultProxy` exposes approved dictionary keys and stores explicitly supplied
+metadata separately. Known business fields (including issue IDs and search results)
+are normalized under `payload`, preserving values needed by follow-up actions.
+Unknown top-level fields are omitted; new simulators should return business data
+under `payload` directly. Arbitrary nested payloads are not automatically sanitized.
+The metadata accessor is an in-process convention, not an access-control boundary
+for untrusted Python code holding the object.
 
 ### Usage Example
 ```python
@@ -256,5 +268,79 @@ Tool calls in AgentV follow deterministic routing in `ToolSandbox`:
 
 1. **Explicit Scenario Tool Definitions**: If a tool name is declared in the scenario's `tools` matrix (even as an empty mapping `{}`), it executes using the scenario's defined mock responses and parameter returns. It is never routed to external simulator fallback searches.
 2. **Pluggable Policy Evaluation**: Before executing any tool action, `ToolSandbox` evaluates parameters against the configured `PolicyEvaluator` (`BasicFieldPolicyEvaluator` by default). If constraints (`max_limit`, `constrained_params`, or `required_fields`) fail, execution yields a policy violation without engine crashes.
-3. **External Simulator Search**: If a tool is not defined in the scenario, the sandbox searches registered simulators (`TerminalSimulator`, `BrowserSimulator`, etc.) based on prefix and capability mappings.
+3. **Simulator Search**: If a tool is not defined in the scenario, the sandbox matches a registered full shim prefix. Shared argument-schema, policy, cancellation and authorization checks then run before its action. An unregistered tool returns an error.
 
+
+
+## Execution profiles and supported state operations
+
+`AGENTV_SIMULATION_PROFILE` is administrator-owned process configuration. Scenario
+metadata cannot enable live or trusted-host privileges.
+
+| Profile | Execution scope |
+| --- | --- |
+| `offline` (default) | Synthetic fixtures and sandbox-owned SQLite resources. External API, Git and browser actions are denied. Terminal requires an isolated provider. |
+| `live` | Explicit external integrations; terminal still requires an isolated provider. |
+| `trusted_host` | Explicit external integrations and unrestricted trusted-host subprocesses. This profile makes no untrusted-terminal containment guarantee. |
+
+The profile is separate from recorded `--execution-mode` and from API fixture/live
+selection (`IS_LIVE`). A live execution label or `IS_LIVE=true` cannot override
+an offline simulator profile. The profile guards built-in simulator entry points;
+it is not process-wide containment of arbitrary adapters or plugins.
+
+Required simulator initialization or configuration failures fail preflight.
+Diagnostics reports registered classes; sandbox status records initialized
+instances. Neither count is proof of operational readiness. Database preflight
+provisions its configured resource before workflow actions.
+
+Physical database, repository, browser and terminal state cannot currently be
+forked, restored or merged through dictionary checkpoints. These combinations
+raise before resource changes. Pure dictionary simulators support isolated
+branch state; each branch owns a distinct resource directory. Simulator commit
+faults are rejected until a physical transition provider implements the required
+commit semantics. Declarative state commits retain their existing fault hooks.
+
+A configured database URI requires `live` or `trusted_host`, including configured
+file-backed SQLite; `sqlite:///:memory:` is the offline exception. With no URI,
+the database creates `state.db` in its sandbox-owned resource directory. The
+protected SQL/observation implementation supports SQLite; another configured
+dialect does not gain SQLite authorization or certified snapshots.
+
+SQLite guest operations cannot modify forensic structures or triggers, attach
+other databases or disable enforcement with PRAGMA. Observations use actual table
+state, deterministic ordering, a read-only authorization guard and row, byte and
+query-time budgets. Hard ceilings are 100 rows and 65,536 inline bytes;
+caller budgets can lower these bounds. SQL has a two-second progress deadline
+and a native SQLite value-length limit. Observations reject over-budget results
+instead of reporting a truncated subset as complete. Incomplete acquisition is INVALID, never sampled full-state
+parity. `SimulatorObservation` carries source identity, completeness and errors.
+
+Fixture semantics are deliberately limited:
+
+| Simulator action | Supported behavior |
+| --- | --- |
+| `api_request` fixture mode | GET only; other methods return an unsupported result. `IS_LIVE=true` still requires a live-capable administrator profile. |
+| `calendar_book` | Requires a nonempty string `time` slot; a matching occupied slot or `start`/`end` interval fields fail without booking. No interval-overlap or timezone scheduling guarantee. |
+| `vector_upsert` | Accepts records with nonempty string IDs; validates the whole batch before mutation and replaces records with existing IDs. The result count is under `payload.upserted_count`. |
+| `security_auth` | Requires `identity`, matching `credential`, and a `scope` permitted by `config.identities[identity].scopes`. Missing credentials or unauthorized scopes cannot mint a token. This is a fixture entitlement check, not a full identity provider. |
+
+
+Business result fields belong under `payload`; explicit metadata remains outside
+the guest-facing dictionary. Unknown polling conditions and empty verification
+criteria fail explicitly rather than defaulting to success.
+
+Common schema, policy, cancellation and shared-state authorization checks run
+before simulator dispatch. A simulator can declare per-action schemas under its
+configuration's `tools` mapping. Each middleware can invoke downstream once;
+errors before or after the handler propagate with no retry. Required snapshot
+acquisition accepts synchronous or asynchronous providers, validates source and
+completeness, and never substitutes a failed source with a successful empty state.
+
+## Mutation generation and delivery
+
+See [the operator guide](/evaluator/mutation-generation/) for seed validation,
+canonical variant identity, idempotent catalog saves, API failure responses and
+complete-trace fault receipt reconciliation. See [mutation providers](/extender/mutation-providers/)
+for full specification access, invocation RNG, shared registration, scoped
+overrides and composition predicates. Generation is not execution; unsupported
+external runtime faults and simulator commit faults cannot establish certification.

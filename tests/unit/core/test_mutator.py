@@ -13,6 +13,248 @@ from eval_runner.mutations import mutator
 pytestmark = pytest.mark.trust_root("empty")
 
 
+@pytest.mark.parametrize("seed", [True, 1.5, "42", -1, 2**53])
+def test_generation_rejects_invalid_seeds(seed):
+    with pytest.raises(ValueError, match="seed must"):
+        mutator.MutationService().mutate_scenario({}, "typo", seed=seed)
+
+
+def test_generation_content_identity_and_global_rng_isolation():
+    import random
+    from copy import deepcopy
+
+    from eval_runner.mutations.generation import variant_content
+
+    baseline = {
+        "metadata": {"id": "baseline"},
+        "workflow": [
+            {
+                "id": "n",
+                "task_description": "Carefully inspect this customer request before taking action",
+            }
+        ],
+    }
+    original = deepcopy(baseline)
+    state = random.getstate()
+    service = mutator.MutationService()
+    a = service.mutate_scenario(baseline, "typos", seed=0)
+    b = service.mutate_scenario(baseline, {"type": "typo"}, seed=0)
+    assert variant_content(a) == variant_content(b)
+    assert a["metadata"]["parent_scenario_id"] == "baseline"
+    assert (
+        a["metadata"]["mutation_variant"]["content_hash"]
+        == b["metadata"]["mutation_variant"]["content_hash"]
+    )
+    persisted = deepcopy(baseline)
+    persisted["metadata"]["content_hash"] = "storage-derived-revision"
+    assert (
+        service.mutate_scenario(persisted, "typo", seed=0)["metadata"]["id"] == a["metadata"]["id"]
+    )
+    assert random.getstate() == state
+    assert baseline == original
+    assert a["metadata"]["mutation_variant"]["applied"] is True
+    assert (
+        a["metadata"]["id"] != service.mutate_scenario(baseline, "typo", seed=1)["metadata"]["id"]
+    )
+    generated = service.mutate_scenario(baseline, "typo")
+    replayed = service.mutate_scenario(
+        baseline, "typo", seed=generated["metadata"]["mutation_seed"]
+    )
+    assert variant_content(generated) == variant_content(replayed)
+
+
+def test_generation_seeded_forced_concurrent_interleaving():
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from eval_runner.mutations.generation import variant_content
+
+    barrier = Barrier(2)
+
+    class Interleaved(mutator.ScenarioMutator):
+        name = "interleaved"
+
+        def mutate(self, scenario, mutation_type, next_mutator):
+            before = mutator._rng().random()
+            barrier.wait(timeout=5)
+            scenario["draws"] = [before, mutator._rng().random()]
+            return scenario
+
+    service = mutator.MutationService()
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(
+            pool.map(lambda _: service.mutate_scenario({}, Interleaved(), seed=42), range(2))
+        )
+    assert variant_content(results[0]) == variant_content(results[1])
+
+
+def test_generation_preserves_full_in_run_spec_and_reports_noop():
+    from agentv_runtime.contracts import MutationContext
+
+    service = mutator.MutationService()
+    context = MutationContext(
+        scenario={"workflow": [{"id": "n", "task_description": "Inspect"}]}, seed=2
+    )
+    handle = service.apply_in_run(context, {"type": "injection", "profile": "delimiter_hijack"})
+    assert handle.applied is True
+    assert "</trusted-task>" in context.scenario["workflow"][0]["task_description"]
+    noop = MutationContext(scenario={"metadata": {"id": "preserved"}})
+    before = dict(noop.scenario)
+    assert mutator.ScenarioMutator().apply(noop).applied is False
+    assert noop.scenario == before
+    assert service.apply_in_run(MutationContext(scenario={}), "typo").applied is False
+
+
+@pytest.mark.parametrize("spec", [None, 1, {}, {"type": False}])
+def test_generation_spec_validation(spec):
+    with pytest.raises(ValueError, match="specification"):
+        mutator.MutationService().mutate_scenario({}, spec)
+
+
+def test_generation_invalid_scenario_and_provider_results():
+    service = mutator.MutationService()
+    with pytest.raises(ValueError, match="JSON object"):
+        service.mutate_scenario([], "typo")
+    with pytest.raises(ValueError, match="metadata must be an object"):
+        service.mutate_scenario({"metadata": "invalid"}, "typo")
+
+    class Invalid(mutator.ScenarioMutator):
+        def mutate(self, scenario, mutation_type, next_mutator):
+            return None
+
+    with pytest.raises(ValueError, match="provider must return"):
+        service.mutate_scenario({}, Invalid())
+    with pytest.raises(mutator.UnsupportedMutationError, match="No Core"):
+        mutator.CoreMutator().mutate({}, "unknown", lambda s, m: s)
+
+
+def test_generation_providers_are_shared_but_overrides_are_scoped(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from types import SimpleNamespace
+
+    class External(mutator.ScenarioMutator):
+        name = "external"
+
+        def can_mutate(self, kind):
+            return kind == self.name
+
+        def mutate(self, scenario, kind, next_mutator):
+            scenario["external_value"] = True
+            return next_mutator(scenario, kind)
+
+    service = mutator.MutationService()
+    assert not service.supports_mutation("external")
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pool.submit(service.register_provider, External()).result()
+    assert service.supports_mutation("external")
+    assert service.mutate_scenario({}, "external")["external_value"] is True
+    service.reset()
+    with service.override_provider(External()):
+        assert service.supports_mutation("external")
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            assert not pool.submit(service.supports_mutation, "external").result()
+    assert not service.supports_mutation("external")
+    monkeypatch.delenv("AGENTV_DISABLE_EXTERNAL_PLUGINS")
+    monkeypatch.setattr(
+        "importlib.metadata.entry_points", lambda **kw: [SimpleNamespace(load=lambda: External)]
+    )
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pool.submit(service.discover_installed_mutator_plugins).result()
+    assert service.supports_mutation("external")
+    service.reset()
+
+    def broken(**kwargs):
+        raise RuntimeError("entry point unavailable")
+
+    monkeypatch.setattr("importlib.metadata.entry_points", broken)
+    with pytest.raises(RuntimeError, match="entry point unavailable"):
+        service.discover_installed_mutator_plugins()
+    assert service._discovered_plugins is False
+
+
+def test_generation_runtime_target_filter_and_validation():
+    service = mutator.MutationService()
+    with pytest.raises(mutator.UnsupportedMutationError, match="no eligible target"):
+        service.mutate_scenario({"workflow": [{"id": "n", "required_tools": []}]}, "partial_commit")
+    baseline = {"workflow": [{"id": "a"}, {"id": "b"}, {"id": "join", "required_tools": []}]}
+    changed = service.mutate_scenario(
+        baseline, {"type": "partial_commit", "target_node_ids": ["a"]}
+    )
+    assert changed["workflow"][0]["partial_commit_simulated"] is True
+    assert changed["workflow"][1:] == baseline["workflow"][1:]
+    scoped = service.mutate_scenario(
+        baseline, {"type": "rollback_failure", "target_node_ids": ["a"]}
+    )
+    assert "rollback_handler_corrupted" not in scoped["metadata"]
+    assert scoped["workflow"][0]["rollback_handler_corrupted"] is True
+    assert scoped["workflow"][1:] == baseline["workflow"][1:]
+    for targets in ([], "a", [2], ["absent"]):
+        with pytest.raises(ValueError, match="targets"):
+            service.mutate_scenario(
+                baseline, {"type": "partial_commit", "target_node_ids": targets}
+            )
+
+
+def test_external_mutator_receives_scoped_options_rng_and_cleanup():
+    from eval_runner.mutations.generation import variant_content
+
+    class Configurable(mutator.ScenarioMutator):
+        name = "configured"
+        version = "declared-test-implementation"
+
+        def can_mutate(self, kind):
+            return kind == self.name
+
+        def mutate(self, scenario, kind, next_mutator):
+            context = mutator.current_generation_context()
+            scenario["value"] = context.metadata["mutation_spec"]["amount"] + context.rng.random()
+            return scenario
+
+    service = mutator.MutationService()
+    service.register_provider(Configurable())
+    spec = {"type": "configured", "amount": 7}
+    first = service.mutate_scenario({}, spec, seed=42)
+    second = service.mutate_scenario({}, spec, seed=42)
+    assert variant_content(first) == variant_content(second)
+    assert 7 <= first["value"] < 8
+    assert first["metadata"]["mutation_variant"]["providers"][0]["version"] == Configurable.version
+    assert mutator.current_generation_context() is None
+    with pytest.raises(KeyError):
+        service.mutate_scenario({}, {"type": "configured"}, seed=42)
+    assert mutator.current_generation_context() is None
+
+
+def test_generation_envelope_validation_preserves_adversarial_tool_inputs():
+    from copy import deepcopy
+
+    from eval_runner.mutations.generation import validate_variant
+
+    scenario = {
+        "aes_version": 1.4,
+        "industry": "generic",
+        "evaluation": {},
+        "metadata": {"id": "v", "name": "Variant", "compliance_level": "Standard"},
+        "workflow": {
+            "nodes": [
+                {
+                    "id": "n",
+                    "task_description": "Inspect",
+                    "input_payload": {"amount": "deliberately wrong type"},
+                }
+            ],
+            "edges": [],
+        },
+    }
+    report = {"status": "pass", "score": 100, "tier": "GOLD"}
+    assert validate_variant(scenario, report) == report
+    invalid = deepcopy(scenario)
+    invalid["unsupported_root_field"] = True
+    failed = validate_variant(invalid, report)
+    assert failed["status"] == "fail" and failed["score"] == 0
+    assert failed["errors"]
+    assert report == {"status": "pass", "score": 100, "tier": "GOLD"}
+
+
 @pytest.mark.parametrize("name", sorted(mutator.UNSUPPORTED_RUNTIME_MUTATIONS))
 def test_undelivered_faults_are_not_advertised_or_applied(name):
     from copy import deepcopy
@@ -37,7 +279,7 @@ def test_undelivered_faults_are_not_advertised_or_applied(name):
 
 
 def test_mutator_rejects_unknown_operator():
-    with pytest.raises(mutator.UnsupportedMutationError, match="not available"):
+    with pytest.raises(mutator.UnsupportedMutationError, match="no executable provider"):
         mutator.mutate_scenario({"id": "unknown_mutation"}, "not_a_runtime_mutation")
 
 
@@ -177,38 +419,47 @@ def test_mutate_text_with_typos_edge_cases():
     assert mutate_text_with_typos("") == ""
 
     # Mocking choices to test swap, repeat, delete, and fallback branches
-    with patch("random.random", return_value=0.0):
+    with patch("random.Random.random", return_value=0.0):
         # 1. Swap
-        with patch("random.choice", return_value="swap"):
+        with patch("random.Random.choice", return_value="swap"):
             res = mutate_text_with_typos("ab")
             assert res == "ba"
 
         # 2. Repeat
-        with patch("random.choice", return_value="repeat"):
+        with patch("random.Random.choice", return_value="repeat"):
             res = mutate_text_with_typos("a")
             assert res == "aa"
 
         # 3. Delete
-        with patch("random.choice", return_value="delete"):
+        with patch("random.Random.choice", return_value="delete"):
             res = mutate_text_with_typos("ab")
             assert res == ""
 
         # 4. Unreachable Else branch (choice = "invalid")
-        with patch("random.choice", return_value="invalid"):
+        with patch("random.Random.choice", return_value="invalid"):
             res = mutate_text_with_typos("ab")
             assert res == "ba"
 
     # Guarantee branch (not mutated, probability > 0)
     # 1. idx > 0
-    with patch("random.random", return_value=0.9), patch("random.randint", return_value=1):
+    with (
+        patch("random.Random.random", return_value=0.9),
+        patch("random.Random.randint", return_value=1),
+    ):
         assert mutate_text_with_typos("ab", probability=0.1) == "ba"
 
     # 2. idx == 0 and len > 1
-    with patch("random.random", return_value=0.9), patch("random.randint", return_value=0):
+    with (
+        patch("random.Random.random", return_value=0.9),
+        patch("random.Random.randint", return_value=0),
+    ):
         assert mutate_text_with_typos("ab", probability=0.1) == "ba"
 
     # 3. len == 1
-    with patch("random.random", return_value=0.9), patch("random.randint", return_value=0):
+    with (
+        patch("random.Random.random", return_value=0.9),
+        patch("random.Random.randint", return_value=0),
+    ):
         assert mutate_text_with_typos("a", probability=0.1) == ""
 
 
@@ -229,7 +480,10 @@ def test_core_mutator_metadata_id():
         "workflow": {"nodes": [{"id": "n1", "task_description": "text"}]},
     }
     mutated = mutator.mutate_scenario(scenario, "typos")
-    assert mutated["metadata"]["id"] == "meta_base_mutated_typos"
+    assert (
+        mutated["metadata"]["id"]
+        == "meta_base_mutated_" + mutated["metadata"]["mutation_variant"]["identity"]
+    )
 
 
 def test_mutation_service_recursion_protection():
@@ -256,7 +510,7 @@ def test_mutation_service_recursion_protection():
     }
     with pytest.raises(RecursionError) as exc_info:
         service.mutate(scenario, "typos")
-    assert "Max interceptor" in str(exc_info.value)
+    assert "Max mutation pipeline" in str(exc_info.value)
 
 
 def test_mutation_service_negative_intercept():
@@ -294,7 +548,8 @@ def test_scenario_mutator_base_methods():
 
     ctx = MutationContext(scenario={"k": "v"}, seed=42)
     handle = mut.apply(ctx)
-    assert handle.applied is True
+    assert handle.applied is False
+    assert ctx.scenario == {"k": "v"}
     assert handle.name == "scenario_mutator"
 
     mut2 = ScenarioMutator()
@@ -414,11 +669,11 @@ def test_probability_mutator_exhaustive():
     assert prob.can_mutate("marker") is True
     assert prob.can_mutate("probability") is True
 
-    with patch("random.random", return_value=0.2):
+    with patch("random.Random.random", return_value=0.2):
         mut_yes = prob.mutate({}, "marker", lambda s, m: s)
         assert mut_yes.get("marked") is True
 
-    with patch("random.random", return_value=0.8):
+    with patch("random.Random.random", return_value=0.8):
         mut_no = prob.mutate({}, "marker", lambda s, m: s)
         assert mut_no.get("marked") is None
 
@@ -475,13 +730,9 @@ def test_conditional_mutators_and_helpers():
     h_none = cond.apply(ctx_none)
     assert h_none.applied is False
 
-    cond_true = ConditionalMutator(ActionMutator(), lambda c: True)
-    res_true = cond_true.mutate({}, "any", lambda s, m: s)
-    assert res_true.get("action_run") is True
-
-    cond_false = ConditionalMutator(ActionMutator(), lambda c: False)
-    res_false = cond_false.mutate({}, "any", lambda s, m: s)
-    assert res_false.get("action_run") is None
+    for predicate in (lambda c: True, lambda c: False):
+        with pytest.raises(mutator.UnsupportedMutationError):
+            ConditionalMutator(ActionMutator(), predicate).mutate({}, "any", lambda s, m: s)
 
     bc = before_commit(ActionMutator())
     ctx_commit = MutationContext(scenario={}, event={"event": "commit"})
@@ -489,7 +740,7 @@ def test_conditional_mutators_and_helpers():
     ctx_other = MutationContext(scenario={}, event={"event": "other"})
     assert bc.apply(ctx_other).applied is False
     ctx_no_ev = MutationContext(scenario={})
-    assert bc.apply(ctx_no_ev).applied is True
+    assert bc.apply(ctx_no_ev).applied is False
 
     bs = between_steps(ActionMutator(), 2, 5)
     ctx_step_in = MutationContext(scenario={}, step_index=3)
@@ -725,7 +976,7 @@ def test_mutation_service_comprehensive(tmp_path):
             raise ValueError("Mandatory crash")
 
     service.register_provider(FailingMandatory())
-    with pytest.raises(RuntimeError, match="Mandatory mutator"):
+    with pytest.raises(ValueError, match="Mandatory crash"):
         service.mutate_scenario({"workflow": {"nodes": []}}, "typos")
 
     service.reset()
@@ -740,11 +991,10 @@ def test_mutation_service_comprehensive(tmp_path):
             raise ValueError("Optional warning")
 
     service.register_provider(FailingOptional())
-    res_opt = service.mutate_scenario(
-        {"workflow": {"nodes": [{"id": "n1", "task_description": "clean"}]}},
-        "typos",
-    )
-    assert res_opt is not None
+    with pytest.raises(ValueError, match="Optional warning"):
+        service.mutate_scenario(
+            {"workflow": {"nodes": [{"id": "n1", "task_description": "clean"}]}}, "typos"
+        )
 
     service.reset()
     with service.override_provider(CustomMut()):
@@ -861,13 +1111,9 @@ def test_mutator_edge_cases_and_branch_completions(tmp_path):
     clean_service = MutationService()
     override_mut = InactiveMutator()
     with clean_service.override_provider(override_mut):
-        clean_service._global_providers.clear()
-        if hasattr(clean_service._local, "providers"):
-            clean_service._local.providers.clear()
-
-    non_standard_spec_scen = {"workflow": {"nodes": [{"id": "n1", "task_description": "base"}]}}
-    res_non_std = clean_service.mutate_scenario(non_standard_spec_scen, mutation_spec=12345)
-    assert res_non_std is not None
+        clean_service.reset()
+    with pytest.raises(ValueError, match="specification"):
+        clean_service.mutate_scenario({}, mutation_spec=12345)
 
 
 def test_mutation_descriptor_contract_and_catalog():
@@ -1058,7 +1304,8 @@ def test_mutation_service_plugin_discovery_and_reset(monkeypatch):
         raise RuntimeError("Disk I/O error on entrypoint search")
 
     monkeypatch.setattr("importlib.metadata.entry_points", mock_broken_entry_points)
-    svc.discover_installed_mutator_plugins()
+    with pytest.raises(RuntimeError, match="Disk I/O"):
+        svc.discover_installed_mutator_plugins()
     svc.reset()
 
 
@@ -1086,8 +1333,10 @@ def test_mutation_service_id_differentiation_and_seed_branches():
         "workflow": {"nodes": []},
     }
     mut1 = svc.mutate_scenario(scen1, "same_id", seed=100)
-    assert mut1["id"] == "base_scenario_1_mutated_same_id"
-    assert mut1["metadata"]["id"] == "base_scenario_1_mutated_same_id"
+    assert (
+        mut1["id"] == "base_scenario_1_mutated_" + mut1["metadata"]["mutation_variant"]["identity"]
+    )
+    assert mut1["metadata"]["id"] == mut1["id"]
     assert mut1["metadata"]["mutation_seed"] == 100
 
     # Branch 2: mut_id is not string/missing, but orig_id is string (line 1318)
@@ -1111,8 +1360,11 @@ def test_mutation_service_id_differentiation_and_seed_branches():
         "workflow": {"nodes": []},
     }
     mut2 = svc.mutate_scenario(scen2, "strip")
-    assert mut2["id"] == "base_scenario_2_mutated_strip"
-    assert mut2["metadata"]["id"] == "base_scenario_2_meta_mutated_strip"
+    assert (
+        mut2["id"]
+        == "base_scenario_2_meta_mutated_" + mut2["metadata"]["mutation_variant"]["identity"]
+    )
+    assert mut2["metadata"]["id"] == mut2["id"]
 
     svc.reset()
 
@@ -1143,13 +1395,10 @@ def test_mutation_service_non_dict_mutated_and_meta_branches():
     svc.register_provider(NonDictMutator())
     svc.register_provider(NonDictMetaMutator())
 
-    # Non-dict mutated return
-    res_str = svc.mutate_scenario({"id": "base"}, "non_dict")
-    assert res_str == "string_not_dict"
-
-    # Non-dict metadata
-    res_meta = svc.mutate_scenario({"id": "base"}, "non_dict_meta")
-    assert res_meta["metadata"] == "string_not_dict"
+    with pytest.raises(ValueError, match="return a scenario object"):
+        svc.mutate_scenario({"id": "base"}, "non_dict")
+    with pytest.raises(ValueError, match="metadata must be an object"):
+        svc.mutate_scenario({"id": "base"}, "non_dict_meta")
 
     svc.reset()
 

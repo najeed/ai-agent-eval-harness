@@ -147,3 +147,13 @@ EventEmitter.get_global().emit("CUSTOM_COMPLIANCE_CHECK", {"run_id": "xyz"})
 # Block until all scheduled background tasks complete
 EventEmitter.get_global().flush(timeout=5.0)
 ```
+
+## Runtime mutation evidence
+
+`runtime_fault_observation` and `mutation_delivery` evidence must bind to an
+independently recorded execution attempt in the complete trace. A receipt cannot
+create its own attempt. Reconciliation uses run, node and execution instance,
+including started/cancelled/blocked attempts and later terminal records. Duplicate
+fault IDs, conflicting ownership and orphan receipts invalidate delivery evidence.
+Generation audit records are not delivery events. See
+[mutation generation and delivery](/evaluator/mutation-generation/#runtime-target-selection-and-receipts).

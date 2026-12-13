@@ -9,9 +9,22 @@ AgentV isolates the root cause of an agent's failure by moving beyond simple log
 
 Unlike standard benchmarks that only check the agent's final text response, AgentV maintains a **Virtual File System (VFS)** logic within its simulators.
 
-*   **VFS-Aware Shims**: Every World Shim (Database, Jira, Git, etc.) is "VFS-aware."
-*   **State Comparison**: When an agent executes a tool, AgentV compares the resulting system state against the "Ground Truth" defined in the scenario.
-*   **Patient Zero**: If the agent queries the wrong table or fails to commit a file, the State Divergence is marked immediately as the "Patient Zero" step.
+* **Provider observations**: Dictionary simulators expose logical state; the
+  database simulator observes actual SQLite table contents. Physical Git/browser/
+  terminal resources do not gain full-state parity from an in-memory dictionary.
+* **State comparison**: Declared expected state is checked against valid,
+  source-bound observations. SQLite acquisition uses deterministic ordering and
+  row/byte/query-time limits; truncated acquisition cannot stand for complete state.
+* **Invalid acquisition**: Missing, mismatched, incomplete or failed required
+  snapshots are INVALID. Quiescence failure returns
+  `SIMULATOR_OBSERVATION_INVALID` and keeps the action outcome separately; it does
+  not retry the action or certify its state.
+* **Diagnostic location**: The first observed divergence can identify a useful
+  investigation point. A diagnostic marker is not proof of complete causal attribution.
+
+Unknown polling conditions and empty verification criteria fail explicitly.
+Physical database/Git/browser/terminal checkpoint, fork and replay are rejected.
+See [simulator capabilities](/extender/pluggable-simulators-triage/#execution-profiles-and-supported-state-operations).
 
 ---
 

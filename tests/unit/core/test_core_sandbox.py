@@ -139,6 +139,7 @@ async def test_sandbox_setup_teardown(base_scenario, tmp_path):
     sandbox.scenario["metadata"] = {"cleanup_workspace": True, "cleanup_terminal_jail": True}
 
     mock_sim = AsyncMock()
+    mock_sim.config = {}
     sandbox._simulator_cache = {"my_shim": mock_sim}
 
     await sandbox.teardown()
@@ -213,6 +214,7 @@ async def test_sandbox_execute_shim_routing(base_scenario, tmp_path):
     sandbox = ToolSandbox(base_scenario, workspace_root=tmp_path)
 
     mock_sim = AsyncMock()
+    mock_sim.config = {}
     mock_sim.execute.return_value = {"status": "success", "payload": {"shim": "response"}}
     sandbox._simulator_cache = {"db": mock_sim}
 
@@ -345,24 +347,28 @@ def test_get_scenario_relevant_shims_all_global(base_scenario, tmp_path, monkeyp
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "shim_config,error,message",
+    [
+        ({"db": {"type": "db"}}, RuntimeError, "Required simulator db failed initialization"),
+        ({"unknown": {"type": "weird"}}, ValueError, "unknown type weird"),
+    ],
+)
 async def test_get_active_simulators_instantiation_errors(
-    base_scenario, tmp_path, monkeypatch, capsys
+    base_scenario, tmp_path, monkeypatch, shim_config, error, message
 ):
     sandbox = ToolSandbox(base_scenario, workspace_root=tmp_path)
     monkeypatch.setattr(config, "GLOBAL_ENABLED_SHIMS", ["*"])
-    sandbox.scenario["enabled_shims"] = ["*"]
+    sandbox.scenario["enabled_shims"] = list(shim_config)
 
     class CrashShim:
         def __init__(self, config=None):
-            raise Exception("init crash")
+            raise RuntimeError("init crash")
 
-    mock_registry = {"shims": {"db": {"type": "db"}, "unknown": {"type": "weird"}}}
+    mock_registry = {"shims": shim_config}
     with patch(
         "eval_runner.config.RegistryManager.get_resolved_registry", return_value=mock_registry
     ):
         with patch("eval_runner.simulators.get_simulator_registry", return_value={"db": CrashShim}):
-            sandbox.get_active_simulators()
-
-    captured = capsys.readouterr().err
-    assert "Failed to instantiate 'db'" in captured
-    assert "Unknown shim type 'weird'" in captured
+            with pytest.raises(error, match=message):
+                sandbox.get_active_simulators()

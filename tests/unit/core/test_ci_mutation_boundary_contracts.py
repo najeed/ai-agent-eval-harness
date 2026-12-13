@@ -16,6 +16,41 @@ from eval_runner.mutations.tool_contracts import FORBIDDEN_PROPERTY
 from eval_runner.mutations.tool_faults import ToolFaultExecutor
 from eval_runner.session_components.state_parity import SessionStateParityVerifier
 
+
+@pytest.mark.asyncio
+async def test_shim_snapshot_failures_are_invalid_observations():
+    from eval_runner.simulation_safety import SimulatorObservation
+
+    verifier = SessionStateParityVerifier(SimpleNamespace(scenario={}))
+    sims = {
+        "unsupported": SimpleNamespace(state={"value": 4}),
+        "sync": SimpleNamespace(get_snapshot=lambda: {"value": 1}),
+        "async": SimpleNamespace(
+            get_snapshot=AsyncMock(return_value=SimulatorObservation("async", {"value": 2}))
+        ),
+        "bad": SimpleNamespace(get_snapshot=AsyncMock(return_value={"error": "failed"})),
+        "throws": SimpleNamespace(get_snapshot=AsyncMock(side_effect=RuntimeError("offline"))),
+        "stale": SimpleNamespace(get_snapshot=AsyncMock(return_value={"value": 3})),
+    }
+    sandbox = SimpleNamespace(
+        get_active_simulators=lambda: sims, observation_failures={"stale": "timeout"}
+    )
+    values = await verifier.get_shim_snapshots(sandbox, [*sims, "missing"])
+    assert values == {"sync": {"value": 1}, "async": {"value": 2}}
+    assert await verifier._resolve_target(
+        {"target": "shim:bad", "expected": None}, sandbox, [], values
+    ) == (None, "__unobserved_source__")
+
+
+def test_invalid_mutation_plan_cannot_crash_detached_verification():
+    from eval_runner.certification_truth import state_claim_failures
+
+    failures = state_claim_failures(
+        {"workflow": [{"id": "n", "approval_race": True, "approval_replay": True}]}, []
+    )
+    assert failures and failures[0].startswith("InvalidMutationPlan:")
+
+
 pytestmark = pytest.mark.trust_root("empty")
 
 

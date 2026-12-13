@@ -9,9 +9,9 @@ AgentV is framework-agnostic. You can evaluate agents built with any library (La
 
 For the highest level of integration, use native adapters. These typically require a [Plugin](/extender/plugins/) and allow the harness to communicate directly with the framework's internal message bus.
 
-### Supported Adapters
-- **`langgraph://`**: LangGraph adapter; the repository extra pins LangGraph 1.2.24.
-- **`crewai://`**: Support for CrewAI agent swarms.
+### Available adapter paths
+- **`langgraph://`**: LangGraph adapter; use the reviewed version selected by its repository extra.
+- **`crewai://`**: Native adapter implementation retained; the current SDK installation is unqualified as described below.
 - **`ag2://`**: Support for AG2 (formerly AutoGen) agents.
 - **`langchain://`**: Direct LangChain chain/runnable protocol execution.
 
@@ -27,11 +27,14 @@ pip install -e ".[frameworks]"
 ```
 :::
 
-The `framework-crewai` extra is currently empty: its CrewAI requirement is
-commented out in pyproject.toml. Neither that extra nor `frameworks` installs
-CrewAI. Provision a compatible CrewAI environment separately when using its
-adapter. These version statements describe repository manifests, not upstream
-package or model availability.
+The empty `framework-crewai` extra has been withdrawn from package metadata and
+from `frameworks`; the native adapter code remains available. CrewAI 1.15.52
+cannot resolve with the current Core HTTPX/Pydantic pins and does not support
+Python 3.14. Do not treat pip's success after an unknown-extra warning as SDK
+installation. See [Runtime dependency extras](/builder/runtime-dependencies/) for
+the explicit unsupported boundary, dataset/embedding separation and the retained
+`nlp` union. Reintroducing a native CrewAI extra requires compatible resolution
+and installed integration evidence, not weaker Runtime pins or an empty list.
 
 **Usage:**
 ```bash

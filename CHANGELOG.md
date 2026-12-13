@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- Split optional dataset ingestion (`datasets`) from semantic classification
+  (`embeddings`), retaining `nlp` as their union. Add built-wheel metadata and
+  clean offline dataset-install checks, including absence of embedding packages.
+- Withdraw the empty `framework-crewai` extra and its composed-group reference
+  while current SDK interpreter/dependency constraints conflict with the Runtime
+  baseline. Preserve native adapter implementations and document the explicit
+  unsupported installation boundary; do not weaken Core dependency pins.
+- Mutation generation uses invocation-local RNG, full dictionary options, recorded effective seeds and canonical variant IDs bound to baseline/options/provider versions. Identical Console catalog saves are idempotent; real edits retain revision checks.
+- CLI/API generation validates AES structure and lint before writing. Seeds must be integers in `[0, 2**53)`. The Console preserves backend IDs and labels variants generated, not executed and not verified.
+- Runtime injection and verification share eligible-target compilation. Receipts require independently recorded run/node/execution identities; incompatible faults and unsupported external runtime certification fail explicitly.
+- Built-in simulators default to the administrator-owned offline profile. Host subprocess execution requires explicit trusted-host opt-in; other terminal profiles require an isolated provider. Physical simulator checkpoint/fork/replay and simulator commit faults are rejected.
+- Simulator dispatch applies common enforcement before side effects, middleware invokes downstream at most once, and failed quiescence invalidates required observations. SQLite observations read bounded actual state with SQL authorization, time and native allocation limits.
+- Simulator business results preserve follow-up IDs under `payload`; vector upsert replaces IDs, calendar fixtures reject unsupported intervals/conflicts, and IAM fixtures validate identities, credentials and scopes. Diagnostics identifies simulator counts as registered classes.
+
+### Documentation
+- Updated CLI/API, operator, provider, security, architecture, walkthrough and research guidance to distinguish generation, execution, delivery and verification. Added mutation generation and provider-composition guides.
+
 ## [2.0.0] - 2026-11-20
 
 ### Added
@@ -222,7 +242,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * **7-Stage Golden Verify-After-Tampering Matrix**: Implemented 7-stage verify-after-tampering matrix in `test_golden_verifier_matrix.py` verifying detection of event payload alterations, line deletions, unauthorized event insertions, sequence swaps, signature corruptions, and identity key substitutions.
 * **Synchronized TOCTOU Barrier Race & Security Isolation**: Added `tests/security/test_sandbox_adversarial_bypass.py` testing `ToolSandbox` against path traversal jail escapes, prompt injection state immutability, subshell stripping, 50-level deep nested JSON payloads, and an `asyncio.Event` barrier synchronized TOCTOU permission revocation race test (`test_sandbox_toctou_race_condition`).
 * **High-Value Property-Based Invariants**: Added `test_property_unauthorized_state_mutation_invariant` to `tests/property/test_schema_property_based.py` verifying unauthorized state mutation protection under property-based fuzzing.
-* **Parameterized Framework Adapter Matrix**: Expanded `tests/contract/test_adapter_contracts.py` into a parameterized contract matrix across `LangChain`, `OpenAI`, `Ollama`, `OpenAPI`, `Grok`, and `AG2` adapter plugins verifying connection pooling, exponential backoff retries (429/503 status codes), max retries exception escalation, and `AESCallbackHandler` telemetry.
+* **Parameterized Framework Adapter Matrix**: Expanded "tests/contract/test_adapter_contracts.py" (historical location; current file: `tests/contracts/test_adapter_contracts.py`) into a parameterized contract matrix across `LangChain`, `OpenAI`, `Ollama`, `OpenAPI`, `Grok`, and `AG2` adapter plugins verifying connection pooling, exponential backoff retries (429/503 status codes), max retries exception escalation, and `AESCallbackHandler` telemetry.
 * **Hardened SLA Latency Gates & 1,000 Session Scaling**: Enforced explicit mean latency SLA gate assertions (`assert mean_latency_sec < 0.005`) in `tests/performance/test_interception_benchmarks.py` (<5ms SLA) and added `test_1000_session_concurrency_scaling` evaluating 1,000 concurrent evaluation sessions with 100% unique run IDs and zero resource leaks.
 * **Boundary Fault Injection Chaos Suite**: Implemented `tests/chaos/test_chaos_resilience.py` with boundary fault injection across LLM transport HTTP 500s, simulator runtime process crashes, missing WORM trace files, and invariant checks ensuring evaluation failures never silently convert to verification successes.
 * **Cross-Platform Security Hardening**: Updated `is_path_safe` in `eval_runner/utils/base.py` to normalize Windows drive letters (`C:\...`) and UNC paths (`//...`) on POSIX and Windows systems.
@@ -231,7 +251,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 * **Documentation & Hype File Relabeling**: Regenerated `TESTING.md` to reflect active codebase structure and commands. Renamed marketing hype test files in `dataproc_engine/tests/` to reflect actual technical behavior (`test_dataproc_parity_benchmarks.py`, `test_signal_veracity_benchmarks.py`, `test_sector_quality_standards.py`).
 * **CI Coverage Threshold Enforcement**: Configured `fail_under = 85` in `.coveragerc` and `--cov-fail-under=85` in `.github/workflows/ci.yml`.
-* **Healthcare Scenario Schema Compliance**: Updated `industries/healthcare/scenarios/new-scen.json` to include required `evaluation` property.
+* **Healthcare Scenario Schema Compliance**: Updated "industries/healthcare/scenarios/new-scen.json" (historical path, absent from the current checkout) to include required `evaluation` property.
 
 ## [1.7.1] - 2026-08-06
 
@@ -277,7 +297,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Core Enum Expansion & Enterprise Failure Taxonomy Alignment
 *   **Expanded `FailureCategory` StrEnum**: Expanded `FailureCategory(StrEnum)` in `eval_runner/taxonomy.py` with native core support for `POLICY_KNOWLEDGE_STALENESS`, `LOGIC_OBJECTIVE_MISALIGNMENT`, and `SECURITY_IDENTITY_HITL_FAILURE` failure codes.
 *   **Forensic Triage Engine Suggestions**: Updated `eval_runner/triage.py` with diagnostic suggestion templates in `SUGGESTION_TEMPLATES` for knowledge staleness, objective misalignment (specification gaming), and HITL authorization failures.
-*   **100% Test Coverage Hardening**: Updated `tests/unit/core/test_core_taxonomy.py` and `tests/unit/core/test_taxonomy_coverage_booster.py` with complete behavior, string value, and triage template tests, achieving 100.00% statement and branch test coverage on `eval_runner/taxonomy.py`.
+*   **100% Test Coverage Hardening**: Updated `tests/unit/core/test_core_taxonomy.py` and "tests/unit/core/test_taxonomy_coverage_booster.py" (historical path, absent from the current checkout) with complete behavior, string value, and triage template tests, achieving 100.00% statement and branch test coverage on `eval_runner/taxonomy.py`.
 *   **Documentation & Specification Sync**: Updated `docs/src/content/docs/spec/taxonomy.md` and `docs/src/content/docs/evaluator/taxonomy.md` reference tables and lists across Logic, Policy, and Security domains.
 
 ## [1.6.6] - 2026-07-07

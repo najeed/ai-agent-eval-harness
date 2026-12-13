@@ -80,6 +80,38 @@ tests/
 *   **Threshold**: Enforces a strict **100.00% definitive mutation kill rate** across all evaluated critical runtime modules.
 *   **Command**: `python tools/ci/run_mutation_tests.py --full`
 
+For mutation/simulator changes, measure all new and changed production lines and
+branches, including new modules and changed UI branches. A passing test count or
+repository-wide percentage does not establish changed-code coverage. Record the
+baseline, exact selection, source identity and missing lines/arcs. Browser
+coverage must map the executed bundle back to changed source, and package changes
+must be checked from an installed wheel.
+
+The release wheel fixture builds from a copied source tree with an installed
+backend, no package index access, no interactive prompts and quiet backend output.
+Its build subprocess does not inherit coverage-startup settings or `PYTHONPATH`;
+parent test coverage and installed-wheel ownership checks remain active. The
+900-second build limit is unchanged, and pip diagnostics persist in `build.log`
+under the fixture's temporary `wheel_build` directory. Extra-dependency download
+and resolver checks are separate and can require index access.
+
+Use real bounded SQLite resources for state, authorization, timeout and tampering
+checks. Exercise adapter-visible mutations through the actual adapter dispatch;
+use mocks for malformed inputs or deliberate provider errors. Check middleware
+failure before/after execution, repeated downstream calls, invalid observations,
+required-provider failures, target applicability and receipt identity. Default
+profile tests must show forbidden operations are denied before side effects.
+
+To qualify the configured critical mutation/fault scopes:
+
+```bash
+python tools/ci/run_mutation_tests.py --full --target tool_sandbox.py,tool_faults.py,mutation_evidence.py,mutation_registry.py --workers 3
+```
+
+The sentinel serializes invocations with `.mutation_testing.lock`. Keep source and
+selected test corpora fixed while it runs. A full-population result covers the
+configured target scopes, not every statement in the repository.
+
 #### Optional Windows Dev Drive profile (machine-specific example)
 
 When running test suites across multiple concurrent workers (e.g. `pytest -n auto` or `run_mutation_tests.py`), filesystem filter driver contention (`fltmgr.sys`), OneDrive sync activity, and synchronous antivirus scanning (`MsMpEng.exe`) can introduce latency. Windows 11 **Dev Drive** (ReFS) with Defender Performance Mode accelerates I/O-intensive workloads by converting synchronous antivirus hooks into asynchronous background scans.

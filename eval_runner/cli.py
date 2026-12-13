@@ -729,6 +729,7 @@ Usage: agentv <command> [options]
     mutate_parser.add_argument("--type", choices=["typo", "injection", "ambiguity"], required=True)
     mutate_parser.add_argument("-f", "--force", action="store_true")
     mutate_parser.add_argument("--output")
+    mutate_parser.add_argument("--seed", type=int)
 
     catalog_refresh_parser = subparsers.add_parser("catalog-refresh", help="Refresh catalog")
     catalog_refresh_parser.set_defaults(func=_dispatch_scenarios)

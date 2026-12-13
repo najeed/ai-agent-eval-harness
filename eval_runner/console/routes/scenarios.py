@@ -1718,7 +1718,17 @@ def list_available_mutations():
         {
             "status": "success",
             "mutations": [
-                {**m.to_dict(), "capability": mutation_capability(m.id)} for m in catalog
+                {
+                    **m.to_dict(),
+                    "capability": mutation_capability(m.id),
+                    "description": (
+                        "Generation-only template edit; no bound execution coverage. "
+                        + m.description
+                        if mutation_capability(m.id).get("generation_only")
+                        else m.description
+                    ),
+                }
+                for m in catalog
             ],
             "total": len(catalog),
         }
@@ -1732,19 +1742,24 @@ def mutate_scenario():
     from eval_runner import config, utils
 
     data = request.json or {}
+    if not isinstance(data, dict):
+        return jsonify({"status": "error", "message": "Expected a JSON object"}), 400
     mutation_type = data.get("type", "typo")
-    mutation_spec: str | dict[str, Any] = mutation_type
-    if mutation_type == "injection":
-        mutation_spec = {"type": mutation_type}
-        for option in ("profile", "target_node_ids", "placement"):
-            if option in data:
-                mutation_spec[option] = data[option]
+    mutation_spec: str | dict[str, Any] = {"type": mutation_type}
+    for option in ("profile", "target_node_ids", "placement"):
+        if option in data:
+            mutation_spec[option] = data[option]
     seed = data.get("seed")
-    if seed is not None:
-        try:
-            seed = int(seed)
-        except (ValueError, TypeError):
-            seed = None
+    from eval_runner.mutations.generation import validate_seed
+
+    try:
+        validate_seed(seed)
+    except ValueError as exc:
+        return jsonify({"status": "error", "error": "invalid_seed", "message": str(exc)}), 400
+
+    output_path = data.get("output_path")
+    if output_path and not utils.is_path_safe(output_path, config.PROJECT_ROOT):
+        return jsonify({"error": "Access denied: output_path outside project root"}), 403
 
     # Support raw content, scenario ID, or input path
     raw_content = data.get("raw_json")
@@ -1783,13 +1798,23 @@ def mutate_scenario():
         lint_report = linter.lint_dict(
             mutated, name=f"{scenario_id or 'scenario'}_mutated_{mutation_type}.json"
         )
+        from eval_runner.mutations.generation import validate_variant
+
+        lint_report = validate_variant(mutated, lint_report)
+        if lint_report["status"] == "fail":
+            return jsonify(
+                {
+                    "status": "error",
+                    "error": "invalid_variant",
+                    "message": "Generated scenario failed validation",
+                    "lint_report": lint_report,
+                    "operation": "scenario_generation",
+                    "delivery_status": "NOT_EXECUTED",
+                }
+            ), 422
 
         # Optionally save to output path
-        output_path = data.get("output_path")
         if output_path:
-            # Path Traversal Guard
-            if not utils.is_path_safe(output_path, config.PROJECT_ROOT):
-                return jsonify({"error": "Access denied: output_path outside project root"}), 403
             eval_runner.mutations.mutator.save_mutated_scenario(mutated, Path(output_path))
 
         # This endpoint generates a mutated scenario definition; it does not
@@ -1809,7 +1834,11 @@ def mutate_scenario():
         eval_runner.mutations.mutator.InvalidPromptInjectionSpecError,
     ) as e:
         return jsonify({"status": "error", "error": "unsupported_mutation", "message": str(e)}), 400
-    except (OSError, RuntimeError, ValueError, TypeError, KeyError, AttributeError) as e:
+    except ValueError as exc:
+        return jsonify(
+            {"status": "error", "error": "invalid_mutation_spec", "message": str(exc)}
+        ), 400
+    except (OSError, RuntimeError, TypeError, KeyError, AttributeError) as e:
         logger.debug(
             "mutate_scenario failed", extra={"operation": "mutate_scenario"}, exc_info=True
         )

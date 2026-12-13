@@ -244,13 +244,16 @@ async def handle_mutate(args):
             return 1
         with open(args.input, encoding="utf-8") as f:
             scenario = json.load(f)
-        mutated = mutator.mutate_scenario(scenario, args.type)
+        mutated = mutator.mutate_scenario(scenario, args.type, seed=getattr(args, "seed", None))
 
         # Automated Scenario Linting on Mutant
         from .. import linter
 
         scenario_linter = linter.ScenarioLinter()
         lint_res = scenario_linter.lint_dict(mutated, name=Path(args.input).name)
+        from ..mutations.generation import validate_variant
+
+        lint_res = validate_variant(mutated, lint_res)
         if lint_res["status"] == "pass":
             status_icon = "✅"
         elif lint_res["status"] == "warning":
@@ -263,6 +266,8 @@ async def handle_mutate(args):
         for warn in lint_res.get("warnings", []):
             print(f"  ⚠️ Warning: {warn}")
 
+        if lint_res["status"] == "fail":
+            return 1
         output_path = Path(args.output or "mutated.json")
         mutator.save_mutated_scenario(mutated, output_path)
         print(f"✅ Mutation complete! Variant saved to: {output_path}")

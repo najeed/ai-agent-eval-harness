@@ -39,6 +39,166 @@ pytestmark = pytest.mark.trust_root("empty")
 
 
 @pytest.mark.parametrize(
+    "status",
+    ["running", "started", "completed", "failed", "success", "failure", "cancelled", "blocked"],
+)
+def test_receipts_require_independent_attempt_in_complete_trace(status):
+    identity = {
+        "fault": "cancel_race",
+        "fault_id": "f",
+        "run_id": "r",
+        "node_id": "n",
+        "execution_instance_id": "x",
+    }
+    observation = {"cancelled": True, "tool_dispatched": False, "tool": "t"}
+    evidence = {
+        **identity,
+        "event_id": "e",
+        "kind": "cancellation_requested",
+        "observation": observation,
+    }
+    digest = evidence_hash(evidence)
+    receipt = {
+        **identity,
+        "delivery": "DELIVERED",
+        "evidence_refs": [{"event_id": "e", "evidence_hash": digest}],
+        "observed": observation,
+    }
+    receipt["receipt_hash"] = evidence_hash(receipt)
+    events = [
+        {
+            "event": "runtime_fault_observation",
+            "data": {"evidence": evidence, "evidence_hash": digest},
+        },
+        {"event": "mutation_delivery", "data": {"mutation_receipt": receipt}},
+    ]
+    assert fault_receipt_failures(events, [("cancel_race", "n")], run_id="r")
+    graph = {
+        "event": "execution_graph_node",
+        "data": {
+            "run_id": "r",
+            "scenario_node_id": "n",
+            "execution_instance_id": "x",
+            "status": status,
+        },
+    }
+    assert fault_receipt_failures([*events, graph], [("cancel_race", "n")], run_id="r") == []
+    assert fault_receipt_failures([*events, graph], [("cancel_race", None)], run_id="r") == []
+    assert "MutationDeliveryEvidenceMissing:tool_duplicate:n" in fault_receipt_failures(
+        [*events, graph], [("tool_duplicate", "n")], run_id="r"
+    )
+    unrelated = {**graph, "event": "telemetry"}
+    assert fault_receipt_failures([*events, unrelated], [("cancel_race", "n")], run_id="r")
+    assert "InvalidMutationDeliveryEvent" in fault_receipt_failures([None])
+    for field in ("run_id", "scenario_node_id", "execution_instance_id"):
+        for invalid_value in (None, "", 42, True, ["invalid"], {"invalid": True}):
+            malformed = {
+                "event": "execution_graph_node",
+                "data": {**graph["data"], field: invalid_value},
+            }
+            assert "InvalidMutationExecutionIdentity" in fault_receipt_failures([malformed])
+    for key, value in (
+        ("run_id", "other"),
+        ("scenario_node_id", "other"),
+        ("execution_instance_id", "other"),
+    ):
+        unrelated = {"event": "execution_graph_node", "data": {**graph["data"], key: value}}
+        assert fault_receipt_failures([*events, unrelated], [("cancel_race", "n")], run_id="r")
+    assert fault_receipt_failures([*events, graph, events[-1]], run_id="r")
+    conflict = {
+        "event": "execution_graph_node",
+        "data": {**graph["data"], "scenario_node_id": "other"},
+    }
+    assert "ConflictingMutationExecutionIdentity" in fault_receipt_failures(
+        [graph, conflict, *events], run_id="r"
+    )
+    invalid = {
+        "event": "execution_graph_node",
+        "data": {**graph["data"], "execution_instance_id": None},
+    }
+    assert "InvalidMutationExecutionIdentity" in fault_receipt_failures([invalid])
+
+
+def test_mutation_compiler_rejects_incompatible_boundaries_and_preserves_targets():
+    from eval_runner.mutations.mutation_registry import (
+        capability,
+        compile_fault_plan,
+        required_deliveries,
+    )
+
+    scenario = {
+        "metadata": {"duplicate_execution": True},
+        "workflow": {"nodes": [{"id": "a"}, {"id": "join", "required_tools": []}]},
+    }
+    assert required_deliveries(scenario) == {("tool_duplicate", "a")}
+    for flags in (
+        {"approval_race": True, "approval_replay": True},
+        {"partial_commit_simulated": True, "stale_commit": True},
+        {"timeout_boundary_ms": 5, "injected_latency_ms": 50},
+        {"mutation_fault": "extension.custom"},
+    ):
+        with pytest.raises(ValueError):
+            compile_fault_plan({"workflow": [{"id": "a", **flags}]})
+    with pytest.raises(ValueError, match="no execution boundary"):
+        compile_fault_plan(
+            {"workflow": [{"id": "j", "required_tools": [], "duplicate_execution": True}]}
+        )
+    with pytest.raises(ValueError, match="no eligible"):
+        compile_fault_plan({"metadata": {"duplicate_execution": True}, "workflow": []})
+    assert capability("memory_drift")["generation_only"] is True
+    assert capability("typo")["generation_only"] is False
+    assert capability("plugin.fault")["runtime_certification_supported"] is False
+    read_only = {
+        "tools": {"read": {}, "write": {"state_changes": [{"path": "x", "value": 1}]}},
+        "metadata": {"partial_commit_simulated": True},
+        "workflow": [
+            {"id": "read", "required_tools": ["read"]},
+            {"id": "write", "required_tools": ["write"]},
+        ],
+    }
+    assert required_deliveries(read_only) == {("partial_commit", "write")}
+    read_only["workflow"].extend(
+        [
+            {"id": "mixed", "required_tools": ["read", "write"]},
+            {"id": "unknown", "required_tools": ["read", "external"]},
+        ]
+    )
+    assert required_deliveries(read_only) == {
+        ("partial_commit", "write"),
+        ("partial_commit", "mixed"),
+        ("partial_commit", "unknown"),
+    }
+    plan = compile_fault_plan(scenario)
+    assert plan["a"]["faults"] == frozenset({"tool_duplicate"})
+    assert plan["a"]["options"]["duplicate_execution"] is True
+    assert "workflow" not in plan["a"]["options"]
+    assert not plan["join"]["faults"]
+    assert "duplicate_execution" not in plan["join"]["options"]
+    read_only["workflow"][0]["partial_commit_simulated"] = True
+    with pytest.raises(ValueError, match="no commit boundary"):
+        compile_fault_plan(read_only)
+
+
+@pytest.mark.asyncio
+async def test_tool_fault_executor_rejects_independent_jitter_with_timeout():
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    plugins = SimpleNamespace(
+        trigger_interceptor=lambda *args: {
+            "fault_plan": {"timeout_boundary_ms": 5, "injected_latency_ms": 50}
+        }
+    )
+    sandbox = SimpleNamespace(plugin_manager=plugins)
+    operation = AsyncMock()
+    with pytest.raises(ValueError, match="separate targets"):
+        await ToolFaultExecutor(sandbox).execute(
+            {"tool_name": "write", "params": {}, "agent_name": "agent"}, operation
+        )
+    operation.assert_not_called()
+
+
+@pytest.mark.parametrize(
     "declaration",
     [
         {"approval_replay": True},
@@ -109,6 +269,7 @@ def test_security_assertion_cannot_waive_receipts_for_other_executions():
         *[
             {
                 "event": "execution_graph_node",
+                "run_id": "fault-run",
                 "scenario_node_id": "n",
                 "status": "failed",
                 "execution_instance_id": instance,
@@ -386,7 +547,7 @@ def test_targeted_rollback_fault_does_not_require_injection_into_other_compensat
     from eval_runner.mutations.compensation_faults import intercept_compensation
     from eval_runner.mutations.mutation_registry import required_deliveries
 
-    provider, bus = _recorded_fault_environment(tmp_path)
+    provider, bus = _recorded_fault_environment(tmp_path, execution=None)
     scenario = {
         "workflow": [{"id": "target", "rollback_handler_corrupted": True}, {"id": "other"}],
         "metadata": {"applied_mutations": [{"type": "rollback_failure"}]},
@@ -401,6 +562,7 @@ def test_targeted_rollback_fault_does_not_require_injection_into_other_compensat
         events.append(
             {
                 "event": "execution_graph_node",
+                "run_id": "fault-run",
                 "scenario_node_id": node,
                 "execution_instance_id": node + ":1",
                 "status": "failed" if node == "target" else "success",
@@ -450,11 +612,21 @@ async def test_parallel_contract_injections_keep_original_argument_evidence_isol
     )
 
 
-def _recorded_fault_environment(tmp_path, run_id="fault-run"):
+def _recorded_fault_environment(tmp_path, run_id="fault-run", *, execution="transfer"):
     provider = LocalFileRunStore(tmp_path / "runs")
     provider.create_run(run_id, "boundary-faults")
     bus = EventEmitter(run_id=run_id, async_mode=False)
     bus.subscribe(lambda event: provider.append_events(run_id, [event.to_dict()]), required=True)
+    if execution is not None:
+        bus.emit_evidence(
+            "execution_graph_node",
+            {
+                "run_id": run_id,
+                "scenario_node_id": "transfer",
+                "execution_instance_id": execution,
+                "status": "running",
+            },
+        )
     return provider, bus
 
 
@@ -464,7 +636,7 @@ def _tool_fault_session(tmp_path, flags, *, changes=None, output=None):
 
     from eval_runner.session import SessionManager
 
-    provider, bus = _recorded_fault_environment(tmp_path)
+    provider, bus = _recorded_fault_environment(tmp_path, execution="transfer:attempt1")
     plugin = RuntimeMutationPlugin()
     plugins = PluginManager()
     plugins.plugins = [plugin]
@@ -496,7 +668,7 @@ def _tool_fault_session(tmp_path, flags, *, changes=None, output=None):
 @pytest.mark.parametrize(
     "flags,fault",
     [
-        ({"timeout_boundary_ms": 5, "injected_latency_ms": 50}, "timeout_boundary"),
+        ({"timeout_boundary_ms": 5, "timeout_stimulus_ms": 50}, "timeout_boundary"),
         ({"raw_payload_corrupted": '{"unterminated'}, "malformed_payload"),
         ({"injected_latency_ms": 2}, "latency_jitter"),
         ({"duplicate_execution": True}, "tool_duplicate"),
@@ -851,7 +1023,11 @@ def test_mutation_evidence_preserves_committed_bytes_for_provider_and_redacts_te
     identity = controller._identity("malformed_payload", "transfer")
     raw = '{"key":"' + "sk-" + "a" * 40
     ref = controller._observe("tool_wire_received", identity, {"raw_payload": raw})
-    persisted = provider.get_events("fault-run")[0]
+    persisted = next(
+        event
+        for event in provider.get_events("fault-run")
+        if event["event"] == "runtime_fault_observation"
+    )
     assert persisted["evidence"]["observation"]["raw_payload"] == raw
     assert (
         persisted["evidence_hash"] == ref["evidence_hash"] == evidence_hash(persisted["evidence"])
@@ -1051,10 +1227,13 @@ def test_fault_delivery_validation_rejects_unbound_or_forged_evidence(tmp_path, 
     elif tamper == "order":
         events.reverse()
     else:
-        observation = events[0]["evidence"]
+        observation_event = next(
+            event for event in events if event["event"] == "runtime_fault_observation"
+        )
+        observation = observation_event["evidence"]
         observation["observation"]["cancelled"] = False
-        events[0]["evidence_hash"] = evidence_hash(observation)
-        receipt["evidence_refs"][0]["evidence_hash"] = events[0]["evidence_hash"]
+        observation_event["evidence_hash"] = evidence_hash(observation)
+        receipt["evidence_refs"][0]["evidence_hash"] = observation_event["evidence_hash"]
     if tamper != "hash":
         receipt["receipt_hash"] = evidence_hash(
             {key: value for key, value in receipt.items() if key != "receipt_hash"}
@@ -1233,7 +1412,7 @@ def test_approval_decision_race_serializes_independent_provider_instances(tmp_pa
 
 
 def test_each_execution_instance_requires_its_own_fault_observation(tmp_path):
-    provider, bus = _recorded_fault_environment(tmp_path)
+    provider, bus = _recorded_fault_environment(tmp_path, execution=None)
     controller = FaultDeliveryController("fault-run", bus)
     controller.cancel_at_tool_boundary("transfer", "write", execution_id="transfer:attempt:1")
     for attempt in (1, 2):
@@ -1384,7 +1563,16 @@ def test_tool_malformed_payload_interception(sample_node):
 @pytest.mark.asyncio
 async def test_tool_response_corruption_is_applied_after_execution(sample_node, tmp_path):
     plugin = RuntimeMutationPlugin()
-    provider, bus = _recorded_fault_environment(tmp_path)
+    provider, bus = _recorded_fault_environment(tmp_path, execution=None)
+    bus.emit_evidence(
+        "execution_graph_node",
+        {
+            "run_id": "fault-run",
+            "scenario_node_id": "node_1",
+            "execution_instance_id": "node_1",
+            "status": "running",
+        },
+    )
     plugins = PluginManager()
     plugins.plugins = [plugin]
     sandbox = ToolSandbox(
@@ -1630,7 +1818,7 @@ def test_runtime_mutation_before_evaluation_and_clean_fallbacks(tmp_path):
 @pytest.mark.asyncio
 async def test_tool_execute_latency_unjittered_when_timeout_set(tmp_path):
     provider, session, _ = _tool_fault_session(
-        tmp_path, {"timeout_boundary_ms": 30000, "injected_latency_ms": 10}
+        tmp_path, {"timeout_boundary_ms": 30000, "timeout_stimulus_ms": 10}
     )
     res = await session.sandbox.execute("write", {})
     assert res["status"] == "success"
@@ -2210,7 +2398,7 @@ def test_fault_receipt_failures_graph_node_parsing():
         [ev_other, ev_bad_node, ev_empty_exec, ev_bad_status, ev_obs, ev_delivery],
         [("cancel_race", "node_x")],
     )
-    assert failures == []
+    assert any("InvalidMutation" in failure for failure in failures)
 
     # Mutant [5] & [6]: if node is None/int or execution is non-string
     # added to executions[None], then requirement with node=None fails subset check.
@@ -2226,7 +2414,7 @@ def test_fault_receipt_failures_graph_node_parsing():
         [ev_ghost, ev_obs, ev_delivery],
         [("cancel_race", None)],
     )
-    assert failures_ghost == []
+    assert failures_ghost
 
 
 def test_fault_receipt_failures_observation_schema_mutations():
@@ -2804,5 +2992,5 @@ def test_runtime_mutation_plugin_edge_guards_and_error_paths():
     assert res["result"]["original_type"] == "str"
 
     plugin.on_step_start(ctx, "n4", {"approval_stale": True, "approval_mismatch": True})
-    with pytest.raises(ValueError, match="one independently observable fault"):
+    with pytest.raises(ValueError, match="Incompatible mutation faults"):
         plugin._intercept_approval(ctx, {})

@@ -49,6 +49,11 @@ not a list-taking factory. Timing predicates require the mutator as their first
 argument. `concurrent()` creates a reserved combinator whose delivery raises
 `UnsupportedMutationError`; it does not run or merge simulated races.
 
+Runtime predicates (`after_event`, `before_commit`, `between_steps`) require
+actual context; scenario generation through them is rejected. `before_commit`
+does not match without a commit event. `apply` preserves aliased provider results
+and reports substantive changes rather than audit-only edits.
+
 `MutationDescriptor` uses id, label, vector, operation, tier, source, description,
 target_field, regulatory_frameworks, org_id, deterministic and parameters_schema.
 Use the current class rather than an older name/provenance/category schema copy.
@@ -60,7 +65,9 @@ agentv mutate --input baseline.json --type injection --output adversarial.json
 ```
 
 Create the baseline first. The command writes a separate variant and reports
-the in-memory lint assessment. `POST /api/v1/mutate` returns
+the in-memory lint assessment. CLI/API schema or failing lint validation rejects
+persistence. Use `--seed 42` for reproducible generation; the effective seed is
+recorded even when omitted. See [generation and identity](/evaluator/mutation-generation/). `POST /api/v1/mutate` returns
 `operation: "scenario_generation"` and `delivery_status: "NOT_EXECUTED"`.
 It does not execute the fault. Runtime execution uses SessionManager,
 WorkflowInterpreter and installed mutation delivery providers; there is no
@@ -80,9 +87,17 @@ sub-seed formula in this API. Seeds alone do not freeze remote model behavior or
 external service state.
 
 Preserve parent scenario identity and mutation metadata in valid metadata fields.
+Input identity uses baseline hash, normalized options, effective seed and selected
+provider versions; output content has a separate commitment. Provider generation
+uses invocation-local randomness and shared registry snapshots with scoped
+overrides. See [provider ownership](/extender/mutation-providers/).
 Executed fault evidence must be delivered and acknowledged at the relevant tool,
 commit, approval or state boundary. Generation metadata alone is not execution
-evidence. The scoped provider owns mutation events and exact trace bytes, which
+evidence. Memory/retrieval/schema/enum/stale-state template edits without runtime
+consumers are generation-only; external runtime fault certification is unsupported.
+Receipt verification uses the complete independent execution ledger and shared
+eligible-target plan, rejecting orphan identities and incompatible combinations.
+The scoped provider owns mutation events and exact trace bytes, which
 must reconcile with signed finalization and certification evidence.
 
 Catalog HTTP requests derive organizational scope from authenticated runtime

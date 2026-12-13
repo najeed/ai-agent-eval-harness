@@ -990,6 +990,7 @@ def test_state_authority_receipt_tampering_and_forgery_rejection():
     events = [
         {
             "event": "execution_graph_node",
+            "run_id": "run-auth-test",
             "scenario_node_id": "node-1",
             "execution_instance_id": "node-1:attempt:1",
             "status": "completed",

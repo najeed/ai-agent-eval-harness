@@ -259,7 +259,20 @@ async def test_mutate_success(tmp_path):
     args = MagicMock(input=str(input_file), type="typos", output=str(output_file))
 
     with (
-        patch("eval_runner.mutations.mutator.mutate_scenario", return_value={"id": "mut"}),
+        patch(
+            "eval_runner.mutations.mutator.mutate_scenario",
+            return_value={
+                "aes_version": 1.4,
+                "industry": "generic",
+                "evaluation": {},
+                "metadata": {"id": "v", "name": "Variant", "compliance_level": "Standard"},
+                "workflow": {"nodes": [], "edges": []},
+            },
+        ),
+        patch(
+            "eval_runner.linter.ScenarioLinter.lint_dict",
+            return_value={"status": "pass", "tier": "GOLD", "score": 100},
+        ),
         patch("eval_runner.mutations.mutator.save_mutated_scenario") as mock_save,
     ):
         assert await scenarios.handle_mutate(args) == 0

@@ -77,6 +77,16 @@ If the claimed `finalization_hash` does not match the recomputed digest, the tra
 
 ---
 
+## Mutation receipt reconciliation
+
+A receipt hash proves its content commitment, not that its claimed attempt existed.
+The verifier builds a complete independent execution ledger and binds all receipts
+(including `NOT_DELIVERED`) to run, node and execution instance. It accepts later
+terminal records in the same trace, but rejects orphan receipts, duplicate fault
+IDs and conflicting execution ownership. Required coverage is checked per eligible
+attempt using the same fault plan as injection. See
+[delivery evidence](/evaluator/mutation-generation/#runtime-target-selection-and-receipts).
+
 ## 3. Auditing a Run via CLI
 
 To verify a trace independently:

@@ -35,12 +35,13 @@ def test_physical_registry_lookup():
 
 
 @pytest.mark.asyncio
-async def test_physical_shell_execution(tmp_path):
+async def test_physical_shell_execution(tmp_path, monkeypatch):
     """
     BRIDGING THE MOCK-REALITY GAP:
     Ensures that terminal_execute can physically execute shell builtins (like echo)
     on the current host platform without mocks.
     """
+    monkeypatch.setenv("AGENTV_SIMULATION_PROFILE", "trusted_host")
     simulator = TerminalSimulator()
     # Provision a real jail
     jail = tmp_path / "test_jail"

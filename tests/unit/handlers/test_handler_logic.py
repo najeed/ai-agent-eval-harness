@@ -10,6 +10,38 @@ from eval_runner.handlers import analysis, environment, evaluation, scenarios
 pytestmark = pytest.mark.trust_root("empty")
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("verdict", ["pass", "warning", "fail"])
+async def test_mutation_cli_validation_controls_persistence(tmp_path, verdict):
+    from types import SimpleNamespace
+
+    baseline = tmp_path / "baseline.json"
+    baseline.write_text('{"workflow": []}', encoding="utf-8")
+    output = tmp_path / "mutant.json"
+    args = SimpleNamespace(input=str(baseline), output=str(output), type="typo", seed=0)
+    lint = {"status": verdict, "tier": "TEST", "score": 50, "warnings": [], "errors": []}
+    with (
+        patch(
+            "eval_runner.mutations.mutator.mutate_scenario",
+            return_value={
+                "aes_version": 1.4,
+                "industry": "generic",
+                "evaluation": {},
+                "metadata": {"id": "v", "name": "Variant", "compliance_level": "Standard"},
+                "workflow": {"nodes": [], "edges": []},
+            },
+        ) as generate,
+        patch(
+            "eval_runner.linter.ScenarioLinter.lint_dict",
+            return_value=lint,
+        ),
+    ):
+        result = await scenarios.handle_mutate(args)
+    assert result == (1 if verdict == "fail" else 0)
+    assert output.exists() == (verdict != "fail")
+    assert generate.call_args.kwargs["seed"] == 0
+
+
 @pytest.fixture
 def mock_config(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "RUN_LOG_DIR", tmp_path)
@@ -221,7 +253,7 @@ async def test_scenarios_coverage_pure(mock_config):
         patch("eval_runner.spec_parser.parse_markdown_to_scenario", return_value={}),
         patch("eval_runner.drift_importer.import_trace_as_scenario", return_value={}),
     ):
-        assert await scenarios.handle_mutate(MockArgs(tmp_path, input=str(input_file))) == 0
+        assert await scenarios.handle_mutate(MockArgs(tmp_path, input=str(input_file))) == 1
         assert await scenarios.handle_spec_to_eval(MockArgs(tmp_path, input=str(input_file))) == 0
         assert (
             await scenarios.handle_import_drift(

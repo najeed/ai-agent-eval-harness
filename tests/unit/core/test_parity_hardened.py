@@ -31,6 +31,7 @@ def scenario():
 
 @pytest.mark.asyncio
 async def test_verify_state_parity_parallel(scenario):
+    rendezvous = asyncio.Event()
     active_count = 0
     max_active_count = 0
 
@@ -38,7 +39,9 @@ async def test_verify_state_parity_parallel(scenario):
         nonlocal active_count, max_active_count
         active_count += 1
         max_active_count = max(max_active_count, active_count)
-        await asyncio.sleep(0.1)
+        if active_count == 2:
+            rendezvous.set()
+        await asyncio.wait_for(rendezvous.wait(), timeout=10)
         active_count -= 1
         return {"active": True}
 
@@ -49,7 +52,9 @@ async def test_verify_state_parity_parallel(scenario):
         nonlocal active_count, max_active_count
         active_count += 1
         max_active_count = max(max_active_count, active_count)
-        await asyncio.sleep(0.1)
+        if active_count == 2:
+            rendezvous.set()
+        await asyncio.wait_for(rendezvous.wait(), timeout=10)
         active_count -= 1
         return {"branch": "main"}
 
@@ -252,9 +257,9 @@ async def test_state_parity_verifier_shim_snapshots_edge_cases():
     )
     assert res2["s_coro"] == {"active": True}
     assert res2["s_sync_snap"] == {"snap": 1}
-    assert res2["s_coro_state"] == {"state_coro": True}
-    assert res2["s_sync_state"] == {"sync": 2}
-    assert res2["s_prop"] == {"prop": 3}
+    assert "s_coro_state" not in res2
+    assert "s_sync_state" not in res2
+    assert "s_prop" not in res2
     assert "s_empty" not in res2
     assert "s_missing" not in res2
 

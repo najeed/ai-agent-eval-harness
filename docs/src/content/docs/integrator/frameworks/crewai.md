@@ -3,7 +3,14 @@ title: CrewAI Integration Guide
 description: Evaluate multi-agent hierarchical crews, task delegation, and role coordination with AgentV.
 ---
 
-AgentV provides first-class support for **CrewAI**, enabling rigorous evaluation of multi-agent collaboration, delegation loops, tool assignments, and role-based execution.
+AgentV retains its native CrewAI adapter and can evaluate an explicitly wrapped
+CrewAI HTTP service. The current Runtime baseline has no qualified native CrewAI
+extra: the empty `framework-crewai` declaration was withdrawn, and CrewAI 1.15.52
+conflicts with the pinned HTTPX/Pydantic versions and excludes Python 3.14.
+The wrapper below belongs in its own compatible service environment; it is not
+proof that CrewAI can be co-installed with the current Runtime. Follow the
+[dependency compatibility contract](/builder/runtime-dependencies/) before
+selecting a native installation. Existing in-process adapter paths are preserved.
 
 ---
 

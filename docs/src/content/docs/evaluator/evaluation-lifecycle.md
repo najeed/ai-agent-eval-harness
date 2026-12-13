@@ -38,7 +38,7 @@ For industry domain experts and evaluators, AgentV provides an auditable, statis
 ## 2. Deterministic Seeding & Pass@K Statistics
 
 ### Reproducible Seeding
-DefaultRunner seeds Python random with a reproducible offset for each attempt. Provider seed support is conditional; these offsets neither freeze remote responses nor prove statistical independence:
+The reference CLI runner path seeds Python random with a reproducible offset for each attempt. Explicit composition uses local attempt/branch streams; mutation generation also uses invocation-local RNG (see [generation](/evaluator/mutation-generation/)). Provider seed support is conditional; these offsets neither freeze remote responses nor prove statistical independence:
 
 $$\text{Seed}_k = \text{Seed}_{\text{base}} + (k - 1)$$
 

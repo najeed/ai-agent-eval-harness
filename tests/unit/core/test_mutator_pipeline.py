@@ -107,7 +107,9 @@ def test_pipeline_preemption():
 
     # Now the registered provider should handle it and short-circuit the pipeline
     mutated_preempt = mutate_scenario(scenario, "stressor")
-    assert mutated_preempt["id"] == "base_stressor"
+    assert mutated_preempt["id"].endswith(
+        mutated_preempt["metadata"]["mutation_variant"]["identity"]
+    )
     assert mutated_preempt["stressed"] is True
 
 
@@ -142,7 +144,7 @@ def test_pipeline_post_processing():
     mutated = mutate_scenario(scenario, "ambiguity")
     # Output should contain standard ambiguity mutation AND telemetry verification
     assert mutated["telemetry_verified"] is True
-    assert mutated["id"] == "base_mutated_ambiguity"
+    assert mutated["id"].endswith(mutated["metadata"]["mutation_variant"]["identity"])
 
 
 def test_pipeline_state_isolation():

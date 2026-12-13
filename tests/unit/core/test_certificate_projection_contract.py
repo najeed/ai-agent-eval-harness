@@ -617,6 +617,7 @@ def test_state_claim_failures_exhaustive(monkeypatch):
     valid_events = [
         {
             "event": "execution_graph_node",
+            "run_id": "run_100",
             "data": {
                 "scenario_node_id": "n1",
                 "status": "completed",
@@ -625,8 +626,16 @@ def test_state_claim_failures_exhaustive(monkeypatch):
             },
         },
         {"event": "other_event"},
-        {"event": "execution_graph_node", "data": {"scenario_node_id": "other_node"}},
-        {"event": "execution_graph_node", "data": {"scenario_node_id": "n1", "status": "pending"}},
+        {
+            "event": "execution_graph_node",
+            "run_id": "run_100",
+            "data": {"scenario_node_id": "other_node"},
+        },
+        {
+            "event": "execution_graph_node",
+            "run_id": "run_100",
+            "data": {"scenario_node_id": "n1", "status": "pending"},
+        },
     ]
 
     scen_valid = {
@@ -675,6 +684,7 @@ def test_state_claim_failures_exhaustive(monkeypatch):
     bad_exec_events = [
         {
             "event": "execution_graph_node",
+            "run_id": "run_100",
             "data": {
                 "scenario_node_id": "n1",
                 "status": "completed",
@@ -690,6 +700,7 @@ def test_state_claim_failures_exhaustive(monkeypatch):
     unmatched_trans_events = [
         {
             "event": "execution_graph_node",
+            "run_id": "run_100",
             "data": {
                 "scenario_node_id": "n1",
                 "status": "completed",
@@ -725,6 +736,7 @@ def test_state_claim_failures_exhaustive(monkeypatch):
     bad_time_events = [
         {
             "event": "execution_graph_node",
+            "run_id": "run_100",
             "data": {
                 "scenario_node_id": "n1",
                 "status": "completed",
@@ -769,6 +781,7 @@ def test_state_claim_failures_exhaustive(monkeypatch):
     valid_default_events = [
         {
             "event": "execution_graph_node",
+            "run_id": "run_100",
             "data": {
                 "scenario_node_id": "n1",
                 "status": "completed",
@@ -847,6 +860,7 @@ def test_state_claim_failures_exhaustive(monkeypatch):
     dot_events = [
         {
             "event": "execution_graph_node",
+            "run_id": "run_100",
             "data": {
                 "scenario_node_id": "n1",
                 "status": "completed",
@@ -879,6 +893,7 @@ def test_state_claim_failures_exhaustive(monkeypatch):
     null_dot_events = [
         {
             "event": "execution_graph_node",
+            "run_id": "run_100",
             "data": {
                 "scenario_node_id": "n1",
                 "status": "completed",
@@ -922,6 +937,7 @@ def test_state_claim_failures_exhaustive(monkeypatch):
     policy_events = [
         {
             "event": "execution_graph_node",
+            "run_id": "run_100",
             "data": {
                 "scenario_node_id": "n1",
                 "status": "completed",
@@ -959,6 +975,7 @@ def test_state_claim_failures_exhaustive(monkeypatch):
         [
             {
                 "event": "execution_graph_node",
+                "run_id": "run_100",
                 "data": {
                     "scenario_node_id": "n1",
                     "status": "completed",
@@ -977,6 +994,7 @@ def test_state_claim_failures_exhaustive(monkeypatch):
         [
             {
                 "event": "execution_graph_node",
+                "run_id": "run_100",
                 "data": {
                     "scenario_node_id": "n1",
                     "status": "completed",
@@ -995,6 +1013,7 @@ def test_state_claim_failures_exhaustive(monkeypatch):
         [
             {
                 "event": "execution_graph_node",
+                "run_id": "run_100",
                 "data": {
                     "scenario_node_id": "n1",
                     "status": "completed",
@@ -1106,6 +1125,7 @@ def test_state_claim_receipt_and_temporal_validation_branches(monkeypatch):
         evs = [
             {
                 "event": "execution_graph_node",
+                "run_id": "run_100",
                 "data": {
                     "scenario_node_id": "n1",
                     "status": "completed",
@@ -1237,6 +1257,7 @@ def test_state_claim_receipt_and_temporal_validation_branches(monkeypatch):
                 [
                     {
                         "event": "execution_graph_node",
+                        "run_id": "run_100",
                         "data": {
                             "scenario_node_id": "n1",
                             "status": "completed",
@@ -1279,6 +1300,7 @@ def test_state_claim_receipt_and_temporal_validation_branches(monkeypatch):
     evs_valid = [
         {
             "event": "execution_graph_node",
+            "run_id": "run_100",
             "data": {
                 "scenario_node_id": "n1",
                 "status": "completed",
@@ -1356,6 +1378,7 @@ def test_state_claim_receipt_and_temporal_validation_branches(monkeypatch):
     policy_events_test = [
         {
             "event": "execution_graph_node",
+            "run_id": "run_100",
             "data": {
                 "scenario_node_id": "n1",
                 "status": "completed",

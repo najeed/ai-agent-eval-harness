@@ -230,34 +230,33 @@ class SessionStateParityVerifier:
             logger.warning("[StateParity] Sandbox returned an invalid simulator registry")
             return shim_snapshots
 
-        tasks = []
-        valid_ids = []
+        from eval_runner.simulation_safety import observation_value
+
+        async def acquire(sid, shim):
+            try:
+                snapshot = shim.get_snapshot()
+                if inspect.isawaitable(snapshot):
+                    snapshot = await snapshot
+                return sid, observation_value(sid, snapshot)
+            except (OSError, RuntimeError, ValueError, TimeoutError) as exc:
+                logger.warning("[StateParity] Snapshot %s is INVALID: %s", sid, exc, exc_info=True)
+                return None
+
+        pending = []
         for sid in shim_ids:
             shim = simulators.get(sid)
-            if shim:
-                if hasattr(shim, "get_snapshot"):
-                    sn = shim.get_snapshot()
-                    if asyncio.iscoroutine(sn):
-                        tasks.append(sn)
-                        valid_ids.append(sid)
-                    else:
-                        shim_snapshots[sid] = sn
-                elif hasattr(shim, "get_state"):
-                    st = shim.get_state()
-                    if asyncio.iscoroutine(st):
-                        tasks.append(st)
-                        valid_ids.append(sid)
-                    else:
-                        shim_snapshots[sid] = st
-                elif hasattr(shim, "state"):
-                    shim_snapshots[sid] = shim.state
-            else:
-                logger.warning(f"      [Session] [Parity] Unknown shim target: {sid}")
+            if shim is None or sid in getattr(sandbox, "observation_failures", {}):
+                logger.warning("[StateParity] Unobservable shim target: %s", sid)
+                continue
+            if not callable(getattr(shim, "get_snapshot", None)):
+                logger.warning("[StateParity] Shim has no observation provider: %s", sid)
+                continue
+            pending.append(acquire(sid, shim))
 
-        if tasks:
-            results = await asyncio.gather(*tasks)
-            for vid, res in zip(valid_ids, results, strict=True):
-                shim_snapshots[vid] = res
+        for result in await asyncio.gather(*pending):
+            if result is not None:
+                sid, snapshot = result
+                shim_snapshots[sid] = snapshot
 
         return shim_snapshots
 

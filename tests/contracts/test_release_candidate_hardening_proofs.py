@@ -510,6 +510,20 @@ async def test_proof_5_state_and_concurrency_mutations_fidelity_and_receipts(tmp
     cancelled_sandbox = ToolSandbox(
         scenario=copy.deepcopy(scenario), event_bus=event_bus, plugin_manager=manager
     )
+
+    def record_attempt(sandbox, node_id):
+        sandbox.current_execution_instance_id = f"{node_id}:1"
+        event_bus.emit(
+            "execution_graph_node",
+            {
+                "run_id": "mutation-proof",
+                "scenario_node_id": node_id,
+                "execution_instance_id": sandbox.current_execution_instance_id,
+                "status": "started",
+            },
+        )
+
+    record_attempt(cancelled_sandbox, "node_cancel")
     plugin.on_step_start(
         cancelled_sandbox,
         node_id="node_cancel",
@@ -528,6 +542,7 @@ async def test_proof_5_state_and_concurrency_mutations_fidelity_and_receipts(tmp
     partial_sandbox = ToolSandbox(
         scenario=copy.deepcopy(scenario), event_bus=event_bus, plugin_manager=manager
     )
+    record_attempt(partial_sandbox, "node_partial_real")
     plugin.on_step_start(
         partial_sandbox,
         node_id="node_partial_real",
@@ -545,6 +560,7 @@ async def test_proof_5_state_and_concurrency_mutations_fidelity_and_receipts(tmp
     stale_sandbox = ToolSandbox(
         scenario=copy.deepcopy(scenario), event_bus=event_bus, plugin_manager=manager
     )
+    record_attempt(stale_sandbox, "node_stale")
     plugin.on_step_start(stale_sandbox, node_id="node_stale", node_data={"stale_commit": True})
     res_stale = await stale_sandbox.execute("update_accounts", {})
     assert res_stale["error_code"] == "STATE_COMMIT_REJECTED"

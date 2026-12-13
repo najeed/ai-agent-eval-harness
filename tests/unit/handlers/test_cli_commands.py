@@ -79,6 +79,7 @@ async def test_handle_mutate_all_types(tmp_path, monkeypatch):
         json.dumps(
             {
                 "aes_version": 1.4,
+                "industry": "generic",
                 "metadata": {"name": "Test", "id": "test_mutate", "compliance_level": "Standard"},
                 "workflow": {"nodes": [{"id": "t1", "task_description": "task"}], "edges": []},
                 "evaluation": {
@@ -114,7 +115,7 @@ async def test_handle_mutate_all_types(tmp_path, monkeypatch):
         if out_file.exists():
             out_file.unlink()
 
-        args = MagicMock(input="input.json", type=mtype, output=None)
+        args = MagicMock(input="input.json", type=mtype, output=None, seed=None)
         await scenarios.handle_mutate(args)
         assert out_file.exists()
 

@@ -28,6 +28,21 @@ The provider atomically commits the certificate and sealed lifecycle. The verdic
 and score come from the observed evidence, not caller overrides. Valid negative
 attestations must not be presented as passing certification.
 
+## Mutation and environment claims
+
+Report generated, executed, delivered and verified variant counts separately.
+Include the canonical baseline hash, normalized mutation options, recorded effective
+seed, variant identity and provider implementation versions. Generation-only
+memory/retrieval/schema/stale-state edits are not executed stress coverage; a
+hash-valid receipt also needs an independent execution attempt in the complete trace.
+See [generation and delivery](/evaluator/mutation-generation/).
+
+Record `AGENTV_SIMULATION_PROFILE` separately from execution mode. The offline
+profile constrains built-in simulators; it does not isolate arbitrary plugin or
+adapter code. The default subprocess provider is trusted-host execution, and
+physical simulator replay is unsupported. Failed required observations are
+INVALID, not evidence of unchanged state.
+
 ## Current signatures
 
 Certificate, typed verification package and evaluator finalization signatures use

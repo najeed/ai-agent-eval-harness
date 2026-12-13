@@ -77,3 +77,17 @@ When a shim registers a custom evaluation metric (via the `on_register_simulator
   }
 }
 ```
+
+## Runtime execution capability note
+
+Resource and scenario declarations do not implement OS containment or physical
+rollback. The Runtime defaults to the administrator-owned offline simulator
+profile. Required disabled/unavailable providers fail explicitly. The default
+terminal provider executes on the host and needs trusted-host opt-in; other
+terminal profiles require an isolated provider. Built-in physical database/Git/
+browser/terminal resources reject checkpoint, fork and replay.
+
+See [simulator profiles and observations](../../docs/src/content/docs/extender/pluggable-simulators-triage.md#execution-profiles-and-supported-state-operations)
+and [generation versus delivery](../../docs/src/content/docs/evaluator/mutation-generation.md).
+This note explains implementation capability; it does not extend the schema or
+change the normative resource/scenario format.

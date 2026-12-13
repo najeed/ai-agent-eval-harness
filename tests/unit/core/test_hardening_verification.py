@@ -28,8 +28,9 @@ async def test_base_simulator_on_poll_hardened():
     sim.state["error"] = True  # Truthy
     assert not await sim.on_poll("error", {"expected_value": False})
 
-    # Default to True for unknown keys if no expected_value
-    assert await sim.on_poll("unknown", {})
+    # Unknown polling cannot establish a successful condition.
+    with pytest.raises(ValueError, match="Unsupported polling condition"):
+        await sim.on_poll("unknown", {})
 
 
 @pytest.mark.asyncio
@@ -47,7 +48,7 @@ async def test_base_simulator_on_verify_hardened():
     assert "expected stopped, got running" in res["message"]
 
     # Empty criteria
-    assert (await sim.on_verify({}))["status"] == "success"
+    assert (await sim.on_verify({}))["status"] == "error"
 
 
 @pytest.mark.asyncio

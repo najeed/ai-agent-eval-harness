@@ -724,6 +724,7 @@ async def test_configured_http_state_can_issue_and_detached_verify_certificate(
         extra_events=[
             {
                 "event": "execution_graph_node",
+                "run_id": run_id,
                 "scenario_node_id": "review",
                 "execution_instance_id": "review:1",
                 "status": "completed",

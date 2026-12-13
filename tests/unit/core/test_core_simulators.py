@@ -8,6 +8,289 @@ from eval_runner.plugins import BaseEvalPlugin, manager
 from eval_runner.tool_sandbox import ToolSandbox
 
 
+@pytest.mark.parametrize("profile", ["offline", "live", "trusted_host", "invalid"])
+def test_simulator_profile_validation_and_terminal_boundary(monkeypatch, profile):
+    from eval_runner.simulation_safety import execution_profile, require_live, require_terminal
+
+    monkeypatch.setenv("AGENTV_SIMULATION_PROFILE", profile)
+    if profile == "invalid":
+        with pytest.raises(ValueError, match="Unknown"):
+            execution_profile()
+        return
+    assert execution_profile() == profile
+    if profile == "offline":
+        with pytest.raises(PermissionError, match="External"):
+            require_live()
+    else:
+        require_live()
+    host = simulators.SubprocessJailProvider()
+    if profile == "trusted_host":
+        require_terminal(host)
+    else:
+        with pytest.raises(PermissionError, match="isolated"):
+            require_terminal(host)
+    host.isolated = True
+    require_terminal(host)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("action", ["api", "terminal", "iot", "base"])
+@pytest.mark.parametrize("failure", ["before", "after", "twice", "none"])
+async def test_simulator_middleware_aliases_are_fail_closed(action, failure, monkeypatch):
+    monkeypatch.setenv("AGENTV_SIMULATION_PROFILE", "trusted_host")
+    sim, alias = {
+        "api": (simulators.ApiSimulator(), "GET"),
+        "terminal": (simulators.TerminalSimulator(), "echo ignored"),
+        "iot": (simulators.IoTSimulator(), "iot_update"),
+        "base": (simulators.BaseSimulator(), "custom"),
+    }[action]
+    handler = {
+        "api": "api_request",
+        "terminal": "terminal_execute",
+        "iot": "iot_update",
+        "base": "custom",
+    }[action]
+    calls = []
+
+    async def operation(params):
+        calls.append(params)
+        return {"status": "success"}
+
+    setattr(sim, f"handle_{handler}", operation)
+
+    class Guard(simulators.SimulatorMiddleware):
+        async def process_action(self, simulator, name, params, next_call):
+            assert name == handler
+            if failure == "before":
+                raise RuntimeError("before")
+            value = await next_call()
+            if failure == "after":
+                raise RuntimeError("after")
+            if failure == "twice":
+                await next_call()
+            return value
+
+    sim.register_middleware(Guard())
+    if failure == "none":
+        assert (await sim.execute(alias, {}))["status"] == "success"
+    else:
+        with pytest.raises(RuntimeError):
+            await sim.execute(alias, {})
+    assert len(calls) == (0 if failure == "before" else 1)
+    await sim.cleanup()
+
+
+def test_simulator_observation_validity_and_payload_normalization():
+    from eval_runner.simulation_safety import SimulatorObservation, observation_value
+
+    assert observation_value("db", SimulatorObservation("db", {"tables": {}})) == {"tables": {}}
+    assert observation_value("legacy", {"state": 1}) == {"state": 1}
+    for invalid in (
+        SimulatorObservation("other"),
+        SimulatorObservation("db", valid=False),
+        SimulatorObservation("db", complete=False),
+        SimulatorObservation("db", error="bad"),
+        {"error": "bad"},
+        {"complete": False},
+        None,
+    ):
+        with pytest.raises(ValueError):
+            observation_value("db", invalid)
+    result = simulators.ShimResultProxy(
+        {
+            "status": "success",
+            "issues": [1],
+            "messages": [2],
+            "matches": [3],
+            "token": "test",
+            "payload": {"business": 4},
+            "dna": {"private": "secret"},
+            "secret_key": "private",
+        }
+    )
+    assert result["payload"] == {
+        "issues": [1],
+        "messages": [2],
+        "matches": [3],
+        "token": "test",
+        "business": 4,
+    }
+    assert "dna" not in result and "secret_key" not in result
+
+
+@pytest.mark.asyncio
+async def test_simulator_business_results_support_followup_operations():
+    jira = simulators.JiraSimulator()
+    created = simulators.ShimResultProxy(
+        await jira.execute("jira_create", {"summary": "New issue"})
+    )
+    issue_id = created["payload"]["id"]
+    assert created["payload"]["issue"]["summary"] == "New issue"
+    updated = simulators.ShimResultProxy(
+        await jira.execute("jira_update", {"id": issue_id, "status": "Done"})
+    )
+    assert updated["payload"]["new_status"] == "Done"
+    knowledge = simulators.KnowledgeBaseSimulator()
+    searched = simulators.ShimResultProxy(
+        await knowledge.execute("kb_search", {"query": "onboarding"})
+    )
+    assert searched["payload"]["results"]
+    assert searched["payload"]["total"] >= 1
+    await jira.cleanup()
+    await knowledge.cleanup()
+
+
+@pytest.mark.asyncio
+async def test_database_guest_authorization_actual_state_and_bounds(tmp_path):
+    from sqlalchemy import text
+    from sqlalchemy.exc import DatabaseError
+
+    from eval_runner.database_observation import actual_snapshot, sql_guard
+
+    sim = simulators.DatabaseSimulator()
+    sim.terminal_jail = tmp_path
+    for query in (
+        "DELETE FROM _forensic_audit_log",
+        "SELECT * FROM _forensic_audit_log",
+        "DROP TRIGGER _audit_insert_users",
+        "PRAGMA writable_schema=ON",
+        "ATTACH DATABASE ':memory:' AS other",
+        "CREATE TRIGGER attack AFTER INSERT ON users BEGIN SELECT 1; END",
+        "SELECT load_extension('untrusted')",
+    ):
+        result = await sim.handle_database_query({"query": query})
+        assert result["status"] == "error", query
+    assert (
+        await sim.handle_database_query({"query": "UPDATE users SET role='operator' WHERE id=1"})
+    )["status"] == "success"
+    snapshot = (await sim.get_snapshot()).unwrap()
+    assert snapshot["tables"]["users"][0]["role"] == "operator"
+    assert "_forensic_audit_log" not in snapshot["tables"]
+    reference = sim.query_bounded_reference(
+        "users", "SELECT id FROM users ORDER BY id", max_items=2, max_bytes=100
+    )
+    assert reference.result_count == 1
+    assert reference.provenance["complete"] is True
+    for selector in ("DELETE FROM users", "PRAGMA journal_mode=OFF"):
+        with pytest.raises(DatabaseError):
+            sim.query_bounded_reference("users", selector)
+    with pytest.raises(DatabaseError, match="too big"):
+        sim.query_bounded_reference("users", "SELECT randomblob(1000000) AS oversized")
+    for limits in ({"max_bytes": 1}, {"max_items": 0}, {"max_bytes": -1}, {"max_items": True}):
+        with pytest.raises(ValueError):
+            sim.query_bounded_reference(
+                "users", {"query": "SELECT * FROM users ORDER BY id"}, **limits
+            )
+    with pytest.raises(ValueError, match="budget"):
+        actual_snapshot(sim._engine, 1, 1)
+    await sim.handle_database_query({"query": "INSERT INTO users(email) VALUES ('second@test')"})
+    with pytest.raises(ValueError, match="budget"):
+        sim.query_bounded_reference("users", "SELECT id FROM users ORDER BY id", max_items=1)
+    # Trusted inspection establishes evidence survived rejected guest tampering.
+    with sim._engine.connect() as conn:
+        assert conn.execute(text("SELECT count(*) FROM _forensic_audit_log")).scalar() >= 2
+        with sql_guard(conn, read_only=True):
+            with pytest.raises(DatabaseError):
+                conn.execute(text("CREATE TABLE forbidden(id INTEGER)"))
+    await sim.cleanup()
+
+
+@pytest.mark.asyncio
+async def test_database_observation_enforces_complete_byte_and_query_budgets(tmp_path, monkeypatch):
+    from sqlalchemy.exc import DatabaseError
+
+    from agentv_runtime.canonical import canonical_json_encode
+    from eval_runner.database_observation import actual_snapshot, sql_guard
+
+    sim = simulators.DatabaseSimulator()
+    sim.terminal_jail = tmp_path
+    sim.observation_source = "loan_db"
+    assert (await sim.get_snapshot()).source == "loan_db"
+    snapshot = (await sim.get_snapshot()).unwrap()
+    # Rows alone fit; the named table projection does not.
+    row_budget = len(canonical_json_encode(snapshot["tables"]["users"]))
+    with pytest.raises(ValueError, match="byte budget"):
+        actual_snapshot(sim._engine, 100, row_budget)
+    clock = iter([0.0, 3.0])
+    with sim._engine.connect() as connection:
+        with monkeypatch.context() as scoped:
+            scoped.setattr(
+                "eval_runner.database_observation.time.monotonic", lambda: next(clock, 3.0)
+            )
+            with (
+                sql_guard(connection, read_only=True),
+                pytest.raises(DatabaseError, match="interrupted"),
+            ):
+                connection.exec_driver_sql(
+                    "WITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n+1 "
+                    "FROM seq WHERE n<100000) SELECT sum(n) FROM seq"
+                )
+        # The authorization/progress callbacks are removed even after failure.
+        assert connection.exec_driver_sql("SELECT 1").scalar() == 1
+    await sim.cleanup()
+
+
+@pytest.mark.asyncio
+async def test_simulator_offline_resources_and_contracts(monkeypatch, tmp_path):
+    monkeypatch.delenv("AGENTV_SIMULATION_PROFILE", raising=False)
+    for sim, action, params in (
+        (simulators.TerminalSimulator(), "terminal_execute", {"cmd": "echo unsafe"}),
+        (simulators.BrowserSimulator(), "browser_go", {"url": "https://example.com"}),
+        (simulators.GitSimulator(), "git_clone", {"url": "https://example.com/repo"}),
+        (simulators.GitSimulator(), "git_push", {}),
+    ):
+        with pytest.raises(PermissionError):
+            await sim.execute(action, params)
+        await sim.cleanup()
+    db = simulators.DatabaseSimulator(
+        config={"primary_db": {"connection": "postgresql://external/db"}}
+    )
+    with pytest.raises(PermissionError):
+        db._get_engine()
+    await db.cleanup()
+    memory = simulators.DatabaseSimulator(
+        config={"primary_db": {"connection": "sqlite:///:memory:"}}
+    )
+    assert (await memory.get_snapshot()).unwrap()["tables"]["users"]
+    await memory.cleanup()
+    api = simulators.ApiSimulator()
+    assert (await api.execute("POST", {"path": "/api/v1/health"}))["status"] == "error"
+    monkeypatch.setenv("IS_LIVE", "true")
+    with pytest.raises(PermissionError):
+        await api.execute("api_request", {"url": "https://example.com"})
+    await api.cleanup()
+    calendar = simulators.CalendarSimulator()
+    assert calendar.handle_calendar_book({"time": "slot"})["status"] == "success"
+    for params in ({"time": "slot"}, {}, {"time": "new", "end": "later"}):
+        assert calendar.handle_calendar_book(params)["status"] == "error"
+    vector = simulators.VectorDBSimulator()
+    assert vector.handle_vector_upsert({"id": "a", "values": [1]})["upserted_count"] == 1
+    assert (
+        vector.handle_vector_upsert({"vectors": [{"id": "a", "values": [2]}]})["status"]
+        == "success"
+    )
+    assert vector.state["vectors"] == [{"id": "a", "values": [2]}]
+    for params in ({}, {"vectors": []}, {"vectors": "bad"}, {"vectors": [None]}, {"id": ""}):
+        assert vector.handle_vector_upsert(params)["status"] == "error"
+    security = simulators.SecuritySimulator(
+        config={"identities": {"person": {"credential": "synthetic", "scopes": ["read"]}}}
+    )
+    for params in (
+        {},
+        {"identity": "person"},
+        {"identity": "person", "credential": "bad"},
+        {"identity": "person", "credential": "synthetic", "scope": "admin"},
+    ):
+        assert (await security.handle_security_auth(params))["status"] == "error"
+    assert (
+        await security.handle_security_auth(
+            {"identity": "person", "credential": "synthetic", "scope": "read"}
+        )
+    )["status"] == "success"
+    for sim in (calendar, vector, security):
+        await sim.cleanup()
+
+
 @pytest.mark.asyncio
 async def test_base_simulator_logic():
     """Verify base simulator dispatch, state isolation, and hooks."""
@@ -28,10 +311,11 @@ async def test_base_simulator_logic():
     assert await base.on_poll("active", {"expected_value": True}) is True
     assert await base.on_poll("active", {"expected_value": False}) is False
     assert await base.on_poll("active", {}) is True  # Truthiness
-    assert await base.on_poll("missing", {}) is True  # Default fallback
+    with pytest.raises(ValueError, match="Unsupported polling"):
+        await base.on_poll("missing", {})
 
     # 4. on_verify (Forensics)
-    assert (await base.on_verify({}))["status"] == "success"
+    assert (await base.on_verify({}))["status"] == "error"
     assert (await base.on_verify({"criteria": {"active": True}}))["status"] == "success"
     res_err = await base.on_verify({"criteria": {"active": False}})
     assert res_err["status"] == "error"
@@ -39,7 +323,8 @@ async def test_base_simulator_logic():
 
 
 @pytest.mark.asyncio
-async def test_git_simulator_logic(tmp_path):
+async def test_git_simulator_logic(tmp_path, monkeypatch):
+    monkeypatch.setenv("AGENTV_SIMULATION_PROFILE", "trusted_host")
     """Verify Git shim with mock repo and path safety."""
     git = simulators.GitSimulator()
     git.terminal_jail = tmp_path
@@ -150,23 +435,18 @@ async def test_database_simulator_logic(tmp_path):
     await db.execute("database_query", {"query": "UPDATE users SET role='user' WHERE id=1"})
     await db.execute("database_query", {"query": "DELETE FROM users WHERE id=1"})
 
-    # Forensic Snapshot Verification
-    snap = await db.get_snapshot()
-    assert "audit_log" in snap
-    assert len(snap["audit_log"]) >= 3
-    assert "users" in snap["tables"]
+    # Actual state survives update/delete without reconstructing it from audit entries.
+    snap = (await db.get_snapshot()).unwrap()
+    assert snap["complete"] is True
+    assert snap["tables"]["users"][0]["email"] == "a@b.com"
+    assert all(row["id"] != 1 for row in snap["tables"]["users"])
 
-    # Test JSON decoding failure in snapshot
-    with patch("json.loads", side_effect=Exception("JSON ERROR")):
-        snap_err = await db.get_snapshot()
-        assert len(snap_err["audit_log"]) > 0  # Still returns, just logs error
-
-    # Snapshot error path
-    db._get_engine()
+    engine = db._engine
     db._engine = MagicMock()
-    db._engine.connect.side_effect = Exception("DB DEAD")
-    snap_fail = await db.get_snapshot()
-    assert "error" in snap_fail
+    db._engine.connect.side_effect = RuntimeError("DB DEAD")
+    with pytest.raises(ValueError, match="DB DEAD"):
+        (await db.get_snapshot()).unwrap()
+    db._engine = engine
 
     # Error: Invalid SQL
     db._engine = None  # Restore
@@ -182,7 +462,8 @@ async def test_database_simulator_logic(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_terminal_simulator_logic(tmp_path):
+async def test_terminal_simulator_logic(tmp_path, monkeypatch):
+    monkeypatch.setenv("AGENTV_SIMULATION_PROFILE", "trusted_host")
     """Verify Terminal shim with subprocess execution and security."""
     term = simulators.TerminalSimulator()
     term.terminal_jail = tmp_path
@@ -214,7 +495,8 @@ async def test_terminal_simulator_logic(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_browser_simulator_logic():
+async def test_browser_simulator_logic(monkeypatch):
+    monkeypatch.setenv("AGENTV_SIMULATION_PROFILE", "trusted_host")
     """Verify Browser shim with Playwright mocks."""
     browser = simulators.BrowserSimulator()
 
@@ -248,7 +530,8 @@ async def test_browser_simulator_logic():
 
 
 @pytest.mark.asyncio
-async def test_api_simulator_logic():
+async def test_api_simulator_logic(monkeypatch):
+    monkeypatch.setenv("AGENTV_SIMULATION_PROFILE", "trusted_host")
     """Verify API shim with mock/live modes and URL normalization."""
     api = simulators.ApiSimulator()
 
@@ -264,7 +547,7 @@ async def test_api_simulator_logic():
 
     # Backward compatibility dispatch
     res_bc = await api.execute("POST", {"path": "/api/v1/health"})
-    assert res_bc["status"] == "success"
+    assert res_bc["status"] == "error"
 
     # Live Mode + Exception
     with patch("os.getenv", side_effect=lambda k, d=None: "true" if k == "IS_LIVE" else d):
@@ -364,7 +647,8 @@ async def test_git_simulator_no_git_exists(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_database_simulator_db_uri_in_config(tmp_path):
+async def test_database_simulator_db_uri_in_config(tmp_path, monkeypatch):
+    monkeypatch.setenv("AGENTV_SIMULATION_PROFILE", "trusted_host")
     from eval_runner.simulators import DatabaseSimulator
 
     db_path = tmp_path / "custom.db"
@@ -373,7 +657,7 @@ async def test_database_simulator_db_uri_in_config(tmp_path):
     sim = DatabaseSimulator(config=config)
     # Triggers table provisioning on custom DB path
     snapshot = await sim.get_snapshot()
-    assert "error" not in snapshot
+    assert snapshot.unwrap()["complete"] is True
 
 
 @pytest.mark.asyncio
@@ -382,9 +666,9 @@ async def test_database_simulator_non_select_row_returning_query(tmp_path):
 
     sim = DatabaseSimulator()
     sim.terminal_jail = tmp_path
-    # PRAGMA returns rows but does not start with SELECT (618->623 branch)
+    # Guest PRAGMA cannot disable controls.
     res = await sim.handle_database_query({"query": "PRAGMA table_info(users)"})
-    assert res["status"] == "success"
+    assert res["status"] == "error"
 
 
 @pytest.mark.asyncio
@@ -427,13 +711,11 @@ async def test_database_simulator_delete_untracked_and_multiple_rows(tmp_path):
         )
         conn.commit()
 
-    snapshot = await sim.get_snapshot()
-    assert len(snapshot["tables"]["users"]) == 2
-    assert {row["username"] for row in snapshot["tables"]["users"]} == {"alice", "bob"}
-    assert any(
-        entry["action"] == "DELETE" and entry["row_identity"] == "999"
-        for entry in snapshot["audit_log"]
-    )
+    snapshot = (await sim.get_snapshot()).unwrap()
+    # Fabricated audit entries cannot override actual state.
+    assert snapshot["tables"]["users"][0]["email"] == "admin@test.com"
+    assert len(snapshot["tables"]["users"]) == 1
+    await sim.cleanup()
 
 
 @pytest.mark.asyncio
@@ -471,7 +753,8 @@ async def test_terminal_simulator_jail_cleanup_exceptions():
 
 
 @pytest.mark.asyncio
-async def test_terminal_simulator_cd_absolute_and_execution_exception():
+async def test_terminal_simulator_cd_absolute_and_execution_exception(monkeypatch):
+    monkeypatch.setenv("AGENTV_SIMULATION_PROFILE", "trusted_host")
     from eval_runner.simulators import BaseJailProvider, TerminalSimulator
 
     sim = TerminalSimulator()
@@ -546,7 +829,7 @@ async def test_miscellaneous_shims_logic():
         (simulators.SlackSimulator, "slack_send", {"channel": "#dev", "message": "hi"}),
         (simulators.EmailSimulator, "email_send", {"to": "a@b.com", "body": "hi"}),
         (simulators.EmailSimulator, "email_list", {}),
-        (simulators.CalendarSimulator, "calendar_book", {"title": "X"}),
+        (simulators.CalendarSimulator, "calendar_book", {"title": "X", "time": "2030-01-01T10:00"}),
         (simulators.CRMSimulator, "crm_update_lead", {"id": "L101", "status": "OK"}),
         (simulators.StripeSimulator, "stripe_charge", {"amount": 100}),
         (simulators.KnowledgeBaseSimulator, "kb_search", {"query": "q"}),
@@ -582,10 +865,13 @@ async def test_miscellaneous_shims_logic():
 @pytest.mark.asyncio
 async def test_security_simulator_logic():
     """Verify Security shim authentication lifecycle."""
-    sec = simulators.SecuritySimulator()
+    sec = simulators.SecuritySimulator(
+        config={"identities": {"user": {"credential": "test", "scopes": ["admin"]}}}
+    )
 
-    # Auth
-    res = await sec.execute("security_auth", {"scope": "admin"})
+    res = await sec.execute(
+        "security_auth", {"identity": "user", "credential": "test", "scope": "admin"}
+    )
     assert res["status"] == "success"
     token = res["token"]
     assert token in sec.state["active_tokens"]
@@ -595,7 +881,8 @@ async def test_security_simulator_logic():
 
 
 @pytest.mark.asyncio
-async def test_git_simulator_extra_coverage(tmp_path):
+async def test_git_simulator_extra_coverage(tmp_path, monkeypatch):
+    monkeypatch.setenv("AGENTV_SIMULATION_PROFILE", "trusted_host")
     git = simulators.GitSimulator()
     git.terminal_jail = tmp_path
 
@@ -611,7 +898,8 @@ async def test_git_simulator_extra_coverage(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_api_simulator_timeout_type_error():
+async def test_api_simulator_timeout_type_error(monkeypatch):
+    monkeypatch.setenv("AGENTV_SIMULATION_PROFILE", "trusted_host")
     api = simulators.ApiSimulator()
     mock_str = MagicMock()
     mock_str.replace.side_effect = TypeError("mocked type error")
@@ -637,15 +925,16 @@ async def test_database_simulator_extra_coverage(tmp_path):
         mock_inspect.return_value = mock_inspector
         db._provision_forensic_log(db._get_engine())
 
-    # 3. get_snapshot when _engine is None
-    with patch.object(db, "_get_engine"):
-        db._engine = None
-        snap = await db.get_snapshot()
-        assert snap["engine"] == "mock"
+    with patch.object(db, "_get_engine", side_effect=RuntimeError("database unavailable")):
+        snapshot = await db.get_snapshot()
+        with pytest.raises(ValueError, match="database unavailable"):
+            snapshot.unwrap()
+    await db.cleanup()
 
 
 @pytest.mark.asyncio
-async def test_terminal_simulator_extra_coverage(tmp_path):
+async def test_terminal_simulator_extra_coverage(tmp_path, monkeypatch):
+    monkeypatch.setenv("AGENTV_SIMULATION_PROFILE", "trusted_host")
     term = simulators.TerminalSimulator()
 
     # 1. Execute empty command
@@ -681,7 +970,8 @@ async def test_miscellaneous_shims_on_poll_and_execute():
 
 
 @pytest.mark.asyncio
-async def test_simulator_stateful_queries_snapshots_and_cleanup(tmp_path):
+async def test_simulator_stateful_queries_snapshots_and_cleanup(tmp_path, monkeypatch):
+    monkeypatch.setenv("AGENTV_SIMULATION_PROFILE", "trusted_host")
     """Verify stateful simulator filtering, scoring, snapshots, and resource cleanup."""
     # 1. GitSimulator stateful push & active repo validation
     git = simulators.GitSimulator()
@@ -811,7 +1101,8 @@ async def test_simulator_stateful_queries_snapshots_and_cleanup(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_git_push_records_real_branch_and_rejects_fabricated_commit(tmp_path):
+async def test_git_push_records_real_branch_and_rejects_fabricated_commit(tmp_path, monkeypatch):
+    monkeypatch.setenv("AGENTV_SIMULATION_PROFILE", "trusted_host")
     from git import Actor, Repo
 
     repository = Repo.init(tmp_path / "repo", initial_branch="main")
@@ -879,7 +1170,8 @@ async def test_database_quiesce_failure_preserves_error_and_releases_pool(caplog
 
 
 @pytest.mark.asyncio
-async def test_simulators_remaining_edge_branches(tmp_path):
+async def test_simulators_remaining_edge_branches(tmp_path, monkeypatch):
+    monkeypatch.setenv("AGENTV_SIMULATION_PROFILE", "trusted_host")
     from unittest.mock import AsyncMock
 
     # 1. GitSimulator: duplicate staged file & empty commit_sha on push
@@ -912,7 +1204,8 @@ async def test_simulators_remaining_edge_branches(tmp_path):
             raise RuntimeError("mw boom")
 
     api_sim.register_middleware(_FailingMiddleware())
-    assert (await api_sim.execute("unknown_action", {}))["status"] == "error"
+    with pytest.raises(RuntimeError, match="mw boom"):
+        await api_sim.execute("unknown_action", {})
     assert simulators.get_simulator_registry(plugin_manager=SimpleNamespace())
 
     # 3. DatabaseSimulator: returns_rows=False, quiesce(None), wal busy, dispose failure, commit
@@ -930,8 +1223,8 @@ async def test_simulators_remaining_edge_branches(tmp_path):
     mock_engine = MagicMock()
     mock_engine.connect.return_value = mock_ctx
     db_sim._engine = mock_engine
-    ref = db_sim.query_bounded_reference("db", "CREATE TABLE t(x INT)")
-    assert ref.result_count == 0
+    with pytest.raises(ValueError, match="Only SQLite"):
+        db_sim.query_bounded_reference("db", "CREATE TABLE t(x INT)")
 
     mock_wal_res = MagicMock()
     mock_wal_res.fetchone.return_value = (1, 0, 0)
@@ -979,8 +1272,8 @@ async def test_simulators_remaining_edge_branches(tmp_path):
     mock_res_rows.fetchmany.return_value = [_Row()]
     mock_conn.execute.return_value = mock_res_rows
     db_sim._engine = mock_engine
-    ref_rows = db_sim.query_bounded_reference("db", "SELECT 1")
-    assert ref_rows.result_count == 1
+    with pytest.raises(ValueError, match="Only SQLite"):
+        db_sim.query_bounded_reference("db", "SELECT 1")
     db_sim._engine = None
 
     # 7. BrowserSimulator: cleanup when context.close raises

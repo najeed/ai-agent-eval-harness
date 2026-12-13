@@ -16,6 +16,189 @@ pytestmark = pytest.mark.trust_root("empty")
 
 
 @pytest.mark.asyncio
+async def test_simulator_common_enforcement_precedes_side_effects(tmp_path):
+    from eval_runner.simulators import BaseSimulator
+
+    class Counter(BaseSimulator):
+        def handle_svc_write(self, params):
+            self.state["calls"] = self.state.get("calls", 0) + 1
+            return {"status": "success", "issues": ["kept"]}
+
+    sim = Counter(
+        config={
+            "tools": {
+                "svc_write": {
+                    "input_schema": {
+                        "type": "object",
+                        "properties": {"count": {"type": "integer"}},
+                        "required": ["count"],
+                    }
+                }
+            }
+        }
+    )
+    sandbox = ToolSandbox(
+        {
+            "metadata": {
+                "policies": {
+                    "svc_write": {
+                        "field": "count",
+                        "max_limit": 5,
+                    }
+                }
+            }
+        },
+        workspace_root=tmp_path,
+    )
+    sandbox._simulator_cache = {"svc": sim}
+    assert (await sandbox.execute("svc_write", {"count": "bad"}))[
+        "error_code"
+    ] == "TOOL_SCHEMA_VIOLATION"
+    assert (await sandbox.execute("svc_write", {"count": 9}))["status"] == "policy_violation"
+    sandbox.cancellation_event.set()
+    assert (await sandbox.execute("svc_write", {"count": 1}))["error_code"] == "EXECUTION_CANCELLED"
+    sandbox.cancellation_event.clear()
+    sandbox.shared_state.can_write = lambda agent, path: False
+    assert (await sandbox.execute("svc_write", {"count": 1, "shared_write": {"path": "x"}}))[
+        "status"
+    ] == "error"
+    sandbox.shared_state.can_read = lambda agent, path: False
+    assert (await sandbox.execute("svc_write", {"count": 1, "shared_read": {"path": "x"}}))[
+        "status"
+    ] == "error"
+    assert sim.state == {}
+    result = await sandbox.execute("svc_write", {"count": 1})
+    assert result["payload"]["issues"] == ["kept"]
+    assert sim.state["calls"] == 1
+    await sim.cleanup()
+
+
+@pytest.mark.asyncio
+async def test_simulator_quiescence_failure_invalidates_required_observation(tmp_path):
+    from types import SimpleNamespace
+
+    from eval_runner.session_components.state_parity import SessionStateParityVerifier
+    from eval_runner.simulators import BaseSimulator
+
+    class Unsettled(BaseSimulator):
+        def handle_db_write(self, params):
+            self.state["committed"] = True
+            return {"status": "success"}
+
+        async def quiesce(self):
+            raise RuntimeError("not settled")
+
+    simulator = Unsettled()
+    sandbox = ToolSandbox({}, workspace_root=tmp_path)
+    sandbox._simulator_cache = {"db": simulator}
+    result = await sandbox.execute("db_write", {})
+    assert result["observation_status"] == "INVALID"
+    assert result["action_status"] == "success"
+    assert result["status"] == "error"
+    verifier = SessionStateParityVerifier(SimpleNamespace(scenario={}))
+    assert await verifier.get_shim_snapshots(sandbox, ["db"]) == {}
+    assert simulator.state["committed"] is True
+    await simulator.cleanup()
+
+
+def test_simulator_physical_checkpoint_rejection_and_branch_owned_resources(tmp_path):
+    from eval_runner.simulators import DatabaseSimulator
+
+    sandbox = ToolSandbox({}, workspace_root=tmp_path)
+    database = DatabaseSimulator()
+    sandbox._simulator_cache = {"database": database}
+    for operation in (
+        lambda: sandbox.fork("branch"),
+        sandbox.checkpoint_state,
+        lambda: sandbox.restore_checkpoint_state({"state": {}, "shared": {}, "simulators": {}}),
+    ):
+        with pytest.raises(ValueError, match="physical checkpoint"):
+            operation()
+    assert database._engine is None
+    sandbox._simulator_cache = {}
+    sandbox.scenario["enabled_shims"] = []
+    first, second = sandbox.fork("first"), sandbox.fork("second")
+    assert first.terminal_jail != second.terminal_jail != sandbox.terminal_jail
+    assert first.terminal_jail.is_relative_to(sandbox.terminal_jail)
+
+
+def test_simulator_preflight_readiness_is_fail_closed(tmp_path, monkeypatch):
+    from eval_runner import config, simulators
+
+    monkeypatch.delenv("AGENTV_SIMULATION_PROFILE", raising=False)
+    sandbox = ToolSandbox({}, workspace_root=tmp_path)
+    sandbox._simulator_cache = {}
+    assert sandbox.preflight()["profile"] == "offline"
+    for name, simulator in (
+        ("terminal", simulators.TerminalSimulator()),
+        ("git", simulators.GitSimulator()),
+        ("browser", simulators.BrowserSimulator()),
+    ):
+        sandbox._simulator_cache = {name: simulator}
+        with pytest.raises(PermissionError):
+            sandbox.preflight()
+    monkeypatch.setenv("AGENTV_SIMULATION_PROFILE", "trusted_host")
+    assert sandbox.preflight()["profile"] == "trusted_host"
+    sandbox._simulator_cache = {"safe": simulators.BaseSimulator()}
+    sandbox.scenario["workflow"] = [{"id": "n", "partial_commit_simulated": True}]
+    with pytest.raises(ValueError, match="physical transition"):
+        sandbox.preflight()
+
+    class Broken(simulators.BaseSimulator):
+        def __init__(self, **kwargs):
+            raise RuntimeError("provisioning failed")
+
+    monkeypatch.setattr(simulators, "get_simulator_registry", lambda **kw: {"broken": Broken})
+    monkeypatch.setattr(config, "GLOBAL_ENABLED_SHIMS", ["broken"])
+    monkeypatch.setattr(config.RegistryManager, "get_resolved_registry", lambda: {"shims": {}})
+    broken = ToolSandbox({"enabled_shims": ["broken"]}, workspace_root=tmp_path)
+    with pytest.raises(RuntimeError, match="failed initialization"):
+        broken.get_active_simulators()
+    assert broken.simulator_status["broken"]["status"] == "unavailable"
+    missing = ToolSandbox({"enabled_shims": ["missing"]}, workspace_root=tmp_path)
+    with pytest.raises(ValueError, match="disabled or unavailable"):
+        missing.get_active_simulators()
+    monkeypatch.setattr(
+        config.RegistryManager,
+        "get_resolved_registry",
+        lambda: {"shims": {"broken": {"type": "unknown"}}},
+    )
+    monkeypatch.setattr(simulators, "get_simulator_registry", lambda **kw: {})
+    unknown = ToolSandbox({"enabled_shims": ["broken"]}, workspace_root=tmp_path)
+    with pytest.raises(ValueError, match="unknown type"):
+        unknown.get_active_simulators()
+
+
+@pytest.mark.asyncio
+async def test_simulator_transition_rejection_and_database_preflight(tmp_path, monkeypatch):
+    from eval_runner import config, simulators
+
+    sandbox = ToolSandbox({}, workspace_root=tmp_path)
+    database = simulators.DatabaseSimulator()
+    database.terminal_jail = tmp_path
+    sandbox._simulator_cache = {"database": database}
+    assert sandbox.preflight()["profile"] == "offline"
+    assert database._engine is not None
+    sandbox.scenario["workflow"] = [{"id": "write", "partial_commit_simulated": True}]
+    with pytest.raises(ValueError, match="physical transition"):
+        await sandbox._execute_core("database_query", {"query": "DELETE FROM users"})
+    assert (await database.get_snapshot()).unwrap()["tables"]["users"]
+    await database.cleanup()
+    monkeypatch.setattr(
+        simulators,
+        "get_simulator_registry",
+        lambda **kw: {"required_db": simulators.DatabaseSimulator},
+    )
+    monkeypatch.setattr(config, "GLOBAL_ENABLED_SHIMS", [])
+    missing = ToolSandbox(
+        {"workflow": [{"required_tools": ["required_db_query"]}]}, workspace_root=tmp_path
+    )
+    assert missing._get_scenario_relevant_shims() == {"required_db"}
+    with pytest.raises(ValueError, match="disabled or unavailable"):
+        missing.preflight()
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("failure_stage", ["selection", "enforcement"])
 async def test_tool_enforcement_errors_deny_execution_and_emit_evidence(failure_stage):
     from types import SimpleNamespace
@@ -558,6 +741,7 @@ def test_sandbox_shim_discovery_union(tmp_path, monkeypatch):
     from eval_runner import config, simulators
 
     monkeypatch.setattr(config, "GLOBAL_ENABLED_SHIMS", ["*"])
+    monkeypatch.setattr(config.RegistryManager, "get_resolved_registry", lambda: {"shims": {}})
     try:
         simulators._INTERNAL_SIMULATOR_CLASSES["customonlyshim"] = simulators.JiraSimulator
         scenario = {
@@ -1330,6 +1514,7 @@ async def test_tool_sandbox_execution_quiesce_and_policy_branches(tmp_path):
 
     # 1. Tool execution via simulator with quiesce timeout
     sim_timeout = AsyncMock()
+    sim_timeout.config = {}
     sim_timeout.execute.return_value = {"status": "ok", "message": "done", "dna": {"model": "gpt"}}
     sim_timeout.quiesce = AsyncMock(side_effect=TimeoutError("Timed out"))
 
@@ -1344,19 +1529,20 @@ async def test_tool_sandbox_execution_quiesce_and_policy_branches(tmp_path):
 
     with patch("asyncio.wait_for", side_effect=fake_wait_for):
         res_to = await sb.execute("simto_action", {})
-        assert res_to.get("status") == "ok"
-        assert res_to.get_secure_metadata().get("model") == "gpt"
+        assert res_to["observation_status"] == "INVALID"
 
     # 2. Tool execution via simulator with quiesce exception and without dna
     sim_err = AsyncMock()
+    sim_err.config = {}
     sim_err.execute.return_value = {"status": "ok_no_dna"}
     sim_err.quiesce = AsyncMock(side_effect=RuntimeError("Quiesce failed"))
     sb._simulator_cache = {"simerr": sim_err}
     res_err = await sb.execute("simerr_action", {})
-    assert res_err.get("status") == "ok_no_dna"
+    assert res_err["observation_status"] == "INVALID"
 
     # 3. Tool execution via simulator without quiesce (covers 465->482)
     sim_no_q = AsyncMock()
+    sim_no_q.config = {}
     sim_no_q.execute.return_value = {"status": "no_quiesce"}
     del sim_no_q.quiesce
     sb._simulator_cache = {"simnoq": sim_no_q}

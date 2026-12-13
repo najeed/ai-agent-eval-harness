@@ -272,12 +272,12 @@ def test_combinator_conditional_after_event_and_steps(sample_scenario):
     assert ev_mut.apply(ctx_with_ev).applied is True
 
     commit_mut = before_commit(ActionMutator())
-    commit_ctx = MutationContext(scenario=sample_scenario, event={"event": "commit"})
+    commit_ctx = MutationContext(scenario={"workflow": []}, event={"event": "commit"})
     assert commit_mut.apply(commit_ctx).applied is True
 
     step_mut = between_steps(ActionMutator(), min_step=2, max_step=5)
     assert step_mut.apply(MutationContext(scenario=sample_scenario, step_index=1)).applied is False
-    assert step_mut.apply(MutationContext(scenario=sample_scenario, step_index=3)).applied is True
+    assert step_mut.apply(MutationContext(scenario={"workflow": []}, step_index=3)).applied is True
 
 
 def test_combinator_concurrent(sample_scenario):
@@ -320,7 +320,7 @@ def test_combinator_concurrent(sample_scenario):
 def test_generic_taxonomy_mutators(sample_scenario, mut_type, check_field, expected_val):
     """Verifies each Tier A generic taxonomy mutator mutates expected state."""
     mutated = mutate_scenario(sample_scenario, mut_type)
-    assert f"_mutated_{mut_type}" in mutated["id"]
+    assert mutated["id"].endswith(mutated["metadata"]["mutation_variant"]["identity"])
 
     # Check either top-level or node-level field
     found = False
@@ -421,8 +421,10 @@ def test_scenario_mutator_base_class(sample_scenario):
 
     # apply() default implementation
     ctx = MutationContext(scenario=sample_scenario)
+    original = copy.deepcopy(ctx.scenario)
     handle = base.apply(ctx)
-    assert handle.applied is True
+    assert ctx.scenario == original
+    assert handle.applied is False
     assert handle.target == "scenario"
 
 
@@ -470,12 +472,12 @@ def test_combinator_apply_and_mutate_branches(sample_scenario):
 
     # 4. ConditionalMutator.mutate (both True and False)
     cond_true = ConditionalMutator(DummyMut(), lambda ctx: True)
-    mc1 = cond_true.mutate(sample_scenario, "dummy", lambda s, t: {**s, "cond_done": True})
-    assert mc1.get("cond_done") is True
+    with pytest.raises(UnsupportedMutationError, match="execution context"):
+        cond_true.mutate(sample_scenario, "dummy", lambda s, t: s)
 
     cond_false = ConditionalMutator(DummyMut(), lambda ctx: False)
-    mc0 = cond_false.mutate(sample_scenario, "dummy", lambda s, t: {**s, "cond_not_done": True})
-    assert mc0.get("cond_not_done") is True
+    with pytest.raises(UnsupportedMutationError, match="execution context"):
+        cond_false.mutate(sample_scenario, "dummy", lambda s, t: s)
 
     # 5. Combinator can_mutate checks
     assert seq.can_mutate("sequence") is True
@@ -496,7 +498,7 @@ def test_combinator_apply_and_mutate_branches(sample_scenario):
 
     # 7. before_commit with event None
     bc_none = before_commit(DummyMut())
-    assert bc_none.apply(MutationContext(scenario=sample_scenario, event=None)).applied is True
+    assert bc_none.apply(MutationContext(scenario=sample_scenario, event=None)).applied is False
 
 
 def test_core_mutator_remaining_branches(sample_scenario):
@@ -566,7 +568,7 @@ def test_mutation_service_branches(sample_scenario):
             raise ValueError("Mandatory failure intentional")
 
     with mutation_service.override_provider(FailingMandatory()):
-        with pytest.raises(RuntimeError, match="Mandatory mutator 'FailingMandatory' failed"):
+        with pytest.raises(ValueError, match="Mandatory failure intentional"):
             mutation_service.mutate_scenario(sample_scenario, "typo")
 
     # 5. list_supported_mutators with custom provider having and lacking coordinates

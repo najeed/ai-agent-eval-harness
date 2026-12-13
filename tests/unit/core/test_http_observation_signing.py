@@ -338,6 +338,7 @@ async def test_http_state_transition_verifies_with_public_trust_only(
     events = [
         {
             "event": "execution_graph_node",
+            "run_id": "public-state-run",
             "scenario_node_id": "review",
             "execution_instance_id": "review:1",
             "status": "completed",

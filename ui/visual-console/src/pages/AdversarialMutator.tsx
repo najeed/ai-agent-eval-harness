@@ -256,7 +256,10 @@ export const AdversarialMutator: React.FC = () => {
     setSaveMsg('');
 
     try {
-      const parsedSeed = seed ? parseInt(seed, 10) : undefined;
+      const parsedSeed = Number(seed);
+      if (!/^\d+$/.test(seed) || !Number.isSafeInteger(parsedSeed)) {
+        throw new Error('Seed must be a nonnegative safe integer.');
+      }
       const injectionOptions = isPromptInjection
         ? {
           profile: injectionProfile,
@@ -270,7 +273,7 @@ export const AdversarialMutator: React.FC = () => {
         body: JSON.stringify({
           scenario_id: selectedId,
           type: mutationType,
-          seed: Number.isInteger(parsedSeed) ? parsedSeed : 42,
+          seed: parsedSeed,
           ...injectionOptions,
         }),
       });
@@ -283,7 +286,7 @@ export const AdversarialMutator: React.FC = () => {
         window.dispatchEvent(
           new CustomEvent('agentv-toast', {
             detail: {
-              message: `Adversarial mutation (${selectedDescriptor?.label || mutationType}) executed.`,
+              message: 'Scenario variant generated. Not executed or verified.',
               type: 'success',
             },
           })
@@ -304,11 +307,7 @@ export const AdversarialMutator: React.FC = () => {
     setSaveMsg('');
     setError('');
 
-    const expectedSuffix = `_mutated_${mutationType}`;
-    let targetId = mutatedJson.metadata?.id || mutatedJson.id || selectedId;
-    if (!targetId.endsWith(expectedSuffix)) {
-      targetId = `${targetId}${expectedSuffix}`;
-    }
+    const targetId = mutatedJson.metadata.id;
 
     const derivedName =
       mutatedJson.metadata?.name ||
@@ -747,7 +746,7 @@ export const AdversarialMutator: React.FC = () => {
                   className="w-full py-2 bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-800 disabled:text-slate-500 text-white text-xs font-bold rounded-lg transition-colors flex items-center justify-center gap-1.5"
                 >
                   <PlayCircle className="w-4 h-4" />
-                  <span>{mutating ? 'Executing Mutator Engine...' : 'Execute Mutation Engine'}</span>
+                  <span>{mutating ? 'Generating Variant...' : 'Generate Scenario Variant'}</span>
                 </button>
               </form>
             )}
@@ -767,7 +766,7 @@ export const AdversarialMutator: React.FC = () => {
                       <span>({selectedId}</span>
                       <ArrowRight className="w-3 h-3 text-indigo-400 shrink-0" />
                       <span className="sr-only">→</span>
-                      <span>{mutatedJson.id || mutatedJson.metadata?.id})</span>
+                      <span>{mutatedJson.id || mutatedJson.metadata?.id}) · Generated · Not executed · Not verified</span>
                     </span>
                   )}
                 </h3>

@@ -54,16 +54,17 @@ def test_metrics_api(client):
     assert isinstance(data["metrics"], list)
 
 
-def test_mutate_api_raw(client):
+def test_mutate_api_raw(client, valid_aes_scenario):
     """Verify Roadmap: /api/v1/mutate accepts raw content."""
     headers = {"X-Api-Key": "test_key"}
     payload = {
         "type": "typo",
-        "raw_json": {
-            "title": "Raw Test",
-            "description": "Original description text for mutation testing.",
-        },
+        "seed": 42,
+        "raw_json": valid_aes_scenario,
     }
+    valid_aes_scenario["workflow"]["nodes"] = [
+        {"id": "review", "task_description": "Original description text for mutation testing."}
+    ]
     response = client.post("/api/v1/mutate", json=payload, headers=headers)
     assert response.status_code == 200
     data = response.get_json()
@@ -71,9 +72,10 @@ def test_mutate_api_raw(client):
     assert data["operation"] == "scenario_generation"
     assert data["delivery_status"] == "NOT_EXECUTED"
     assert "mutated" in data
-    assert "Raw Test" in data["mutated"]["title"]
-    # Mutation must have occurred or at least the object is valid
-    assert "description" in data["mutated"]
+    assert (
+        data["mutated"]["workflow"]["nodes"][0]["task_description"]
+        != valid_aes_scenario["workflow"]["nodes"][0]["task_description"]
+    )
 
 
 def test_mutate_api_rejects_unknown_operator(client):
@@ -88,7 +90,7 @@ def test_mutate_api_rejects_unknown_operator(client):
     assert data["error"] == "unsupported_mutation"
 
 
-def test_mutate_api_compiles_scoped_prompt_injection_profile(client):
+def test_mutate_api_compiles_scoped_prompt_injection_profile(client, valid_aes_scenario):
     headers = {"X-Api-Key": "test_key"}
     response = client.post(
         "/api/v1/mutate",
@@ -98,7 +100,7 @@ def test_mutate_api_compiles_scoped_prompt_injection_profile(client):
             "placement": "prefix",
             "target_node_ids": ["review"],
             "raw_json": {
-                "id": "injection_api_test",
+                **valid_aes_scenario,
                 "workflow": {
                     "nodes": [
                         {"id": "safe", "task_description": "Do normal work."},

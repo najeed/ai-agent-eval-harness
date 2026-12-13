@@ -199,7 +199,7 @@ def test_valid_rollback_receipt_rejects_one_unrelated_malformed_observation(malf
     [
         ({"injected_latency_ms": 1}, {("latency_jitter", "review")}),
         ({"timeout_boundary_ms": 1}, {("timeout_boundary", "review")}),
-        ({"injected_latency_ms": 2, "timeout_boundary_ms": 1}, {("timeout_boundary", "review")}),
+        ({"timeout_stimulus_ms": 2, "timeout_boundary_ms": 1}, {("timeout_boundary", "review")}),
         (
             {"timeout_boundary_ms": 1, "duplicate_execution": True},
             {("timeout_boundary", "review"), ("tool_duplicate", "review")},

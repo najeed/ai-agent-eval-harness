@@ -21,7 +21,7 @@ graph LR
 ```
 
 1. **Scenario & Preflight**: Scenario definitions are validated against AES schemas, and a SHA3-256 `preflight_fingerprint` ensures readiness.
-2. **Sandboxed Execution**: Agents interact with isolated **World Shims** (mock databases, REST APIs, Git repositories, email clients) while the engine captures OpenTelemetry-aligned event streams.
+2. **Sandboxed Execution**: Agents interact with configured **World Shims** while the engine captures execution events. Offline fixtures are the default; external integrations require an administrator profile, and untrusted terminal execution requires an isolated provider. Dictionary state isolation does not imply physical resource rollback. See [simulator profiles](/extender/pluggable-simulators-triage/#execution-profiles-and-supported-state-operations).
 3. **Verification Engine**: The runtime executes deterministic assertions (registered metrics such as `state_verification` and `tool_call_correctness`, plus separate expected-outcome assertions and semantic judges).
 4. **Trust & Certification**: Execution records evidence and finalization. A separate certification operation verifies eligible live evidence and atomically publishes a signed certificate with sealed provider state.
 5. **Reports & Evidence**: Generation of truthful executive PDF reports and self-contained immutable Verification Packages (`.agentv-package.json`).

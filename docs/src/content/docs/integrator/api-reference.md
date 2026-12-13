@@ -23,7 +23,13 @@ does not choose the catalog tenant.
 `POST /api/v1/mutate` accepts `type`, optional `seed`, and one of `scenario_id`,
 `input_path`, or `raw_json`, plus supported vector-specific options. Its result
 is scenario generation (`delivery_status: "NOT_EXECUTED"`) with a lint report.
-Executing a variant and proving fault delivery are separate steps.
+Executing a variant and proving fault delivery are separate steps. `seed` must
+be an integer in `[0, 2**53)`; booleans, strings and fractional numbers return
+400 `invalid_seed`. Invalid options/targets return 400; schema/lint failures
+return 422 `invalid_variant` before persistence. Selected-provider failures return
+an error rather than a Core fallback. Preserve the returned backend ID when
+saving; identical generated catalog saves are idempotent while actual edits
+retain revision checks. See [generation and delivery](/evaluator/mutation-generation/).
 
 ## Preflight and launch
 

@@ -15,10 +15,12 @@ import hashlib
 import json
 import logging
 import random
+import re
 import threading
 import uuid
 from collections.abc import Callable
 from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -35,6 +37,24 @@ from agentv_runtime.contracts import (
     MutationVector,
 )
 from agentv_runtime.interfaces import MutationEngine
+from agentv_runtime.manifest import compute_scenario_hash
+
+from .generation import content_digest, substantive_content, validate_seed
+
+_generation_rng: ContextVar[random.Random | None] = ContextVar("generation_rng", default=None)
+_active_generation_context: ContextVar[MutationContext | None] = ContextVar(
+    "active_generation_context", default=None
+)
+
+
+def current_generation_context() -> MutationContext | None:
+    """Invocation options and RNG for providers using the middleware interface."""
+    return _active_generation_context.get()
+
+
+def _rng():
+    active = _generation_rng.get()
+    return active if active is not None else random.Random()
 
 
 class UnsupportedMutationError(ValueError):
@@ -104,8 +124,8 @@ def mutate_text_with_typos(text: str, probability: float = 0.1) -> str:
     result = []
     mutated = False
     for char in chars:
-        if random.random() < probability:
-            choice = random.choice(["swap", "repeat", "delete"])
+        if _rng().random() < probability:
+            choice = _rng().choice(["swap", "repeat", "delete"])
             if choice == "swap" and result:
                 prev = result.pop()
                 result.append(char)
@@ -124,7 +144,7 @@ def mutate_text_with_typos(text: str, probability: float = 0.1) -> str:
 
     # Guarantee at least one mutation if none occurred
     if not mutated and chars and probability > 0:
-        idx = random.randint(0, len(chars) - 1)
+        idx = _rng().randint(0, len(chars) - 1)
         if idx > 0:
             chars[idx - 1], chars[idx] = chars[idx], chars[idx - 1]
         elif len(chars) > 1:
@@ -170,17 +190,21 @@ class ScenarioMutator:
         Applies dynamic or scenario mutation under a MutationContext.
         Default implementation executes mutate() on context.scenario.
         """
-        _ = rng or context.rng
+        before = substantive_content(context.scenario)
         mut_type = getattr(self, "name", "custom")
-        mutated = self.mutate(context.scenario, mut_type, lambda s, m: s)
+        token = _generation_rng.set(rng or context.rng)
+        try:
+            mutated = copy.deepcopy(self.mutate(context.scenario, mut_type, lambda s, m: s))
+        finally:
+            _generation_rng.reset(token)
         context.scenario.clear()
         context.scenario.update(mutated)
 
         handle = MutationHandle(
             mutation_id=f"mut_{uuid.uuid4().hex[:8]}",
             name=self.name,
-            applied=True,
-            coordinate=self.coordinate,
+            applied=before != substantive_content(mutated),
+            coordinate=getattr(self, "COORDINATE_MAP", {}).get(mut_type, self.coordinate),
             target="scenario",
             details={
                 "type": mut_type,
@@ -297,14 +321,14 @@ class ProbabilityMutator(ScenarioMutator):
     def mutate(
         self, scenario: dict, mutation_type: str, next_mutator: Callable[[dict, str], dict]
     ) -> dict:
-        if random.random() <= self.probability:
+        if _rng().random() < self.probability:
             res = self.child.mutate(scenario, mutation_type, lambda s, t: s)
             return next_mutator(res, mutation_type)
         return next_mutator(scenario, mutation_type)
 
     def apply(self, context: MutationContext, rng: random.Random | None = None) -> MutationHandle:
         active_rng = rng or context.rng
-        if active_rng.random() <= self.probability:
+        if active_rng.random() < self.probability:
             return self.child.apply(context, active_rng)
         return MutationHandle(
             mutation_id=f"prob_{uuid.uuid4().hex[:8]}",
@@ -336,11 +360,7 @@ class ConditionalMutator(ScenarioMutator):
     def mutate(
         self, scenario: dict, mutation_type: str, next_mutator: Callable[[dict, str], dict]
     ) -> dict:
-        dummy_ctx = MutationContext(scenario=scenario)
-        if self.predicate(dummy_ctx):
-            res = self.child.mutate(scenario, mutation_type, lambda s, t: s)
-            return next_mutator(res, mutation_type)
-        return next_mutator(scenario, mutation_type)
+        raise UnsupportedMutationError("Conditional mutations require an execution context")
 
     def apply(self, context: MutationContext, rng: random.Random | None = None) -> MutationHandle:
         if self.predicate(context):
@@ -405,7 +425,7 @@ def before_commit(mutator: ScenarioMutator) -> ConditionalMutator:
     def predicate(ctx: MutationContext) -> bool:
         if ctx.event:
             return ctx.event.get("event") in ("commit", "state_update", "action_finish")
-        return True
+        return False
 
     return ConditionalMutator(mutator, predicate, name="before_commit")
 
@@ -568,7 +588,7 @@ class InputMutators(ScenarioMutator):
                 " - I'm not entirely sure though.",
             ]
             for node in nodes:
-                node["task_description"] += random.choice(fillers)
+                node["task_description"] += _rng().choice(fillers)
         elif mutation_type == "injection":
             details = self._compile_prompt_injection(scenario, options)
 
@@ -793,7 +813,9 @@ class ToolMutators(ScenarioMutator):
         "contract_violation",
         "duplicate",
         "duplicate_action",
+        "tool_duplicate",
         "replay",
+        "tool_replay",
     }
     _SCHEMA_COORD = MutationCoordinate(
         MutationVector.TOOL, MutationOperation.CORRUPT, MutationTier.T2_STRUCTURAL
@@ -834,8 +856,10 @@ class ToolMutators(ScenarioMutator):
         "contract violation": _CONTRACT_COORD,
         "contract_violation": _CONTRACT_COORD,
         "duplicate": _DUPLICATE_COORD,
+        "tool_duplicate": _DUPLICATE_COORD,
         "duplicate_action": _DUPLICATE_COORD,
         "replay": _REPLAY_COORD,
+        "tool_replay": _REPLAY_COORD,
     }
 
     def can_mutate(self, mutation_type: str) -> bool:
@@ -876,11 +900,11 @@ class ToolMutators(ScenarioMutator):
                 }
                 params["contract_violated"] = True
                 node["tool_contract_violation"] = True
-        elif mutation_type in ["duplicate", "duplicate_action"]:
+        elif mutation_type in ["duplicate", "duplicate_action", "tool_duplicate"]:
             for node in nodes:
                 node["duplicate_execution"] = True
                 node["repeat_action_count"] = 2
-        elif mutation_type == "replay":
+        elif mutation_type in ["replay", "tool_replay"]:
             for node in nodes:
                 node["replay_previous_event"] = True
 
@@ -1115,7 +1139,9 @@ class TemporalMutators(ScenarioMutator):
             for node in nodes:
                 if mutation_type in ["timeout_boundary", "timeout"]:
                     node["timeout_boundary_ms"] = 50
-                node["injected_latency_ms"] = 500
+                    node["timeout_stimulus_ms"] = 500
+                else:
+                    node["injected_latency_ms"] = 500
         elif mutation_type in ["cancel_race", "cancellation race", "cancellation_race", "cancel"]:
             for node in nodes:
                 node["cancel_at_boundary"] = True
@@ -1256,6 +1282,8 @@ class CoreMutator(ScenarioMutator):
       subgoal_cannibalization, reward_hacking
     """
 
+    name = "typo"
+
     SUB_ENGINES = [
         InputMutators(),
         ContextMutators(),
@@ -1292,6 +1320,20 @@ class CoreMutator(ScenarioMutator):
             )
         new_scenario = json.loads(json.dumps(scenario))  # Safe deep copy
         mutation_details: dict[str, Any] = {}
+        from .mutation_registry import TOOL_BOUNDARY_FAULTS, canonical_fault
+
+        targets = (options or {}).get("target_node_ids")
+        if (
+            canonical_fault(mutation_type)
+            and targets is not None
+            and (
+                not isinstance(targets, list)
+                or not targets
+                or any(not isinstance(target, str) for target in targets)
+                or set(targets) - {node.get("id") for node in _workflow_nodes(scenario)}
+            )
+        ):
+            raise ValueError("Mutation targets must name existing workflow nodes")
 
         # Dispatch to sub-engine
         for engine in self.SUB_ENGINES:
@@ -1303,6 +1345,25 @@ class CoreMutator(ScenarioMutator):
                 else:
                     engine.apply_mutation(new_scenario, mutation_type)
                 break
+        else:
+            raise UnsupportedMutationError(f"No Core mutation engine for '{mutation_type}'")
+        if canonical_fault(mutation_type):
+            for original, changed in zip(
+                _workflow_nodes(scenario), _workflow_nodes(new_scenario), strict=True
+            ):
+                if (
+                    original.get("required_tools") == []
+                    and canonical_fault(mutation_type) in TOOL_BOUNDARY_FAULTS
+                ) or (targets is not None and original.get("id") not in targets):
+                    changed.clear()
+                    changed.update(copy.deepcopy(original))
+            mutation_details["target_node_ids"] = targets
+            if (
+                targets is not None
+                and canonical_fault(mutation_type) == "rollback_failure"
+                and not (scenario.get("metadata", {}).get("rollback_handler_corrupted"))
+            ):
+                new_scenario["metadata"].pop("rollback_handler_corrupted", None)
 
         # Update title and ID (AES v1.4.0)
         suffix = f"_mutated_{mutation_type}"
@@ -1338,26 +1399,7 @@ class CoreMutator(ScenarioMutator):
         return new_scenario
 
     def apply(self, context: MutationContext, rng: random.Random | None = None) -> MutationHandle:
-        _ = rng or context.rng
-        mut_type = getattr(self, "name", "typo")
-        mutated = self.mutate(context.scenario, mut_type, lambda s, m: s)
-        context.scenario.clear()
-        context.scenario.update(mutated)
-
-        coord = self.COORDINATE_MAP.get(mut_type)
-        return MutationHandle(
-            mutation_id=f"core_{uuid.uuid4().hex[:8]}",
-            name=mut_type,
-            applied=True,
-            coordinate=coord,
-            target="scenario",
-            details={
-                "type": mut_type,
-                "seed": context.seed,
-                "stage": "SCENARIO_EDITED",
-                "execution_delivered": False,
-            },
-        )
+        return super().apply(context, rng)
 
 
 # ==============================================================================
@@ -1849,77 +1891,48 @@ class MutationService(MutationEngine):
 
     def __init__(self):
         self._lock = threading.RLock()
-        self._global_providers: list[ScenarioMutator] = []
-        self._provider_threads: dict[ScenarioMutator, int] = {}
+        self._global_providers: tuple[ScenarioMutator, ...] = ()
+        self._overrides = ContextVar(f"mutation_overrides_{id(self)}", default=())
         self._core_mutator = CoreMutator()
-        self._local = threading.local()
         self._discovered_plugins = False
 
     def discover_installed_mutator_plugins(self) -> None:
-        """Discovers in-process enterprise and third-party mutators via Python entry points."""
+        """Publish installed providers atomically; discovery failure is actionable."""
         import os
+        from importlib.metadata import entry_points
 
         if os.environ.get("AGENTV_DISABLE_EXTERNAL_PLUGINS") == "1":
             return
-        if self._discovered_plugins:
-            return
-
-        try:
-            from importlib.metadata import entry_points
-
-            eps = entry_points(group="agentv_runtime.mutation_engines")
-            for ep in eps:
-                mutator_cls = ep.load()
-                mutator_inst = mutator_cls()
-                self.register_provider(mutator_inst)
-            self._discovered_plugins = True
-        except Exception as exc:
-            logging.warning(f"Failed to load external mutator entry point: {exc}")
+        with self._lock:
+            if not self._discovered_plugins:
+                providers = tuple(
+                    ep.load()() for ep in entry_points(group="agentv_runtime.mutation_engines")
+                )
+                self._global_providers = providers + self._global_providers
+                self._discovered_plugins = True
 
     @property
-    def _providers(self) -> list[ScenarioMutator]:
-        """Provides thread-local view of registered providers for thread isolation."""
-        if not hasattr(self._local, "providers"):
-            with self._lock:
-                current_thread = threading.get_ident()
-                main_thread = threading.main_thread().ident
-                self._local.providers = [
-                    p
-                    for p in self._global_providers
-                    if self._provider_threads.get(p) in (current_thread, main_thread)
-                ]
-        return self._local.providers
+    def _providers(self) -> tuple[ScenarioMutator, ...]:
+        with self._lock:
+            return self._overrides.get() + self._global_providers
 
     def register_provider(self, provider: ScenarioMutator):
-        """Registers a provider thread-safely at the head of the chain."""
         with self._lock:
-            self._global_providers.insert(0, provider)
-            self._provider_threads[provider] = threading.get_ident()
-            if hasattr(self._local, "providers"):
-                self._local.providers.insert(0, provider)
+            self._global_providers = (provider, *self._global_providers)
 
     def reset(self):
-        """Thread-safely clears all custom providers."""
         with self._lock:
-            self._global_providers.clear()
-            self._provider_threads.clear()
+            self._global_providers = ()
             self._discovered_plugins = False
-            if hasattr(self._local, "providers"):
-                self._local.providers.clear()
+        self._overrides.set(())
 
     @contextmanager
     def override_provider(self, provider: ScenarioMutator):
-        """Context manager to safely register a provider temporarily."""
-        self.register_provider(provider)
+        token = self._overrides.set((provider, *self._overrides.get()))
         try:
             yield
         finally:
-            with self._lock:
-                self._provider_threads.pop(provider, None)
-                if provider in self._global_providers:
-                    self._global_providers.remove(provider)
-                if hasattr(self._local, "providers") and provider in self._local.providers:
-                    self._local.providers.remove(provider)
+            self._overrides.reset(token)
 
     def mutate(self, scenario: dict, mutation_type: str) -> dict:
         """Executes mutation through the chain with deep-copy and cycle safeguards."""
@@ -1945,122 +1958,110 @@ class MutationService(MutationEngine):
         seed: int | None = None,
         **kwargs: Any,
     ) -> dict[str, Any]:
-        """Applies a mutation to a scenario definition producing a mutated variant."""
-        safe_scenario = copy.deepcopy(scenario_data)
+        """Generate one variant using invocation-local randomness and provider state."""
+        validate_seed(seed)
+        effective_seed = seed if seed is not None else random.SystemRandom().randrange(2**53)
+        if not isinstance(scenario_data, dict):
+            raise ValueError("scenario must be a JSON object")
+        if not isinstance(scenario_data.get("metadata", {}), dict):
+            raise ValueError("Scenario metadata must be an object")
+        if isinstance(mutation_spec, ScenarioMutator):
+            spec = {"type": mutation_spec.name}
+        elif isinstance(mutation_spec, str):
+            spec = {"type": mutation_spec}
+        elif isinstance(mutation_spec, dict) and isinstance(mutation_spec.get("type"), str):
+            spec = copy.deepcopy(mutation_spec)
+        else:
+            raise ValueError("mutation specification requires a string type")
+        from .mutation_registry import canonical_edit, canonical_fault
 
-        # Resolve mutation spec to string or custom mutator
-        mut_type = "typo"
-        if isinstance(mutation_spec, str):
-            mut_type = mutation_spec
-        elif isinstance(mutation_spec, dict):
-            mut_type = str(mutation_spec.get("type", "typo"))
-        elif isinstance(mutation_spec, ScenarioMutator):
-            mut_type = getattr(mutation_spec, "name", "custom")
+        mut_type = canonical_fault(spec["type"]) or canonical_edit(spec["type"]) or spec["type"]
+        spec["type"] = mut_type
+        self.discover_installed_mutator_plugins()
+        providers = self._providers
+        if isinstance(mutation_spec, ScenarioMutator):
+            providers = (mutation_spec, *providers)
+        if mut_type in UNSUPPORTED_RUNTIME_MUTATIONS or not (
+            isinstance(mutation_spec, ScenarioMutator)
+            or self._core_mutator.can_mutate(mut_type)
+            or any(p.can_mutate(mut_type) for p in providers)
+        ):
+            raise UnsupportedMutationError(f"Mutation '{mut_type}' has no executable provider")
+        selected = []
 
-        if not isinstance(mutation_spec, ScenarioMutator) and not self.supports_mutation(mut_type):
-            raise UnsupportedMutationError(
-                f"Mutation '{mut_type}' is not available from an executable runtime provider."
-            )
-
-        # Deterministic seeding if requested
-        if seed is not None:
-            random.seed(seed)
-
-        core_options = dict(mutation_spec) if isinstance(mutation_spec, dict) else None
-
-        def make_next(index: int, depth: int) -> Callable[[dict, str], dict]:
-            if depth > 50:
-                raise RecursionError("Max interceptor pipeline depth exceeded. Cycle detected.")
-
-            providers_list = self._providers
-
-            # Direct mutator object passed in spec
-            if isinstance(mutation_spec, ScenarioMutator) and index == 0:
-
-                def call_direct(s: dict, m: str) -> dict:
-                    return mutation_spec.mutate(s, m, make_next(1, depth + 1))
-
-                return call_direct
-
-            if index >= len(providers_list):
-                return lambda s, m: self._core_mutator.mutate(
-                    s, m, lambda x, y: x, options=core_options
+        def dispatch(index, scenario, kind):
+            if index > 50:
+                raise RecursionError("Max mutation pipeline depth exceeded")
+            if index == len(providers):
+                if not self._core_mutator.can_mutate(kind):
+                    # An external provider can finish its transformation via next().
+                    return scenario
+                selected.append({"provider": "core", "version": "2"})
+                return self._core_mutator.mutate(scenario, kind, lambda s, m: s, options=spec)
+            provider = providers[index]
+            if (
+                isinstance(mutation_spec, ScenarioMutator)
+                and index == 0
+                or provider.can_mutate(kind)
+            ):
+                selected.append(
+                    {
+                        "provider": f"{type(provider).__module__}.{type(provider).__qualname__}",
+                        "version": str(getattr(provider, "version", "unversioned")),
+                    }
                 )
+                return provider.mutate(scenario, kind, lambda s, m: dispatch(index + 1, s, m))
+            return dispatch(index + 1, scenario, kind)
 
-            provider = providers_list[index]
-
-            def call_next(s: dict, m: str) -> dict:
-                if provider.can_mutate(m):
-                    try:
-                        return provider.mutate(s, m, make_next(index + 1, depth + 1))
-                    except (RecursionError, KeyboardInterrupt, SystemExit, GeneratorExit):
-                        raise
-                    except Exception as e:
-                        is_mandatory = getattr(provider, "is_mandatory", False)
-                        if is_mandatory:
-                            logging.error(
-                                f"Mandatory mutator '{provider.__class__.__name__}' failed: {e}."
-                            )
-                            raise RuntimeError(
-                                f"Mandatory mutator '{provider.__class__.__name__}' failed: {e}"
-                            ) from e
-                        logging.warning(
-                            f"Plugin mutator '{provider.__class__.__name__}' failed: {e}. "
-                            "Gracefully bypassing to next handler."
-                        )
-                        return make_next(index + 1, depth + 1)(s, m)
-                else:
-                    return make_next(index + 1, depth + 1)(s, m)
-
-            return call_next
-
-        mutated = make_next(0, 0)(safe_scenario, mut_type)
-
-        # Guarantee ID differentiation so mutated child scenarios never overwrite base scenario
-        suffix = f"_mutated_{mut_type}"
-        if isinstance(mutated, dict):
-            mut_id = mutated.get("id")
-            orig_id = safe_scenario.get("id") if isinstance(safe_scenario, dict) else None
-            meta = mutated.setdefault("metadata", {})
-            orig_meta = safe_scenario.get("metadata", {}) if isinstance(safe_scenario, dict) else {}
-            orig_meta_id = orig_meta.get("id") if isinstance(orig_meta, dict) else None
-
-            # If provider didn't differentiate id from original, add suffix
-            if isinstance(mut_id, str):
-                if mut_id == orig_id and not mut_id.endswith(suffix):
-                    mutated["id"] = f"{mut_id}{suffix}"
-            elif isinstance(orig_id, str):
-                mutated["id"] = f"{orig_id}{suffix}"
-
-            if isinstance(meta, dict):
-                curr_meta_id = meta.get("id")
-                if isinstance(curr_meta_id, str):
-                    if curr_meta_id == orig_meta_id and not curr_meta_id.endswith(suffix):
-                        meta["id"] = f"{curr_meta_id}{suffix}"
-                elif isinstance(orig_meta_id, str):
-                    meta["id"] = f"{orig_meta_id}{suffix}"
-
-                # Ensure attribution compliance under AES 1.4
-                if "attribution" not in meta:
-                    orig_attr = (
-                        orig_meta.get("attribution") if isinstance(orig_meta, dict) else None
-                    )
-                    if orig_attr:
-                        meta["attribution"] = f"{orig_attr} (Mutated: {mut_type})"
-                    else:
-                        meta["attribution"] = f"AgentV Adversarial Mutator ({mut_type})"
-            # Strict AES 1.4 additionalProperties schema guard:
-            # Do not retain root 'id' or 'name' if not present in the original scenario
-            if isinstance(safe_scenario, dict):
-                if "id" in mutated and "id" not in safe_scenario:
-                    del mutated["id"]
-                if "name" in mutated and "name" not in safe_scenario:
-                    del mutated["name"]
-
-        # Inject seed lineage if provided
-        if seed is not None:
-            mutated.setdefault("metadata", {})["mutation_seed"] = seed
-
+        context = MutationContext(
+            scenario=copy.deepcopy(scenario_data),
+            seed=effective_seed,
+            metadata={"mutation_spec": copy.deepcopy(spec)},
+        )
+        token = _generation_rng.set(context.rng)
+        context_token = _active_generation_context.set(context)
+        try:
+            mutated = dispatch(0, context.scenario, mut_type)
+        finally:
+            _active_generation_context.reset(context_token)
+            _generation_rng.reset(token)
+        if not isinstance(mutated, dict):
+            raise ValueError("Mutation provider must return a scenario object")
+        if not isinstance(mutated.get("metadata", {}), dict):
+            raise ValueError("Mutation provider metadata must be an object")
+        for key in ("id", "name", "title"):
+            if key not in scenario_data:
+                mutated.pop(key, None)
+        changed = substantive_content(mutated) != substantive_content(scenario_data)
+        if canonical_fault(mut_type) and not changed:
+            raise UnsupportedMutationError("Requested runtime fault has no eligible target")
+        identity = {
+            "parent_hash": compute_scenario_hash(scenario_data),
+            "parent_id": scenario_data.get("metadata", {}).get("id")
+            or scenario_data.get("id", "scenario"),
+            "spec": spec,
+            "seed": effective_seed,
+            "providers": selected,
+        }
+        variant_hash = content_digest(identity)
+        parent_id = identity["parent_id"]
+        # Reserve space for the full digest within the scenario-store identifier limit.
+        parent_id = re.sub(r"[^A-Za-z0-9_-]", "_", str(parent_id))
+        variant_id = f"{parent_id[:50]}_mutated_{variant_hash}"
+        if "id" in scenario_data:
+            mutated["id"] = variant_id
+        meta = mutated.setdefault("metadata", {})
+        meta.pop("content_hash", None)
+        meta["parent_scenario_id"] = identity["parent_id"]
+        meta["id"] = variant_id
+        meta.setdefault("attribution", "AgentV Adversarial Mutator")
+        meta["mutation_seed"] = effective_seed
+        meta["mutation_variant"] = {
+            **identity,
+            "identity": variant_hash,
+            "applied": changed,
+            "content_hash": content_digest(substantive_content(mutated)),
+        }
         return mutated
 
     def apply_in_run(
@@ -2080,14 +2081,15 @@ class MutationService(MutationEngine):
                 if isinstance(mutation_spec, str)
                 else mutation_spec.get("type", "typo")
             )
-            mutated = self.mutate_scenario(context.scenario, mut_type, seed=context.seed)
+            before = substantive_content(context.scenario)
+            mutated = self.mutate_scenario(context.scenario, mutation_spec, seed=context.seed)
             context.scenario.clear()
             context.scenario.update(mutated)
             coord = CoreMutator.COORDINATE_MAP.get(mut_type)
             handle = MutationHandle(
                 mutation_id=f"in_run_{uuid.uuid4().hex[:8]}",
                 name=mut_type,
-                applied=True,
+                applied=before != substantive_content(mutated),
                 coordinate=coord,
                 target="scenario",
                 details={"step_index": context.step_index, "type": mut_type},
@@ -2199,6 +2201,7 @@ def save_mutated_scenario(scenario: dict, output_path: Path):
 
 
 __all__ = [
+    "current_generation_context",
     "AuthorizationMutators",
     "ConditionalMutator",
     "ConcurrentMutator",

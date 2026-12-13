@@ -32,7 +32,7 @@ The engine is built on a decoupled, event-driven architecture to support enterpr
 4.  **ToolSandbox**: Managed execution environment with workspace lifecycle management.
 5.  **VerificationService (`verifier.py`)**: Manages `TraceVerificationInterceptor` chains for trace signing and validation.
 6.  **ToolSandboxService (`tool_sandbox.py`)**: Context-isolated registry for `ToolSandboxInterceptor` execution filters.
-7.  **MutationService (`mutator.py`)**: Manages `ScenarioMutator` chains for adversarial scenario variant generation.
+7.  **MutationService (`mutator.py`)**: Manages provider snapshots, invocation-local RNG, complete mutation specifications and canonical variant identity. Shared registration and scoped overrides have different ownership; see [mutation providers](/extender/mutation-providers/).
 
 ### Immutability & Context Safety
 *   `EvaluationContext` and `TurnContext` are **frozen** dataclasses. Interceptors must use `dataclasses.replace` to propagate state changes.
@@ -116,7 +116,12 @@ The core engine evaluates metrics using dynamic dispatch. It inspects your metri
 
 ## 🛡️ Sandbox & Workspace Lifecycle
 
-The `ToolSandbox` ensures that each evaluation run has a clean, isolated environment.
+The `ToolSandbox` owns per-run workspace and logical state. This does not provide
+OS containment: the default subprocess provider requires explicit trusted-host
+opt-in, while other terminal profiles require an isolated provider. `setup()`
+performs preflight and fails on required simulator errors. Physical simulators
+reject checkpoint/fork/replay; dictionary simulators can branch. See
+[execution profiles](/extender/pluggable-simulators-triage/#execution-profiles-and-supported-state-operations).
 - **`setup()`**: Creates `workspace/<run_id>` by default.
 - **`teardown()`**: Deletes the workspace only when `cleanup_workspace` is explicitly true (metadata override or root field).
 

@@ -393,11 +393,11 @@ def test_resume_application_dispatch_preserves_receipt_without_ambient_calls(
         assert len(seen) == before
 
 
-def test_mutate_scenario_raw(client):
-    with patch("eval_runner.mutations.mutator.mutate_scenario", return_value={"mutated": True}):
+def test_mutate_scenario_raw(client, valid_aes_scenario):
+    with patch("eval_runner.mutations.mutator.mutate_scenario", return_value=valid_aes_scenario):
         res = client.post("/api/v1/mutate", json={"raw_json": {"id": "s1"}, "type": "typo"})
         assert res.status_code == 200
-        assert res.get_json()["mutated"]["mutated"] is True
+        assert res.get_json()["mutated"] == valid_aes_scenario
 
 
 def test_spec_to_eval_markdown(client):
@@ -442,7 +442,7 @@ def test_mutate_scenario_exception(client):
         "eval_runner.mutations.mutator.mutate_scenario", side_effect=ValueError("Invalid Type")
     ):
         res = client.post("/api/v1/mutate", json={"raw_json": {"id": "s1"}, "type": "ghost"})
-        assert res.status_code == 500
+        assert res.status_code == 400
         assert "Invalid Type" in res.get_json()["message"]
 
 
@@ -494,13 +494,13 @@ def test_mutate_scenario_missing_path(client):
     assert "Missing input_path" in res.get_json()["error"]
 
 
-def test_mutate_scenario_save_output(client, console_jail):
+def test_mutate_scenario_save_output(client, console_jail, valid_aes_scenario):
     """Verify that mutation results can be saved to a file."""
     scen_path = console_jail["root"] / "to_mutate.json"
     scen_path.write_text('{"id": "orig"}')
     out_path = console_jail["root"] / "mutated.json"
 
-    with patch("eval_runner.mutations.mutator.mutate_scenario", return_value={"id": "mutated"}):
+    with patch("eval_runner.mutations.mutator.mutate_scenario", return_value=valid_aes_scenario):
         res = client.post(
             "/api/v1/mutate",
             json={"input_path": str(scen_path), "output_path": str(out_path), "type": "typo"},
@@ -623,7 +623,7 @@ def test_scenarios_taxonomy_and_refresh_error(client):
         assert res_refresh.status_code == 500
 
 
-def test_scenarios_mutate_endpoints(client, console_jail):
+def test_scenarios_mutate_endpoints(client, console_jail, valid_aes_scenario):
     """Verify /v1/mutate endpoint edge cases."""
     # 1. Missing fields
     res = client.post("/api/v1/mutate", json={})
@@ -643,7 +643,7 @@ def test_scenarios_mutate_endpoints(client, console_jail):
     # 4. Mutate with raw JSON success
     res = client.post(
         "/api/v1/mutate",
-        json={"raw_json": {"id": "test_mutate", "title": "Test"}, "type": "typo"},
+        json={"raw_json": valid_aes_scenario, "type": "typo"},
     )
     assert res.status_code == 200
     assert res.get_json()["status"] == "success"

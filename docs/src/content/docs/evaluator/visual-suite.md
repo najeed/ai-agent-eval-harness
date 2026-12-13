@@ -124,13 +124,16 @@ The **Scenario Composer** (`/scenarios/compose` or `/editor`) offers dual-mode s
 The **Adversarial Mutator** provides an interactive visual studio for generating and inspecting adversarial stress-tests from the installed mutation catalog:
 
 - **Dynamic Mutation Catalog Discovery**:
-  - Queries the backend at `GET /api/v1/mutations` to populate executable mutator descriptors with provider-declared vector and delivery capabilities. The formal vocabulary has 14 vectors; `time` is the coordinate name, and vocabulary membership does not guarantee execution support.
+  - Queries the backend at `GET /api/v1/mutations` to populate installed mutator descriptors with provider-declared vector and delivery capabilities. The formal vocabulary has 14 vectors; `time` is the coordinate name, and vocabulary membership does not guarantee execution support.
   - If the endpoint is unreachable, displays an explicit fail-closed error banner rather than a silent hardcoded fallback.
 - **In-Memory Scenario Linter Integration**:
   - Chains `ScenarioLinter.lint_dict` and renders a real-time **Lint Tier & Health Assessment** banner above the Monaco Diff Viewer.
   - Displays the scenario tier, score (0–100), and schema errors or warnings. Tiers are `GOLD` at ≥90, `SILVER` at ≥70, `BRONZE` at ≥50, and `UNRANKED` below 50; registry input returns `REGISTRY`. A tier alone does not reject execution.
 - **Deterministic Mutant Lineage**:
-  - Computes canonical derived IDs (`${base_id}_mutated_${mutation_type}`) bound into `metadata.name` and parent scenario references.
+  - Preserves the backend-derived `metadata.id`, which commits to baseline identity, normalized options, effective seed and provider versions. The UI does not append its own suffix.
+  - Validates a nonnegative safe-integer seed without permissive parsing; the generated result remains **Not executed** and **Not verified**.
+  - Blocks invalid generation before save; schema/lint failures are errors, and selected-provider failures cannot produce a successful result.
+  - Identical catalog saves are idempotent; actual edits retain revision-conflict checks. See [generation and delivery](/evaluator/mutation-generation/).
   - Automatically navigates to `/scenarios?q=${targetId}` upon saving to verify catalog placement.
 
 ---
@@ -155,7 +158,7 @@ graph TD
    - Any modification to input fields automatically invalidates stale preflight checks, triggering immediate background re-validation.
 
 2. **Dual-Tier Readiness Gates**:
-   - **Executable Gate**: Confirms that the target endpoint is reachable, required world shims are available, and the scenario workflow is structurally complete.
+   - **Executable Gate**: Checks the target configuration and scenario structure. Sandbox preflight rejects required shim initialization/configuration failures, unsupported profiles and simulator commit faults; it provisions database resources. Registered shim counts do not prove lazy external services are reachable.
    - **Verifiable Gate**: Confirms that cryptographic signing keys are active (`IdentityService`), policy references are satisfied, and zero security warnings exist.
 
 3. **Frontier Model Targets (2026 Baselines)**:

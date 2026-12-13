@@ -712,3 +712,15 @@ def append_authoritative_finalization(
     )
     with open(trace_file, "a", encoding="utf-8") as f:
         f.write(fin_line + "\n")
+
+
+@pytest.fixture
+def valid_aes_scenario():
+    """A schema-valid baseline for authoring and mutation surface tests."""
+    return {
+        "aes_version": 1.4,
+        "industry": "generic",
+        "evaluation": {},
+        "metadata": {"id": "baseline", "name": "Baseline", "compliance_level": "Standard"},
+        "workflow": {"nodes": [], "edges": []},
+    }

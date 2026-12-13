@@ -80,7 +80,9 @@ graph TD
    - **OTel Bridge**: Maps engine lifecycle events (`RUN_START`, `TOOL_CALL`, `TURN_END`, `RUN_END`) into W3C-compliant OpenTelemetry spans.
 
 4. **Simulation & Sandbox Layer (`eval_runner/tool_sandbox.py`, `eval_runner/simulators.py`)**:
-   - VFS-aware sandboxing with deterministic state diffing.
+   - Common schema/policy/cancellation/authorization checks before simulator dispatch; at-most-once middleware and valid bounded observations.
+   - Administrator-owned offline/live/trusted-host profiles; the default subprocess provider has no OS containment.
+   - Dictionary state branching; physical database/Git/browser/terminal checkpoint/fork/replay rejected.
    - 20+ built-in world shims (`git`, `database`, `api`, `slack`, `terminal`, `cloud`, `crm`, `erp`, `stripe`).
    - Context-bound coroutine isolation powered by Python `contextvars.ContextVar`.
 
@@ -115,9 +117,9 @@ AgentV implements an extensible, zero-trust **Interceptor Pipeline Pattern** all
 ### 3. Mutation & Adversarial Perturbation Pipeline
 - **Mutation coordinate vocabulary**: The formal MutationVector vocabulary has 14 values: `input`, `context`, `memory`, `retrieval`, `tool`, `state`, `identity`, `authorization`, `policy`, `time`, `concurrency`, `dependency`, `multi_agent`, `objective`. Executable support depends on the installed provider catalog. See the full [Mutation Algebra Specification](/spec/mutation-algebra/).
 - **Provider-discovered mutators**: Typed `MutationDescriptor` specifications with parameters, operational risk tiers, and deterministic seeding (`seed`).
-- **Draft-07 Schema Compliance**: Preserves `failure_policy` string enum and safely updates `metadata.name` without root schema pollution.
+- **Validated generation**: CLI/API schema and lint failures reject output before persistence. Canonical `metadata.id` commits to baseline, options, effective seed and provider versions.
 - **In-Memory ScenarioLinter Chaining**: Mutated scenarios are evaluated in-memory before disk persistence or UI diff preview, reporting compliance tier and validation scores.
-- **`MutationService` (`eval_runner.mutations.mutator.mutation_service`)**: Concurrency-safe, tenant-filtered (`org_id`) engine executing pre-run scenario mutations and dynamic perturbations.
+- **`MutationService` (`eval_runner.mutations.mutator.mutation_service`)**: Invocation-local RNG and captured immutable provider registry with ContextVar overrides. Generation-only edits and external runtime faults establish no delivery certification. Runtime injection and verification share eligible-target compilation and independently recorded execution identities. See [provider composition](/extender/mutation-providers/).
 
 ---
 

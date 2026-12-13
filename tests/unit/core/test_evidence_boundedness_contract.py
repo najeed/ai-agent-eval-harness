@@ -150,11 +150,14 @@ async def test_database_simulator_bounded_query_and_mutation(tmp_path):
             )
         conn.commit()
 
-    # Query with default limits
-    bounded_ref = db.query_bounded_reference(scope="users", selector="SELECT * FROM users")
-    # Result count reflects rows found up to fetch limit,
-    # but sampled_result is capped at MAX_INLINE_ITEMS
-    assert len(bounded_ref.sampled_result) <= EvidenceBoundednessLimits.MAX_INLINE_ITEMS
+    # Over-budget acquisition cannot claim a truncated sample is complete.
+    with pytest.raises(ValueError, match="exceeds row or byte budget"):
+        db.query_bounded_reference(scope="users", selector="SELECT * FROM users")
+    bounded_ref = db.query_bounded_reference(
+        scope="users", selector="SELECT * FROM users ORDER BY id LIMIT 10"
+    )
+    assert bounded_ref.result_count == 10
+    assert len(bounded_ref.sampled_result) == 10
 
     # Mutation state transition
     mut_ref = db.commit_state_transition(

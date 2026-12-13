@@ -578,7 +578,7 @@ def test_scenarios_evaluate_by_scenario_id(client, console_jail):
         cat.scenarios = prev_scenarios
 
 
-def test_scenarios_mutate_by_scenario_id(client, console_jail):
+def test_scenarios_mutate_by_scenario_id(client, console_jail, valid_aes_scenario):
     """Verify /api/v1/mutate resolves scenario by ID and performs mutation."""
     from eval_runner.catalog import ScenarioCatalog
 
@@ -593,13 +593,13 @@ def test_scenarios_mutate_by_scenario_id(client, console_jail):
     try:
         with patch(
             "eval_runner.mutations.mutator.mutate_scenario",
-            return_value={"id": "scen_mutate_id", "title": "Mutated"},
+            return_value=valid_aes_scenario,
         ):
             res = client.post(
                 "/api/v1/mutate", json={"scenario_id": "scen_mutate_id", "type": "typo"}
             )
             assert res.status_code == 200
-            assert res.get_json()["mutated"]["title"] == "Mutated"
+            assert res.get_json()["mutated"] == valid_aes_scenario
     finally:
         cat.scenarios = prev_scenarios
 
@@ -651,7 +651,7 @@ def test_scenarios_list_available_mutations_route(client):
         assert len(res_g.json["mutations"]) >= 30
 
 
-def test_scenarios_mutate_seed_and_invalid_type_handling(client, console_jail):
+def test_scenarios_mutate_seed_and_invalid_type_handling(client, console_jail, valid_aes_scenario):
     """Verify /api/v1/mutate handles deterministic seed propagation and graceful fallback."""
     from eval_runner.catalog import ScenarioCatalog
 
@@ -660,7 +660,7 @@ def test_scenarios_mutate_seed_and_invalid_type_handling(client, console_jail):
     scen_dir.mkdir(parents=True, exist_ok=True)
     scen_file = scen_dir / "scen_seed_test.json"
     scen_file.write_text(
-        '{"id": "scen_seed_test", "title": "Seed Test", "workflow": {"nodes": []}}',
+        json.dumps(valid_aes_scenario),
         encoding="utf-8",
     )
 
@@ -677,13 +677,13 @@ def test_scenarios_mutate_seed_and_invalid_type_handling(client, console_jail):
         assert data["status"] == "success"
         assert data["mutated"]["metadata"]["mutation_seed"] == 999
 
-        # Non-integer seed falls back gracefully to None without crash
+        # Non-integer seeds fail instead of silently choosing another seed
         res_non_int = client.post(
             "/api/v1/mutate",
             json={"scenario_id": "scen_seed_test", "type": "typo", "seed": "not_an_int"},
         )
-        assert res_non_int.status_code == 200
-        assert res_non_int.get_json()["status"] == "success"
+        assert res_non_int.status_code == 400
+        assert res_non_int.get_json()["error"] == "invalid_seed"
     finally:
         cat.scenarios = prev_scenarios
 

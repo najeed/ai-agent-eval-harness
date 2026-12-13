@@ -160,8 +160,8 @@ A foundational architectural rule: If either the **Safety** or **Security** dime
 - Continuous vulnerability scanning, in-archive direct ZIP verification with path traversal defenses, and zero-trust sandbox execution.
 
 ### EU AI Act (High-Risk AI Systems)
-- Conforms to Article 14 (Human-in-the-Loop oversight) via `SessionApprovalManager` and `hitl_pause` actions.
-- Conforms to Article 15 (Accuracy, Robustness, and Cybersecurity) with automated 3D adversarial mutation (`agentv mutate`) and non-repudiable audit logs.
+- Provides human-review suspension and resume through `SessionApprovalManager` and `hitl_pause`; using these mechanisms alone does not establish regulatory compliance.
+- Provides adversarial scenario generation (`agentv mutate`) and signed execution evidence for robustness assessment. Generation alone establishes neither executed fault coverage nor regulatory compliance; required delivery and observed outcomes must be verified.
 
 ### Data Privacy & PII Handling
 - **PII Scrubbing**: Built-in regex-based scanner for 16 patterns (SSN, Credit Card, etc.).
