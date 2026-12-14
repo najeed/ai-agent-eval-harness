@@ -88,7 +88,7 @@ The following tables summarize the licenses of our core dependencies and optiona
 | **google-genai** | 3.9.0 | Apache 2.0 | [Apache-2.0.txt](LICENSES/Apache-2.0.txt) |
 | **langchain** | 1.6.0 | MIT | [MIT.txt](LICENSES/MIT.txt) |
 | **langchain-anthropic** | 1.9.1 | MIT | [MIT.txt](LICENSES/MIT.txt) |
-| **langchain-core** | 1.9.4 | MIT | [MIT.txt](LICENSES/MIT.txt) |
+| **langchain-core** | 1.9.5 | MIT | [MIT.txt](LICENSES/MIT.txt) |
 | **langchain-google-genai** | 4.6.0 | Apache 2.0 | [Apache-2.0.txt](LICENSES/Apache-2.0.txt) |
 | **langchain-ollama** | 1.2.0 | MIT | [MIT.txt](LICENSES/MIT.txt) |
 | **langchain-openai** | 1.8.10 | MIT | [MIT.txt](LICENSES/MIT.txt) |
