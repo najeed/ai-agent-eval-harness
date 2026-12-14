@@ -59,6 +59,7 @@ jobs:
       - name: Start Sample Agent Server
         run: |
           python sample_agent/agent_app.py > sample-agent.log 2>&1 &
+          echo "AGENT_PID=$!" >> "$GITHUB_ENV"
           for attempt in $(seq 1 30); do
             curl --silent -o /dev/null http://127.0.0.1:5001/execute_task && exit 0
             sleep 1
@@ -84,6 +85,11 @@ jobs:
         run: |
           agentv evaluate --path scenarios/healthcare_refill_complex.aes.json --attempts 3
           agentv evaluate --path scenarios/golden/golden_runtime_1_4.json --attempts 3
+
+      - name: Stop Sample Agent Server
+        if: always() && env.AGENT_PID != ''
+        run: |
+          kill "$AGENT_PID" 2>/dev/null || true
 
       - name: Upload Replay Traces
         uses: actions/upload-artifact@v4
