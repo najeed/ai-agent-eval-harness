@@ -76,7 +76,7 @@ langchain-ollama = [
     "langchain-ollama>=1.2.0",
 ]
 langsmith = [
-    "langsmith==0.17.0",
+    "langsmith==0.18.0",
 ]
 
 # 4. Domain & Task Extras
@@ -91,7 +91,7 @@ nlp = [
     "agentv-runtime[datasets,embeddings]",
 ]
 docs = [
-    "pypdf==7.4.0",
+    "pypdf==7.4.1",
     "python-docx==1.2.0",
     "lxml==6.2.1",
     "weasyprint>=70.0",
