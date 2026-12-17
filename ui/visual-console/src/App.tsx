@@ -297,6 +297,16 @@ export const RemoteComponentLoader: React.FC<{ entryUrl: string; sriHash?: strin
               body: JSON.stringify({ manifest: manifestObj }),
             });
             const data = await res.json();
+            if (res.status === 401) {
+              window.dispatchEvent(new CustomEvent('agentv-auth-required'));
+              throw { kind: 'publisher', reason: 'authentication-required' };
+            }
+            if (res.status === 403) {
+              throw { kind: 'publisher', reason: 'publisher-verification-forbidden' };
+            }
+            if (!res.ok) {
+              throw { kind: 'publisher', reason: data.reason || 'verification-unavailable' };
+            }
             if (res.ok && data.valid) {
               // [Trust hardening] The BACKEND's classification is the ONLY
               // authority. A signed manifest cannot self-promote to
@@ -589,11 +599,15 @@ export const RemoteComponentLoader: React.FC<{ entryUrl: string; sriHash?: strin
   if (loadingState.status === 'publisher_failed') {
     return (
       <ExtensionLoadError
-        title="Publisher Verification Failed"
+        title={loadingState.publisherReason === 'authentication-required' ? 'Sign in to verify publisher' : 'Publisher Verification Failed'}
         entryUrl={entryUrl}
         violations={[`Reason: ${loadingState.publisherReason}`]}
         message={
-          loadingState.publisherReason === 'community-extensions-prohibited-in-production'
+          loadingState.publisherReason === 'authentication-required'
+            ? 'Publisher verification requires an authenticated Runtime session. Sign in and try again.'
+            : loadingState.publisherReason === 'publisher-verification-forbidden'
+              ? 'The current account does not have permission to verify this publisher.'
+              : loadingState.publisherReason === 'community-extensions-prohibited-in-production'
             ? 'Production console strictly enforces official signed extensions only. Community remote extensions are disabled until an isolation boundary exists.'
             : 'The manifest signature could not be verified against the runtime trust root. Unsigned LOCAL extensions are limited to read-only APIs; remote extensions require a verified publisher.'
         }

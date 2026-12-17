@@ -171,6 +171,27 @@ def test_current_user_cannot_invent_local_admin_after_provider_denial(monkeypatc
         assert response.json["user"] is None
 
 
+def test_configured_authority_does_not_present_anonymous_loopback_as_admin(monkeypatch):
+    from flask import Flask
+
+    from eval_runner.console.auth import get_current_user
+
+    backend = Mock(spec=AuthorizationBackend)
+    backend.validate_token.return_value = None
+    monkeypatch.setattr(
+        "eval_runner.console.auth_manager._configured_authorization_backend", backend
+    )
+    monkeypatch.setenv("AGENTV_ENV", "development")
+    monkeypatch.setattr("eval_runner.config.ENABLE_DEMO", False)
+    app = Flask(__name__)
+    app.secret_key = "test-session-secret"
+    with app.test_request_context("/api/auth/me", environ_base={"REMOTE_ADDR": "127.0.0.1"}):
+        response, status = get_current_user()
+        assert status == 200
+        assert response.json["authenticated"] is False
+        assert response.json["user"] is None
+
+
 def test_registered_runtime_authority_supersedes_oidc(monkeypatch):
     from agentv_runtime.discovery import get_registered_extension, set_extension
 

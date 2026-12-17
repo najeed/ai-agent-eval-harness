@@ -53,7 +53,7 @@ repos:
 
       - id: check-no-silent-exceptions
         name: check-no-silent-exceptions
-        entry: python -m pytest tests/unit/test_architectural_purity.py -k test_no_silent_exception_blocks -q --no-cov
+        entry: python tools/ci/check_no_silent_exceptions.py
         language: system
         files: ^(agentv_runtime|eval_runner|dataproc_engine|sample_agent)/.*\.py$
         pass_filenames: false

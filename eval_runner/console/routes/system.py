@@ -623,7 +623,13 @@ def _runtime_health() -> dict[str, Any]:
         details.append(f"Scenario catalog unavailable: {exc}")
 
     # GUI console build artifact check (Defect 7)
-    gui_dist = Path(config.PROJECT_ROOT) / "ui" / "visual-console" / "dist"
+    from eval_runner.console.app import UI_BUILD_DIR
+
+    gui_dist = (
+        Path(UI_BUILD_DIR)
+        if UI_BUILD_DIR
+        else Path(config.PROJECT_ROOT) / "ui" / "visual-console" / "dist"
+    )
     gui_ok = gui_dist.is_dir() and (gui_dist / "index.html").exists()
     is_prod = config.is_production()
     if gui_ok:
@@ -631,8 +637,7 @@ def _runtime_health() -> dict[str, Any]:
     elif is_prod:
         dependencies["gui_console"] = "FAILED"
         details.append(
-            "Production environment requires built visual-console artifact at "
-            "ui/visual-console/dist."
+            f"Production environment requires built visual-console artifact at {gui_dist}."
         )
 
     # Plugin registration status

@@ -308,7 +308,12 @@ def get_current_user():
     Returns the server-authoritative authenticated identity, role,
     and granular permissions for the active session.
     """
-    from .auth_manager import Permission, get_auth_provider, normalize_entitlements
+    from .auth_manager import (
+        Permission,
+        get_auth_provider,
+        has_configured_authorization_backend,
+        normalize_entitlements,
+    )
 
     provider = get_auth_provider()
     user = session.get("user")
@@ -337,7 +342,13 @@ def get_current_user():
         request.remote_addr is None and os.getenv("AGENTV_TEST_AUTH_BYPASS") == "1"
     )
 
-    if not user and not has_explicit_credentials and is_explicit_dev and is_loopback:
+    if (
+        not user
+        and not has_explicit_credentials
+        and is_explicit_dev
+        and is_loopback
+        and not has_configured_authorization_backend()
+    ):
         # Local development persona default
         user = {
             "id": "dev-admin@agentv.local",

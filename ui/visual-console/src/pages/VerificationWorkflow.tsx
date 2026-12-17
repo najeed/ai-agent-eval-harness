@@ -67,7 +67,7 @@ const tierBadge = (tier?: string) => {
 export const VerificationWorkflow: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { canRunEval } = useRBAC();
+  const { canRunEval, isAuthenticated, isAuthResolving, user } = useRBAC();
   const [protocol, setProtocol] = useState('http_rest');
   const [endpoint, setEndpoint] = useState('');
   const [scenarioId, setScenarioId] = useState('');
@@ -142,12 +142,13 @@ export const VerificationWorkflow: React.FC = () => {
   });
 
   const scenariosQuery = useQuery<{ scenarios?: { id: string; name?: string; path?: string; title?: string; industry?: string }[] }>({
-    queryKey: ['scenario-list'],
+    queryKey: ['scenario-list', user?.id, user?.workspace_id, user?.active_environment],
     queryFn: async () => {
       const res = await fetch('/api/scenarios');
       if (!res.ok) throw new Error(`Scenario catalog failed: HTTP ${res.status}`);
       return res.json();
     },
+    enabled: isAuthenticated && !isAuthResolving,
     retry: 2,
     staleTime: 60_000,
   });
@@ -279,7 +280,12 @@ export const VerificationWorkflow: React.FC = () => {
 
   useEffect(() => {
     // Dynamic protocol discovery from Runtime health
-    fetch('/api/v1/doctor')
+    setAvailableProtocols([]);
+    setDoctorError(null);
+    setSavedTargets([]);
+    if (isAuthResolving || !isAuthenticated) return;
+    const controller = new AbortController();
+    fetch('/api/v1/doctor', { signal: controller.signal })
       .then(res => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.json();
@@ -295,12 +301,13 @@ export const VerificationWorkflow: React.FC = () => {
         }
       })
       .catch(err => {
+        if (controller.signal.aborted) return;
         setAvailableProtocols([]);
         setDoctorError(`Failed to reach runtime doctor: ${err.message}`);
       });
 
     // Fetch saved reusable targets
-    fetch('/api/v1/agent-targets')
+    fetch('/api/v1/agent-targets', { signal: controller.signal })
       .then(res => res.ok ? res.json() : null)
       .then(data => {
         if (data && Array.isArray(data.targets)) {
@@ -308,7 +315,8 @@ export const VerificationWorkflow: React.FC = () => {
         }
       })
       .catch(() => { });
-  }, []);
+    return () => controller.abort();
+  }, [isAuthenticated, isAuthResolving, user?.id, user?.workspace_id, user?.active_environment]);
 
   const launchEvaluation = async () => {
     if (availableProtocols.length === 0 || doctorError) {

@@ -139,17 +139,18 @@ $env:TMP                              = "V:\pytest_temp"
 $env:COVERAGE_FILE                    = "V:\coverage\runtime\.coverage"
 $env:AGENTV_TEST_MEMORY_FORENSICS_DIR = "V:\workspaces\ai-agent-eval-harness\tmp\memory-forensics"
 $env:AGENTV_MUTATION_OUTPUT_DIR       = "V:\temp\mutation_reports"
-# Note: Always use forward slashes in PYTEST_ADDOPTS because pytest uses shlex.split (posix mode)
-# which strips Windows backslashes (e.g. \pytest_temp\runtime -> pytest_tempruntime)
-$env:PYTEST_ADDOPTS                   = "--basetemp=V:/pytest_temp/runtime"
+# Do not inherit a fixed basetemp into hooks or another concurrent pytest process.
+$env:PYTEST_ADDOPTS                   = ""
 ```
 
 ##### 3. Workload Execution Commands
-Execute standard test suites under the Dev Drive acceleration profile:
+Execute standard test suites under the Dev Drive acceleration profile. Generate a fresh `--basetemp` for each invocation: pytest deletes that directory on startup. Reusing one across concurrent runs can delete active trust roots and partially installed virtual environments. The architecture pre-commit hook owns its own temporary directory.
 
 ```powershell
 # Core Runtime Suite (Unit, Contract, Security & Integration)
+$pytestBase = "V:/pytest_temp/runtime-$([guid]::NewGuid().ToString('N'))"
 .\.venv\Scripts\pytest.exe tests/ `
+    --basetemp=$pytestBase `
     --ignore-glob='dataproc_engine/tests/*' `
     --ignore=tests/functional/test_scenario_compliance.py `
     -n auto `
@@ -159,12 +160,12 @@ Execute standard test suites under the Dev Drive acceleration profile:
 
 # DataProc Engine Suite
 $env:COVERAGE_FILE  = "V:\coverage\dataproc\.coverage"
-$env:PYTEST_ADDOPTS = "--basetemp=V:/pytest_temp/dataproc"
-.\.venv\Scripts\pytest.exe dataproc_engine/tests/ -n auto --cov=dataproc_engine --cov-branch
+$pytestBase = "V:/pytest_temp/dataproc-$([guid]::NewGuid().ToString('N'))"
+.\.venv\Scripts\pytest.exe dataproc_engine/tests/ --basetemp=$pytestBase -n auto --cov=dataproc_engine --cov-branch
 
 # Acceptance Suite & Release Gate
-$env:PYTEST_ADDOPTS = "--basetemp=V:/pytest_temp/acceptance"
-.\.venv\Scripts\pytest.exe -m acceptance -v
+$pytestBase = "V:/pytest_temp/acceptance-$([guid]::NewGuid().ToString('N'))"
+.\.venv\Scripts\pytest.exe --basetemp=$pytestBase -m acceptance -v
 .\.venv\Scripts\python.exe tools/ci/acceptance_gate.py --manifest tests/acceptance/manifests/release.yaml
 
 # AST Mutation Testing Sentinel

@@ -867,6 +867,19 @@ def test_runtime_health_and_ollama_status_branches(client, monkeypatch, tmp_path
     res_gui_ok = client.get("/api/status")
     assert res_gui_ok.get_json()["dependencies"].get("gui_console") == "HEALTHY"
 
+    # Installed releases serve the UI outside PROJECT_ROOT (versioned venv).
+    installed_gui = tmp_path / "installed-console"
+    installed_gui.mkdir()
+    (installed_gui / "index.html").write_text("<html>installed</html>", encoding="utf-8")
+    with monkeypatch.context() as installed_patch:
+        installed_patch.setattr("eval_runner.console.app.UI_BUILD_DIR", str(installed_gui))
+        (gui_dir / "index.html").unlink()
+        with patch.dict(os.environ, {"AGENTV_ENV": "production"}):
+            assert client.get("/api/status").get_json()["dependencies"]["gui_console"] == "HEALTHY"
+            (installed_gui / "index.html").unlink()
+            assert client.get("/api/status").get_json()["dependencies"]["gui_console"] == "FAILED"
+    (gui_dir / "index.html").write_text("<html></html>", encoding="utf-8")
+
     # Runtime health with missing GUI console in production fails closed
     (gui_dir / "index.html").unlink()
     with patch.dict(os.environ, {"AGENTV_ENV": "production"}):

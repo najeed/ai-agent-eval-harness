@@ -12,7 +12,7 @@ pytest-deduplicate>=0.3.2
 pytest-asyncio>=1.5.0
 pytest-aiohttp>=1.1.1
 pytest-xdist>=3.9.0
-hypothesis>=6.173.4
+hypothesis>=6.177.0
 mutmut>=3.10.0
 vcrpy>=9.4.2
 pytest-benchmark>=5.3.1
@@ -32,4 +32,4 @@ pip-audit>=2.10.1
 bandit==1.9.4
 
 # --- Type Checking ---
-mypy>=2.4.1
+mypy>=2.5.0
