@@ -139,21 +139,21 @@ class OllamaProvider(LLMProvider):
 
     async def generate(self, prompt: str, **kwargs) -> str:
         timeout_seconds = config.OLLAMA_REQUEST_TIMEOUT_SECONDS
+        payload = {
+            "model": self.model,
+            "prompt": prompt,
+            "stream": False,
+            "options": {"temperature": kwargs.get("temperature", 0.0), "seed": kwargs.get("seed")},
+        }
+        if kwargs.get("response_schema") is not None:
+            payload["format"] = kwargs["response_schema"]
 
         async def _call():
             async with aiohttp.ClientSession() as session:
                 try:
                     async with session.post(
                         f"{self.host}/api/generate",
-                        json={
-                            "model": self.model,
-                            "prompt": prompt,
-                            "stream": False,
-                            "options": {
-                                "temperature": kwargs.get("temperature", 0.0),
-                                "seed": kwargs.get("seed"),
-                            },
-                        },
+                        json=payload,
                         timeout=aiohttp.ClientTimeout(total=timeout_seconds),
                     ) as response:
                         if response.status == 200:

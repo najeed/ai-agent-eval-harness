@@ -5,7 +5,6 @@ A built-in plugin that subscribes to EventEmitter to record run traces.
 This decouples logging from the core engine loop.
 """
 
-import json
 import logging
 import os
 import sys
@@ -330,7 +329,11 @@ class FlightRecorderPlugin(BaseEvalPlugin):
         ) or backend_can_sign
         if should_sign:
             try:
-                payload = json.dumps(data, sort_keys=True).encode("utf-8")
+                from agentv_runtime.canonical import canonical_json_encode
+
+                data.pop("_sig", None)
+                data["_sig_canonicalization"] = "rfc8785"
+                payload = canonical_json_encode(data)
                 key_id = self._private_key_path or getattr(
                     self.signing_backend, "key_id", "default"
                 )

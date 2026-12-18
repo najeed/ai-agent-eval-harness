@@ -14,6 +14,31 @@ pytestmark = pytest.mark.trust_root("empty")
 
 
 @pytest.mark.asyncio
+async def test_ollama_forwards_optional_response_schema_on_the_wire(aiohttp_server):
+    from aiohttp import web
+
+    from eval_runner.llm_providers import OllamaProvider
+
+    requests = []
+
+    async def generate(request):
+        requests.append(await request.json())
+        return web.json_response({"response": "0.7"})
+
+    app = web.Application()
+    app.router.add_post("/api/generate", generate)
+    server = await aiohttp_server(app)
+    provider = OllamaProvider(host=str(server.make_url("/")).rstrip("/"), model="fixture")
+    schema = {"type": "number", "minimum": 0, "maximum": 1}
+    assert await provider.generate("rate", temperature=0, seed=42, response_schema=schema) == "0.7"
+    assert requests[0]["format"] == schema
+    assert requests[0]["options"] == {"temperature": 0, "seed": 42}
+    assert requests[0]["stream"] is False
+    assert await provider.generate("rate") == "0.7"
+    assert "format" not in requests[1]
+
+
+@pytest.mark.asyncio
 async def test_openai_provider_error_status():
     """Verify OpenAIProvider throws correct error on non-200 responses."""
     provider = OpenAIProvider(api_key="fake_key")

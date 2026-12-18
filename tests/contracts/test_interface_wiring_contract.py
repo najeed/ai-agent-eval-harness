@@ -776,10 +776,9 @@ async def test_all_extension_families_exclusive_injection_contract(tmp_path):
     from eval_runner.runner import DefaultRunner
 
     # 1. Custom ArtifactStore Spy
-    mock_artifact_store = MagicMock(spec=ArtifactStore)
-    mock_artifact_store.is_sealed.return_value = False
-    mock_artifact_store.store_artifact.return_value = "mock://artifacts/file"
-    mock_artifact_store.get_artifact.return_value = None
+    mock_artifact_store = MagicMock(
+        spec=ArtifactStore, wraps=LocalFileArtifactStore(base_dir=tmp_path / "artifacts")
+    )
 
     # 2. Custom CheckpointStore Spy
     mock_checkpoint_store = MagicMock(spec=CheckpointStore)
@@ -855,6 +854,8 @@ async def test_all_extension_families_exclusive_injection_contract(tmp_path):
     assert isinstance(results, EvaluationResult)
     assert results.pass_at_k == 1.0
     assert mock_resolver.resolve.called
+    assert mock_artifact_store.store_artifact.called
+    assert mock_artifact_store.get_artifact.called
     assert runner.artifact_store is mock_artifact_store
     assert runner.checkpoint_store is mock_checkpoint_store
     assert runner.policy_evaluator is mock_policy_evaluator
@@ -862,7 +863,7 @@ async def test_all_extension_families_exclusive_injection_contract(tmp_path):
     assert mock_policy_evaluator.evaluate_policy.called
 
 
-def test_inprocess_backend_executes_injected_dependency_graph():
+def test_inprocess_backend_executes_injected_dependency_graph(tmp_path):
     """
     Contract Test: InProcessExecutionBackend.submit() executes using the injected
     dependency graph, never bypassing injected enterprise implementations.
@@ -873,9 +874,9 @@ def test_inprocess_backend_executes_injected_dependency_graph():
     from eval_runner.interfaces.policy import PolicyEvaluationResult, PolicyEvaluator
     from eval_runner.reference.inprocess_backend import InProcessExecutionBackend
 
-    mock_art = MagicMock(spec=ArtifactStore)
-    mock_art.is_sealed.return_value = False
-    mock_art.get_artifact.return_value = None
+    mock_art = MagicMock(
+        spec=ArtifactStore, wraps=LocalFileArtifactStore(base_dir=tmp_path / "artifacts")
+    )
     mock_policy = MagicMock(spec=PolicyEvaluator)
     mock_policy.evaluate_policy.return_value = PolicyEvaluationResult(
         allowed=True, policy_id="injected_pol"
@@ -925,6 +926,8 @@ def test_inprocess_backend_executes_injected_dependency_graph():
         results = backend.submit(f"injected-run-{uuid4().hex}", scenario, background=False)
 
     assert results is not None
+    assert mock_art.store_artifact.called
+    assert mock_art.get_artifact.called
     assert mock_policy.evaluate_policy.called
 
 

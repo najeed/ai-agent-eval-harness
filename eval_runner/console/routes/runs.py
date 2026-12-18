@@ -409,6 +409,13 @@ def download_run_report_pdf(run_id: str):
         "cryptographically_valid": bool(verif_res.get("cryptographically_valid")),
         "file_integrity_valid": bool(verif_res.get("file_integrity_valid")),
         "certificate_valid": bool(verif_res.get("certificate_valid")),
+        "is_authoritative": verif_res.get("certificate_authoritative") is True,
+        "claim_scope": verif_res.get("claim_scope"),
+        "evidence_reference": (
+            (manifest_data.get("verification_package") or {}).get("evidence_root_hash")
+            if verif_res.get("certificate_authoritative") is True
+            else None
+        ),
         "algorithm": verif_res.get("algorithm") or summary.get("algorithm"),
         "analysis": analysis,
         "events": events,

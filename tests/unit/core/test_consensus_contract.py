@@ -205,3 +205,25 @@ async def test_consensus_judge_never_turns_invalid_output_into_a_vote(monkeypatc
         await calculate_luna_judge_score(
             {"expected_outcome": "done", "require_provider": True}, "done", {}
         )
+
+
+@pytest.mark.asyncio
+async def test_required_judge_requests_numeric_schema_even_for_matching_text(monkeypatch):
+    from unittest.mock import AsyncMock
+
+    from eval_runner.metrics.accuracy import calculate_luna_judge_score
+
+    judge = type("Judge", (), {"generate": AsyncMock(return_value="0.8")})()
+    monkeypatch.setattr("eval_runner.llm_providers.LLMProviderFactory.create", lambda name: judge)
+    assert (
+        await calculate_luna_judge_score(
+            {"expected_outcome": "done", "require_provider": True}, "done", {}
+        )
+        == 0.8
+    )
+    judge.generate.assert_awaited_once()
+    assert judge.generate.await_args.kwargs["response_schema"] == {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1,
+    }

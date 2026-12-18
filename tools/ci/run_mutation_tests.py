@@ -2592,7 +2592,10 @@ evidence = FailureEvidence()
 # CLI arguments override inherited PYTEST_ADDOPTS. Every subprocess owns its
 # base directory; parallel pytest sessions must never clean each other's files.
 with tempfile.TemporaryDirectory(prefix="agentv-mutant-") as base_temp:
-    exit_code = pytest.main({args_str} + ["--basetemp", base_temp + "/pytest"], plugins=[evidence])
+    exit_code = pytest.main(
+        {args_str} + ["--rootdir", r"{BASE_DIR}", "--basetemp", base_temp + "/pytest"],
+        plugins=[evidence],
+    )
 print("AGENTV_MUTATION_FAILURES=" + json.dumps(evidence.failures))
 sys.exit(exit_code)
 """
@@ -2793,6 +2796,8 @@ def run_worker_daemon() -> None:
                 try:
                     restore = apply_mutant_to_module(target_mod, source, target_file)
                     pytest_args = list(selection) + [
+                        "--rootdir",
+                        str(BASE_DIR),
                         "--basetemp",
                         os.path.join(base_temp, "pytest"),
                     ]

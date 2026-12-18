@@ -18,6 +18,40 @@ from eval_runner.console.routes.runs import (
 pytestmark = pytest.mark.trust_root("empty")
 
 
+def test_certified_pdf_limits_claims_to_verified_scope_and_recorded_evidence(tmp_path, monkeypatch):
+    from eval_runner.console import pdf_service
+
+    monkeypatch.setattr(pdf_service, "WEASYPRINT_AVAILABLE", False)
+    if not pdf_service.REPORTLAB_AVAILABLE:
+        pytest.skip("ReportLab is required for PDF text inspection")
+    output = tmp_path / "scoped-report.pdf"
+    reference = "sha3_256:" + "a" * 64
+    assert generate_run_pdf(
+        {
+            "run_id": "generic-certified-run",
+            "passed": True,
+            "verification_status": "VERIFIED",
+            "certificate_valid": True,
+            "cryptographically_valid": True,
+            "is_authoritative": True,
+            "claim_scope": "external_business_state",
+            "evidence_reference": reference,
+            "algorithm": "Ed25519",
+            "events": [{"_seq": 1}, {"_seq": 2}],
+        },
+        output,
+    )
+    text = "\n".join(page.extract_text() or "" for page in PdfReader(output).pages)
+    assert "CERTIFIED_PASS" in text
+    assert "external_business_state" in text
+    assert "Recorded trace events: 2" in text
+    assert "Run timestamp" in text
+    assert "Completion Epoch" not in text
+    assert reference in "".join(text.split())
+    for unsupported in ("Ready for production", "0 causal divergences", "Signed by", "0.0 / 10.0"):
+        assert unsupported not in text
+
+
 def test_core_report_action_default_and_custom_provider_registration(monkeypatch):
     monkeypatch.setenv("AGENTV_TEST_AUTH_BYPASS", "1")
     run_id = "run-agentv-demo-um-adverse-review-v3-physician-hitl-01a19cf30bc3758fb92820439e9c64e5"

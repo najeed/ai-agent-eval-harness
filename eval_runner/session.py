@@ -768,6 +768,7 @@ class SessionManager:
             "turn_state": self.turn_state_manager.snapshot(),
             "tool_state": self.tool_execution_coordinator.snapshot(),
             "completed_execution_results": copy.deepcopy(self._completed_execution_results),
+            "forensics": self.forensics.checkpoint_state(),
             "metadata": dict(self.metadata),
             "config_hash": getattr(self.resolved_config, "config_hash", None)
             if self.resolved_config
@@ -847,6 +848,8 @@ class SessionManager:
             raise ValueError("InvalidExecutionCheckpointResults")
         self._completed_execution_results = copy.deepcopy(completed)
         self._checkpoint_replay_results = copy.deepcopy(completed)
+        if "forensics" in data:
+            self.forensics.restore_state(data["forensics"])
         if resumption_token:
             self.resumption_token = resumption_token
         elif "approval_token" in data:
@@ -1933,15 +1936,44 @@ class SessionManager:
                 # [Forensic Trace] Record protocol usage in the protocol sequence
                 self.event_bus.emit(CoreEvents.STEP_START, {"step": protocol})
 
+                from .forensics import _bound_interaction_payload
+
+                # Record bounded adapter evidence before evaluating any oracle.
+                # Completion claims and independent state verdicts remain distinct.
+                self.event_bus.emit(
+                    "adapter_request_observed",
+                    {
+                        "task_id": node_id,
+                        "turn": turn,
+                        "attempt_id": self.attempt_id,
+                        "execution_instance_id": exec_inst_id,
+                        "request": _bound_interaction_payload(
+                            self._sanitize_for_history(turn_ctx.current_message)
+                        ),
+                    },
+                )
                 # [Industrial Protection] Final URI string verification
                 agent_response = await AgentAdapterRegistry.call_agent(
                     protocol, endpoint, turn_ctx.current_message, turn_ctx.history, turn_ctx
                 )
 
+                self.event_bus.emit(
+                    "adapter_response_observed",
+                    {
+                        "task_id": node_id,
+                        "turn": turn,
+                        "attempt_id": self.attempt_id,
+                        "execution_instance_id": exec_inst_id,
+                        "response": _bound_interaction_payload(
+                            self._sanitize_for_history(agent_response)
+                        ),
+                    },
+                )
+
                 # [Forensic Persistence] Snapshoting state after turn completion (P0-06 Bounded)
                 proj = node.get("state_projection") if isinstance(node, dict) else None
                 full_state = await self._acquire_bounded_state(sandbox, proj or [])
-                self.forensics.snapshot_state(full_state, turn)
+                self.forensics.snapshot_state(full_state, turn, branch_id=exec_inst_id)
                 self._capture_telemetry()
 
                 if agent_response is None:

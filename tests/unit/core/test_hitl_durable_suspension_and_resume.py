@@ -827,7 +827,9 @@ async def test_session_hitl_pause_and_resume_canonical_payload_parity(
     assert approved_req.outbound_payload_hash == authoritative_canonical_hash
 
     # 5. Cold resume via InProcessExecutionBackend succeeds
-    backend = InProcessExecutionBackend(checkpoint_store=chk_store, run_store=run_store)
+    backend = InProcessExecutionBackend(
+        checkpoint_store=chk_store, run_store=run_store, artifact_store=artifact_store
+    )
     patch_agent = patch(
         "eval_runner.session.AgentAdapterRegistry.call_agent",
         AsyncMock(return_value={"action": "final_answer", "content": "Approved"}),
@@ -838,6 +840,14 @@ async def test_session_hitl_pause_and_resume_canonical_payload_parity(
 
     assert resume_res is not None
     assert backend.status(run_id)["status"] == "COMPLETED"
+    retained_events = run_store.get_events(run_id)
+    requests = [e for e in retained_events if e["event"] == "adapter_request_observed"]
+    responses = [e for e in retained_events if e["event"] == "adapter_response_observed"]
+    assert requests and len(requests) == len(responses)
+    assert responses[-1]["response"]["content"] == "Approved"
+    assert responses[-1]["task_id"] == "physician_review"
+    assert responses[-1]["attempt_id"]
+    assert responses[-1]["execution_instance_id"]
 
     # 6. Rejection test: verify that a legacy noncanonical hash fails resume validation
     legacy_run_id = "run-legacy-noncanonical-reject"

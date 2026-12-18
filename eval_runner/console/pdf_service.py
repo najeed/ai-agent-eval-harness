@@ -110,9 +110,7 @@ def generate_run_pdf(run_data: dict, output_path: Path | str) -> bool:
     else:
         status = raw_status
 
-    timestamp = run_data.get("timestamp", "")
-    if not timestamp:
-        timestamp = datetime.now(UTC).replace(tzinfo=None).isoformat() + "Z"
+    timestamp = run_data.get("timestamp") or "Not provided"
 
     analysis = run_data.get("analysis", {})
     failed_turn = (
@@ -148,14 +146,14 @@ def generate_run_pdf(run_data: dict, output_path: Path | str) -> bool:
                     break
 
     if status in ("CERTIFIED_PASS", "VERIFIED"):
-        claim_scope = run_data.get("claim_scope") or "scenario invariants"
-        root_cause = "Verified Compliant: No failure patterns detected."
-        summary = f"Execution satisfied all certified scenario goals, state invariants, and safety constraints within claim scope ({claim_scope})."
-        suggestion = f"Certified within declared claim scope ({claim_scope}). Ready for production deployment under certified claims."
-        severity_score = "0.0 / 10.0"
+        claim_scope = run_data.get("claim_scope") or "not provided"
+        root_cause = "Certified scenario checks passed."
+        summary = f"All required oracles in the certified scenario passed within the recorded claim scope ({claim_scope})."
+        suggestion = "Review the signed evidence package and its declared scope before relying on these results."
+        severity_score = "Not assessed"
         telemetry_text = (
-            "Full execution step events, state mutations, and tool receipts are recorded in the audit trace. "
-            "Complete deterministic sequence verified with 0 causal divergences."
+            f"Recorded trace events: {len(events)}. "
+            "Use the signed trace and evidence package to examine recorded execution steps, state observations, and tool receipts."
         )
     elif status in ("EXECUTION_PASSED", "PASSED"):
         root_cause = "Execution completed successfully; certification has not been established."
@@ -184,7 +182,7 @@ def generate_run_pdf(run_data: dict, output_path: Path | str) -> bool:
             or "Policy assertion or task constraint failed."
         )
         summary = analysis.get("summary") or (
-            "Cryptographic signature and audit vault attestation verified, but scenario invariants or safety boundaries failed."
+            "The recorded certificate reports a failed scenario outcome; inspect the evidence package and its verification status."
             if status == "ATTESTED FAIL"
             else "Execution terminated before achieving required verification state."
         )
@@ -192,8 +190,16 @@ def generate_run_pdf(run_data: dict, output_path: Path | str) -> bool:
             analysis.get("suggestion")
             or "Inspect causal failure in the Live Visual Debugger and adjust agent prompt, tool schema, or safety policy."
         )
-        confidence = analysis.get("confidence", 1.0 if status == "ATTESTED FAIL" else 0.8)
-        severity_score = f"{round(float(confidence) * 10, 1)} / 10.0"
+        # Diagnostic confidence is not severity. Display only an explicit
+        # assessment rather than deriving a risk claim from confidence.
+        import math
+
+        severity = analysis.get("severity_score")
+        severity_score = (
+            f"{severity:g} / 10.0"
+            if type(severity) in (int, float) and math.isfinite(severity) and 0 <= severity <= 10
+            else "Not assessed"
+        )
         if failed_turn is not None and str(failed_turn).upper() != "N/A":
             node_desc = f" on node '{failed_node}'" if failed_node else ""
             telemetry_text = (
@@ -236,9 +242,7 @@ def generate_run_pdf(run_data: dict, output_path: Path | str) -> bool:
             cert_status = "NOT ISSUED (Unverified)"
 
     evidence_ref = (
-        run_data.get("evidence_reference")
-        or run_data.get("trace_hash")
-        or ("Merkle Root Sealed" if has_cert else "Unsigned / Uncertified")
+        run_data.get("evidence_reference") or run_data.get("trace_hash") or "Not provided"
     )
 
     # 2. Try WeasyPrint if available
@@ -273,13 +277,13 @@ def generate_run_pdf(run_data: dict, output_path: Path | str) -> bool:
                     <tr><th>Workspace</th><td>{workspace_id}</td></tr>
                     <tr><th>Environment</th><td>{active_environment}</td></tr>
                     <tr><th>Runtime Verdict</th><td>{status}</td></tr>
-                    <tr><th>Completion Epoch</th><td>{timestamp}</td></tr>
+                    <tr><th>Run timestamp</th><td>{timestamp}</td></tr>
                 </table>
 
                 <h2>2. Verification & Evidence Status</h2>
                 <table class="meta-table">
                     <tr><th>Signature / PQC Status</th><td>{pqc_status}</td></tr>
-                    <tr><th>Weighted Severity Score</th><td>{severity_score}</td></tr>
+                    <tr><th>Severity assessment</th><td>{severity_score}</td></tr>
                     <tr><th>Verification Certificate</th><td>{cert_status}</td></tr>
                 </table>
 
@@ -296,7 +300,7 @@ def generate_run_pdf(run_data: dict, output_path: Path | str) -> bool:
                 <div class="footer">
                     Run Identifier: {run_id}<br/>
                     Evidence Reference: {evidence_ref}<br/>
-                    Generated by AgentV Audit Engine
+                    Derived report generated by AgentV; verify the accompanying signed evidence package.
                 </div>
             </body>
             </html>
@@ -374,7 +378,7 @@ def generate_run_pdf(run_data: dict, output_path: Path | str) -> bool:
             story = []
 
             # Title
-            story.append(Paragraph("AgentV Enterprise Compliance Report", title_style))
+            story.append(Paragraph("AgentV Run Verification Summary", title_style))
             story.append(
                 Paragraph(
                     f"Generated on: {datetime.now(UTC).strftime('%Y-%m-%d %H:%M:%S UTC')}",
@@ -399,7 +403,7 @@ def generate_run_pdf(run_data: dict, output_path: Path | str) -> bool:
                 _row("Workspace", workspace_id),
                 _row("Environment", active_environment),
                 _row("Overall Verdict", status),
-                _row("Completion Epoch", timestamp),
+                _row("Run timestamp", timestamp),
             ]
             t = Table(meta_data, colWidths=[145, 375])
             t.setStyle(
@@ -420,7 +424,7 @@ def generate_run_pdf(run_data: dict, output_path: Path | str) -> bool:
             story.append(Paragraph("2. Compliance Analysis", h2_style))
             compliance_data = [
                 _row("PQC Status", pqc_status),
-                _row("Weighted Severity Score", severity_score),
+                _row("Severity assessment", severity_score),
                 _row("Verification Certificate", cert_status),
             ]
 
@@ -468,7 +472,7 @@ def generate_run_pdf(run_data: dict, output_path: Path | str) -> bool:
             # Footer signature
             story.append(
                 Paragraph(
-                    f"Run Identifier: {run_id}<br/>Evidence Reference: {evidence_ref}<br/>Signed by AgentV Audit Engine",
+                    f"Run Identifier: {run_id}<br/>Evidence Reference: {evidence_ref}<br/>Derived report generated by AgentV; verify the accompanying signed evidence package.",
                     card_style,
                 )
             )

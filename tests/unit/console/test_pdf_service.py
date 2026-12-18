@@ -446,7 +446,7 @@ def test_generate_run_pdf_verified_and_pqc_status(tmp_path):
     assert res_pqc is True
     pqc_txt = output_pqc.with_suffix(".txt").read_text(encoding="utf-8")
     assert "QUANTUM_SECURE" in pqc_txt
-    assert "Verified Compliant" in pqc_txt
+    assert "Certified scenario checks passed." in pqc_txt
 
     # 3. Cryptographically verified classical Ed25519 run
     output_classical = tmp_path / "classical_run.pdf"

@@ -480,12 +480,21 @@ class ForensicCollector:
         Uses differential encoding (dict_diff) isolated per branch to prevent cross-contamination.
         """
         branch_key = branch_id or "default"
-        prior_state = self._branch_states.get(branch_key, self._last_state)
+        prior_state = self._branch_states.get(branch_key, {})
         is_full = turn == 0 or not prior_state
 
         prefix = f"state_turn_{turn:03d}"
         if branch_id:
-            prefix += f"_{branch_id}"
+            # Execution identities contain separators that are invalid filename
+            # characters on Windows. Preserve their identity without permitting
+            # path traversal or collapsing distinct branch names.
+            if re.fullmatch(r"[A-Za-z0-9_-]+", branch_id):
+                branch_name = branch_id
+            else:
+                import hashlib
+
+                branch_name = hashlib.sha3_256(branch_id.encode()).hexdigest()
+            prefix += f"_{branch_name}"
 
         if is_full:
             snapshot_name = f"{prefix}_full.json"
@@ -547,9 +556,21 @@ class ForensicCollector:
         Ensures O(1) header writing at session start.
         """
         try:
-            self._store("telemetry.csv", ",".join(headers) + "\n", "text/csv")
+            header = (",".join(headers) + "\n").encode()
+            existing = self.artifact_store.get_artifact(
+                self.run_id, self._artifact_name("telemetry.csv")
+            )
+            if existing is not None:
+                if not existing.startswith(header):
+                    raise ValueError("Existing telemetry stream has a different header")
+                import hashlib
+
+                self._artifacts["telemetry.csv"] = hashlib.sha3_256(existing).hexdigest()
+            else:
+                self._store("telemetry.csv", header, "text/csv")
             logger.debug("[Forensics] Telemetry CSV initialized")
         except Exception as e:
+            self.evidence_incomplete = True
             logger.error(f"[Forensics] Failed to initialize telemetry CSV: {e}")
 
     def register_raw_interaction(self, payload: dict, response: dict):
@@ -586,7 +607,60 @@ class ForensicCollector:
         Physically gathers all registered artifacts and snapshots into the forensics directory.
         Returns a ledger (SHA3-256 map) for inclusion in the VC v4 manifest.
         """
+        import hashlib
+
+        for alias in self._artifacts:
+            content = self.artifact_store.get_artifact(self.run_id, self._artifact_name(alias))
+            if content is None:
+                self.evidence_incomplete = True
+                raise ValueError(f"Registered forensic artifact is missing: {alias}")
+            self._artifacts[alias] = hashlib.sha3_256(content).hexdigest()
         return dict(self._artifacts)
+
+    def checkpoint_state(self) -> dict[str, Any]:
+        """Bind forensic lineage and its exact provider bytes to a checkpoint."""
+        import copy
+
+        return {
+            "artifacts": self.collect(),
+            "artifact_sizes": {
+                alias: len(
+                    self.artifact_store.get_artifact(self.run_id, self._artifact_name(alias))
+                )
+                for alias in self._artifacts
+            },
+            "branch_states": copy.deepcopy(self._branch_states),
+            "evidence_incomplete": self.evidence_incomplete,
+        }
+
+    def restore_state(self, state: dict[str, Any]) -> None:
+        """Restore only lineage whose retained artifacts still match the checkpoint."""
+        import copy
+        import hashlib
+        from pathlib import PurePosixPath
+
+        artifacts = state["artifacts"]
+        if not isinstance(artifacts, dict) or not isinstance(state["branch_states"], dict):
+            raise ValueError("Invalid forensic checkpoint state")
+        for alias, digest in artifacts.items():
+            path = PurePosixPath(alias)
+            if path.is_absolute() or ".." in path.parts or "\\" in alias:
+                raise ValueError("Invalid forensic checkpoint artifact name")
+            content = self.artifact_store.get_artifact(self.run_id, self._artifact_name(alias))
+            committed = content
+            if alias in {"telemetry.csv", "adapter_trace.jsonl"}:
+                size = state["artifact_sizes"].get(alias)
+                if type(size) is not int or size < 0 or content is None or len(content) < size:
+                    raise ValueError(f"Forensic checkpoint stream is incomplete: {alias}")
+                # Unsealed streams may append during pause teardown. Verify the
+                # committed prefix, never discard or overwrite the appended bytes.
+                committed = content[:size]
+            if committed is None or hashlib.sha3_256(committed).hexdigest() != digest:
+                raise ValueError(f"Forensic checkpoint artifact changed: {alias}")
+        self._artifacts = dict(artifacts)
+        self._branch_states = copy.deepcopy(state["branch_states"])
+        self._last_state = copy.deepcopy(self._branch_states.get("default", {}))
+        self.evidence_incomplete = state["evidence_incomplete"] is not False
 
     def record_telemetry(self, metrics: dict[str, Any]) -> None:
         """Append one provider-owned telemetry row."""

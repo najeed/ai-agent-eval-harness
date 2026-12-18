@@ -631,6 +631,74 @@
           "evidence_refs"
         ]
       }
+    },
+    {
+      "title": "Adapter Request Observed",
+      "description": "Bounded adapter observation with canonical attempt and execution identity. Does not assert business success.",
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "adapter_request_observed"
+        },
+        "task_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "attempt_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "execution_instance_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "turn": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "request": {}
+      },
+      "required": [
+        "task_id",
+        "attempt_id",
+        "execution_instance_id",
+        "turn",
+        "request"
+      ]
+    },
+    {
+      "title": "Adapter Response Observed",
+      "description": "Bounded adapter observation with canonical attempt and execution identity. Does not assert business success.",
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "adapter_response_observed"
+        },
+        "task_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "attempt_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "execution_instance_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "turn": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "response": {}
+      },
+      "required": [
+        "task_id",
+        "attempt_id",
+        "execution_instance_id",
+        "turn",
+        "response"
+      ]
     }
   ]
 }

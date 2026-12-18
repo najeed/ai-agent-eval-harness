@@ -68,7 +68,12 @@ async def calculate_luna_judge_score(
         guardrail = (session_metadata or {}).get("cost_guardrail")
         if guardrail is not None:
             guardrail.preflight_llm_call(estimated_tokens=max(1, len(prompt) // 4))
-        response_text = await provider.generate(prompt, temperature=temperature, seed=seed)
+        generation_options = {"temperature": temperature, "seed": seed}
+        if require_provider:
+            # Request the same scalar contract that strict consensus validates.
+            # Adapters may enforce it natively; malformed output still fails below.
+            generation_options["response_schema"] = {"type": "number", "minimum": 0, "maximum": 1}
+        response_text = await provider.generate(prompt, **generation_options)
         if guardrail is not None:
             est_prompt = max(1, len(prompt) // 4)
             est_completion = max(1, len(str(response_text or "")) // 4)

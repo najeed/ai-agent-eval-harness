@@ -507,8 +507,10 @@ def test_forensics_extended_coverage_matrix(tmp_path):
     with patch(
         "agentv_runtime.canonical.canonical_json_encode", side_effect=TypeError("unsupported value")
     ):
-        collector.snapshot_state(big_state, turn=2)
-        assert store.get_artifact("test_run_branch", "forensics/state_turn_002_diff.json")
+        collector.snapshot_state(big_state, turn=2, branch_id="sub_branch_42")
+        assert store.get_artifact(
+            "test_run_branch", "forensics/state_turn_002_sub_branch_42_diff.json"
+        )
 
     # 16. ForensicCollector.collect: snapshot path does not exist on disk
     collector._state_snapshots[99] = "nonexistent_turn_099.json"

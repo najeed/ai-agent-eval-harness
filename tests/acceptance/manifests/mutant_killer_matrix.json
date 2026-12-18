@@ -1695,12 +1695,22 @@
       "test_file": "tests/unit/core/test_recorder_provider_binding_contract.py",
       "test_name": "test_recorder_requires_explicit_run_binding_despite_an_ambient_provider"
     },
+    "eval_runner/flight_recorder.py::_provider_for_run::180::and->or": {
+      "nodeid": "tests/unit/core/test_recorder_provider_binding_contract.py::test_recorder_requires_explicit_run_binding_despite_an_ambient_provider",
+      "test_file": "tests/unit/core/test_recorder_provider_binding_contract.py",
+      "test_name": "test_recorder_requires_explicit_run_binding_despite_an_ambient_provider"
+    },
     "eval_runner/flight_recorder.py::_provider_for_run::181::and->or": {
       "nodeid": "tests/unit/core/test_recorder_provider_binding_contract.py::test_recorder_requires_explicit_run_binding_despite_an_ambient_provider",
       "test_file": "tests/unit/core/test_recorder_provider_binding_contract.py",
       "test_name": "test_recorder_requires_explicit_run_binding_despite_an_ambient_provider"
     },
     "eval_runner/flight_recorder.py::_provider_for_run::191::and->or": {
+      "nodeid": "tests/unit/core/test_recorder_provider_binding_contract.py::test_recorder_requires_explicit_run_binding_despite_an_ambient_provider",
+      "test_file": "tests/unit/core/test_recorder_provider_binding_contract.py",
+      "test_name": "test_recorder_requires_explicit_run_binding_despite_an_ambient_provider"
+    },
+    "eval_runner/flight_recorder.py::_provider_for_run::198::and->or": {
       "nodeid": "tests/unit/core/test_recorder_provider_binding_contract.py::test_recorder_requires_explicit_run_binding_despite_an_ambient_provider",
       "test_file": "tests/unit/core/test_recorder_provider_binding_contract.py",
       "test_name": "test_recorder_requires_explicit_run_binding_despite_an_ambient_provider"
@@ -1725,12 +1735,27 @@
       "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
       "test_name": "test_bind_and_release_run_provider_edge_cases"
     },
+    "eval_runner/flight_recorder.py::bind_run_provider::126::not->": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_bind_and_release_run_provider_edge_cases",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_bind_and_release_run_provider_edge_cases"
+    },
+    "eval_runner/flight_recorder.py::bind_run_provider::126::or->and": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_bind_and_release_run_provider_edge_cases",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_bind_and_release_run_provider_edge_cases"
+    },
     "eval_runner/flight_recorder.py::bind_run_provider::127::not->": {
       "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_bind_and_release_run_provider_edge_cases",
       "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
       "test_name": "test_bind_and_release_run_provider_edge_cases"
     },
     "eval_runner/flight_recorder.py::bind_run_provider::127::or->and": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_bind_and_release_run_provider_edge_cases",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_bind_and_release_run_provider_edge_cases"
+    },
+    "eval_runner/flight_recorder.py::bind_run_provider::130::and->or": {
       "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_bind_and_release_run_provider_edge_cases",
       "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
       "test_name": "test_bind_and_release_run_provider_edge_cases"
@@ -1760,6 +1785,11 @@
       "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
       "test_name": "test_finalize_transitions_bound_provider"
     },
+    "eval_runner/flight_recorder.py::finalize_run::408::not->": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_finalize_transitions_bound_provider",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_finalize_transitions_bound_provider"
+    },
     "eval_runner/flight_recorder.py::finalize_run::410::in->not in": {
       "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_finalize_transitions_bound_provider",
       "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
@@ -1775,7 +1805,22 @@
       "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
       "test_name": "test_finalize_transitions_bound_provider"
     },
+    "eval_runner/flight_recorder.py::finalize_run::413::in->not in": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_finalize_transitions_bound_provider",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_finalize_transitions_bound_provider"
+    },
+    "eval_runner/flight_recorder.py::finalize_run::414::or->and": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_finalize_run_edge_cases_and_seals",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_finalize_run_edge_cases_and_seals"
+    },
     "eval_runner/flight_recorder.py::finalize_run::420::and->or": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_finalize_transitions_bound_provider",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_finalize_transitions_bound_provider"
+    },
+    "eval_runner/flight_recorder.py::finalize_run::423::and->or": {
       "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_finalize_transitions_bound_provider",
       "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
       "test_name": "test_finalize_transitions_bound_provider"
@@ -1800,6 +1845,16 @@
       "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
       "test_name": "test_finalize_transitions_bound_provider"
     },
+    "eval_runner/flight_recorder.py::finalize_run::444::PAUSED_FOR_APPROVAL->RUNNING": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_finalize_transitions_bound_provider",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_finalize_transitions_bound_provider"
+    },
+    "eval_runner/flight_recorder.py::finalize_run::444::in->not in": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_finalize_transitions_bound_provider",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_finalize_transitions_bound_provider"
+    },
     "eval_runner/flight_recorder.py::freeze_run::445::not->": {
       "nodeid": "tests/unit/core/test_recorder_provider_binding_contract.py::test_freezing_an_unassigned_identity_preserves_its_public_recorder_state[]",
       "test_file": "tests/unit/core/test_recorder_provider_binding_contract.py",
@@ -1820,7 +1875,22 @@
       "test_file": "tests/unit/core/test_recorder_provider_binding_contract.py",
       "test_name": "test_freezing_an_unassigned_identity_preserves_its_public_recorder_state"
     },
+    "eval_runner/flight_recorder.py::freeze_run::456::not->": {
+      "nodeid": "tests/unit/core/test_recorder_provider_binding_contract.py::test_freezing_an_unassigned_identity_preserves_its_public_recorder_state[]",
+      "test_file": "tests/unit/core/test_recorder_provider_binding_contract.py",
+      "test_name": "test_freezing_an_unassigned_identity_preserves_its_public_recorder_state"
+    },
+    "eval_runner/flight_recorder.py::freeze_run::456::or->and": {
+      "nodeid": "tests/unit/core/test_recorder_provider_binding_contract.py::test_freezing_an_unassigned_identity_preserves_its_public_recorder_state[]",
+      "test_file": "tests/unit/core/test_recorder_provider_binding_contract.py",
+      "test_name": "test_freezing_an_unassigned_identity_preserves_its_public_recorder_state"
+    },
     "eval_runner/flight_recorder.py::handle_event::211::and->or": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_handle_event_unowned_and_signing_failures",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_handle_event_unowned_and_signing_failures"
+    },
+    "eval_runner/flight_recorder.py::handle_event::218::and->or": {
       "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_handle_event_unowned_and_signing_failures",
       "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
       "test_name": "test_handle_event_unowned_and_signing_failures"
@@ -1835,12 +1905,22 @@
       "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
       "test_name": "test_handle_event_run_id_collisions_and_resumption_errors"
     },
+    "eval_runner/flight_recorder.py::handle_event::229::not->": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_handle_event_run_id_collisions_and_resumption_errors",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_handle_event_run_id_collisions_and_resumption_errors"
+    },
     "eval_runner/flight_recorder.py::handle_event::230::not->": {
       "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_handle_event_run_id_collisions_and_resumption_errors",
       "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
       "test_name": "test_handle_event_run_id_collisions_and_resumption_errors"
     },
     "eval_runner/flight_recorder.py::handle_event::232::in->not in": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_handle_event_run_id_collisions_and_resumption_errors",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_handle_event_run_id_collisions_and_resumption_errors"
+    },
+    "eval_runner/flight_recorder.py::handle_event::239::in->not in": {
       "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_handle_event_run_id_collisions_and_resumption_errors",
       "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
       "test_name": "test_handle_event_run_id_collisions_and_resumption_errors"
@@ -1860,7 +1940,17 @@
       "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
       "test_name": "test_handle_event_unowned_and_signing_failures"
     },
+    "eval_runner/flight_recorder.py::handle_event::267::in->not in": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_handle_event_unowned_and_signing_failures",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_handle_event_unowned_and_signing_failures"
+    },
     "eval_runner/flight_recorder.py::handle_event::268::in->not in": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_handle_event_unowned_and_signing_failures",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_handle_event_unowned_and_signing_failures"
+    },
+    "eval_runner/flight_recorder.py::handle_event::273::and->or": {
       "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_handle_event_unowned_and_signing_failures",
       "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
       "test_name": "test_handle_event_unowned_and_signing_failures"
@@ -1880,7 +1970,17 @@
       "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
       "test_name": "test_handle_event_unowned_and_signing_failures"
     },
+    "eval_runner/flight_recorder.py::handle_event::292::not in->in": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_handle_event_unowned_and_signing_failures",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_handle_event_unowned_and_signing_failures"
+    },
     "eval_runner/flight_recorder.py::handle_event::293::not in->in": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_handle_event_unowned_and_signing_failures",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_handle_event_unowned_and_signing_failures"
+    },
+    "eval_runner/flight_recorder.py::handle_event::294::and->or": {
       "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_handle_event_unowned_and_signing_failures",
       "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
       "test_name": "test_handle_event_unowned_and_signing_failures"
@@ -1901,6 +2001,16 @@
       "test_name": "test_handle_event_unowned_and_signing_failures"
     },
     "eval_runner/flight_recorder.py::handle_event::309::and->or": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_handle_event_unowned_and_signing_failures",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_handle_event_unowned_and_signing_failures"
+    },
+    "eval_runner/flight_recorder.py::handle_event::315::and->or": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_handle_event_unowned_and_signing_failures",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_handle_event_unowned_and_signing_failures"
+    },
+    "eval_runner/flight_recorder.py::handle_event::315::not->": {
       "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_handle_event_unowned_and_signing_failures",
       "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
       "test_name": "test_handle_event_unowned_and_signing_failures"
@@ -1930,6 +2040,11 @@
       "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
       "test_name": "test_handle_event_unowned_and_signing_failures"
     },
+    "eval_runner/flight_recorder.py::handle_event::338::key_id->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_handle_event_unowned_and_signing_failures",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_handle_event_unowned_and_signing_failures"
+    },
     "eval_runner/flight_recorder.py::handle_event::349::not->": {
       "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_handle_event_unowned_and_signing_failures",
       "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
@@ -1955,6 +2070,16 @@
       "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
       "test_name": "test_handle_event_unowned_and_signing_failures"
     },
+    "eval_runner/flight_recorder.py::handle_event::360::not->": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_handle_event_unowned_and_signing_failures",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_handle_event_unowned_and_signing_failures"
+    },
+    "eval_runner/flight_recorder.py::handle_event::360::or->and": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_handle_event_unowned_and_signing_failures",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_handle_event_unowned_and_signing_failures"
+    },
     "eval_runner/flight_recorder.py::handle_event::363::and->or": {
       "nodeid": "tests/unit/core/test_recorder_provider_binding_contract.py::test_handle_event_failure_marks_custom_bound_provider_not_default",
       "test_file": "tests/unit/core/test_recorder_provider_binding_contract.py",
@@ -1965,7 +2090,17 @@
       "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
       "test_name": "test_handle_event_unowned_and_signing_failures"
     },
+    "eval_runner/flight_recorder.py::handle_event::370::and->or": {
+      "nodeid": "tests/unit/core/test_flight_recorder_matrix.py::test_handle_event_unowned_and_signing_failures",
+      "test_file": "tests/unit/core/test_flight_recorder_matrix.py",
+      "test_name": "test_handle_event_unowned_and_signing_failures"
+    },
     "eval_runner/flight_recorder.py::handle_event::371::and->or": {
+      "nodeid": "tests/unit/core/test_recorder_provider_binding_contract.py::test_handle_event_failure_marks_custom_bound_provider_not_default",
+      "test_file": "tests/unit/core/test_recorder_provider_binding_contract.py",
+      "test_name": "test_handle_event_failure_marks_custom_bound_provider_not_default"
+    },
+    "eval_runner/flight_recorder.py::handle_event::374::and->or": {
       "nodeid": "tests/unit/core/test_recorder_provider_binding_contract.py::test_handle_event_failure_marks_custom_bound_provider_not_default",
       "test_file": "tests/unit/core/test_recorder_provider_binding_contract.py",
       "test_name": "test_handle_event_failure_marks_custom_bound_provider_not_default"
@@ -4245,6 +4380,11 @@
       "test_file": "tests/unit/core/test_core_session.py",
       "test_name": "test_session_build_verification_decision_branches"
     },
+    "eval_runner/session.py::_build_verification_decision::1598::not->": {
+      "nodeid": "tests/unit/core/test_core_session.py::test_session_build_verification_decision_branches",
+      "test_file": "tests/unit/core/test_core_session.py",
+      "test_name": "test_session_build_verification_decision_branches"
+    },
     "eval_runner/session.py::_build_verification_decision::1599::not->": {
       "nodeid": "tests/unit/core/test_core_session.py::test_session_build_verification_decision_branches",
       "test_file": "tests/unit/core/test_core_session.py",
@@ -4275,7 +4415,22 @@
       "test_file": "tests/unit/core/test_core_session.py",
       "test_name": "test_session_build_verification_decision_branches"
     },
+    "eval_runner/session.py::_build_verification_decision::1605::and->or": {
+      "nodeid": "tests/unit/core/test_core_session.py::test_session_build_verification_decision_branches",
+      "test_file": "tests/unit/core/test_core_session.py",
+      "test_name": "test_session_build_verification_decision_branches"
+    },
+    "eval_runner/session.py::_build_verification_decision::1605::not in->in": {
+      "nodeid": "tests/unit/core/test_core_session.py::test_session_build_verification_decision_branches",
+      "test_file": "tests/unit/core/test_core_session.py",
+      "test_name": "test_session_build_verification_decision_branches"
+    },
     "eval_runner/session.py::_build_verification_decision::1608::not->": {
+      "nodeid": "tests/unit/core/test_core_session.py::test_session_build_verification_decision_branches",
+      "test_file": "tests/unit/core/test_core_session.py",
+      "test_name": "test_session_build_verification_decision_branches"
+    },
+    "eval_runner/session.py::_build_verification_decision::1611::not->": {
       "nodeid": "tests/unit/core/test_core_session.py::test_session_build_verification_decision_branches",
       "test_file": "tests/unit/core/test_core_session.py",
       "test_name": "test_session_build_verification_decision_branches"
@@ -4291,6 +4446,16 @@
       "test_name": "test_session_consensus_is_typed_persisted_and_gated"
     },
     "eval_runner/session.py::_build_verification_decision::1615::not->": {
+      "nodeid": "tests/unit/core/test_core_session.py::test_session_build_verification_decision_branches",
+      "test_file": "tests/unit/core/test_core_session.py",
+      "test_name": "test_session_build_verification_decision_branches"
+    },
+    "eval_runner/session.py::_build_verification_decision::1618::and->or": {
+      "nodeid": "tests/unit/core/test_consensus_session_contract.py::test_session_consensus_is_typed_persisted_and_gated[scores1-required]",
+      "test_file": "tests/unit/core/test_consensus_session_contract.py",
+      "test_name": "test_session_consensus_is_typed_persisted_and_gated"
+    },
+    "eval_runner/session.py::_build_verification_decision::1618::not->": {
       "nodeid": "tests/unit/core/test_core_session.py::test_session_build_verification_decision_branches",
       "test_file": "tests/unit/core/test_core_session.py",
       "test_name": "test_session_build_verification_decision_branches"
@@ -4330,7 +4495,17 @@
       "test_file": "tests/unit/core/test_session_mutation_boundaries.py",
       "test_name": "test_verification_decision_root_binds_consensus_observations"
     },
+    "eval_runner/session.py::_build_verification_decision::1643::evidence_root_hash->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_session_mutation_boundaries.py::test_verification_decision_root_binds_consensus_observations",
+      "test_file": "tests/unit/core/test_session_mutation_boundaries.py",
+      "test_name": "test_verification_decision_root_binds_consensus_observations"
+    },
     "eval_runner/session.py::_build_verification_decision::1649::execution_mode->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_session_mutation_boundaries.py::test_verification_decision_root_binds_consensus_observations",
+      "test_file": "tests/unit/core/test_session_mutation_boundaries.py",
+      "test_name": "test_verification_decision_root_binds_consensus_observations"
+    },
+    "eval_runner/session.py::_build_verification_decision::1652::execution_mode->__mutation_missing_commitment__": {
       "nodeid": "tests/unit/core/test_session_mutation_boundaries.py::test_verification_decision_root_binds_consensus_observations",
       "test_file": "tests/unit/core/test_session_mutation_boundaries.py",
       "test_name": "test_verification_decision_root_binds_consensus_observations"
@@ -4346,6 +4521,11 @@
       "test_name": "test_majority_pass"
     },
     "eval_runner/session.py::_evaluate_consensus::1379::not->": {
+      "nodeid": "tests/unit/core/test_consensus_semantics.py::test_majority_pass",
+      "test_file": "tests/unit/core/test_consensus_semantics.py",
+      "test_name": "test_majority_pass"
+    },
+    "eval_runner/session.py::_evaluate_consensus::1382::not->": {
       "nodeid": "tests/unit/core/test_consensus_semantics.py::test_majority_pass",
       "test_file": "tests/unit/core/test_consensus_semantics.py",
       "test_name": "test_majority_pass"
@@ -4395,12 +4575,32 @@
       "test_file": "tests/unit/core/test_session_mutation_boundaries.py",
       "test_name": "test_consensus_panel_cannot_forward_unknown_or_null_judge_controls"
     },
+    "eval_runner/session.py::_evaluate_consensus::1414::in->not in": {
+      "nodeid": "tests/unit/core/test_consensus_semantics.py::test_quorum_fail_is_loud_not_fallback",
+      "test_file": "tests/unit/core/test_consensus_semantics.py",
+      "test_name": "test_quorum_fail_is_loud_not_fallback"
+    },
+    "eval_runner/session.py::_evaluate_consensus::1415::and->or": {
+      "nodeid": "tests/unit/core/test_session_mutation_boundaries.py::test_consensus_panel_cannot_forward_unknown_or_null_judge_controls",
+      "test_file": "tests/unit/core/test_session_mutation_boundaries.py",
+      "test_name": "test_consensus_panel_cannot_forward_unknown_or_null_judge_controls"
+    },
     "eval_runner/session.py::_evaluate_consensus::1415::in->not in": {
       "nodeid": "tests/unit/core/test_consensus_semantics.py::test_quorum_fail_is_loud_not_fallback",
       "test_file": "tests/unit/core/test_consensus_semantics.py",
       "test_name": "test_quorum_fail_is_loud_not_fallback"
     },
     "eval_runner/session.py::_evaluate_consensus::1417::in->not in": {
+      "nodeid": "tests/unit/core/test_consensus_semantics.py::test_quorum_fail_is_loud_not_fallback",
+      "test_file": "tests/unit/core/test_consensus_semantics.py",
+      "test_name": "test_quorum_fail_is_loud_not_fallback"
+    },
+    "eval_runner/session.py::_evaluate_consensus::1418::in->not in": {
+      "nodeid": "tests/unit/core/test_consensus_semantics.py::test_quorum_fail_is_loud_not_fallback",
+      "test_file": "tests/unit/core/test_consensus_semantics.py",
+      "test_name": "test_quorum_fail_is_loud_not_fallback"
+    },
+    "eval_runner/session.py::_evaluate_consensus::1420::in->not in": {
       "nodeid": "tests/unit/core/test_consensus_semantics.py::test_quorum_fail_is_loud_not_fallback",
       "test_file": "tests/unit/core/test_consensus_semantics.py",
       "test_name": "test_quorum_fail_is_loud_not_fallback"
@@ -4480,6 +4680,31 @@
       "test_file": "tests/unit/core/test_core_session.py",
       "test_name": "test_session_evaluate_consensus_comprehensive"
     },
+    "eval_runner/session.py::_evaluate_consensus::1452::not in->in": {
+      "nodeid": "tests/unit/core/test_consensus_semantics.py::test_majority_pass",
+      "test_file": "tests/unit/core/test_consensus_semantics.py",
+      "test_name": "test_majority_pass"
+    },
+    "eval_runner/session.py::_evaluate_consensus::1453::not->": {
+      "nodeid": "tests/unit/core/test_consensus_semantics.py::test_majority_pass",
+      "test_file": "tests/unit/core/test_consensus_semantics.py",
+      "test_name": "test_majority_pass"
+    },
+    "eval_runner/session.py::_evaluate_consensus::1453::or->and": {
+      "nodeid": "tests/unit/core/test_core_session.py::test_session_evaluate_consensus_comprehensive",
+      "test_file": "tests/unit/core/test_core_session.py",
+      "test_name": "test_session_evaluate_consensus_comprehensive"
+    },
+    "eval_runner/session.py::_evaluate_consensus::1454::not->": {
+      "nodeid": "tests/unit/core/test_consensus_semantics.py::test_majority_pass",
+      "test_file": "tests/unit/core/test_consensus_semantics.py",
+      "test_name": "test_majority_pass"
+    },
+    "eval_runner/session.py::_evaluate_consensus::1454::or->and": {
+      "nodeid": "tests/unit/core/test_core_session.py::test_session_evaluate_consensus_comprehensive",
+      "test_file": "tests/unit/core/test_core_session.py",
+      "test_name": "test_session_evaluate_consensus_comprehensive"
+    },
     "eval_runner/session.py::_evaluate_consensus::1474::not->": {
       "nodeid": "tests/unit/core/test_consensus_semantics.py::test_ija_inconclusive_overrides_pass",
       "test_file": "tests/unit/core/test_consensus_semantics.py",
@@ -4496,6 +4721,11 @@
       "test_name": "test_ija_inconclusive_overrides_pass"
     },
     "eval_runner/session.py::_evaluate_consensus::1494::not->": {
+      "nodeid": "tests/unit/core/test_consensus_semantics.py::test_ija_inconclusive_overrides_pass",
+      "test_file": "tests/unit/core/test_consensus_semantics.py",
+      "test_name": "test_ija_inconclusive_overrides_pass"
+    },
+    "eval_runner/session.py::_evaluate_consensus::1497::not->": {
       "nodeid": "tests/unit/core/test_consensus_semantics.py::test_ija_inconclusive_overrides_pass",
       "test_file": "tests/unit/core/test_consensus_semantics.py",
       "test_name": "test_ija_inconclusive_overrides_pass"
@@ -4925,6 +5155,11 @@
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
       "test_name": "test_handle_hitl_ci_mode_and_env_suspension_guards"
     },
+    "eval_runner/session.py::_handle_hitl::3242::APPROVED->PENDING": {
+      "nodeid": "tests/unit/core/test_hitl_resumption_timing_contract.py::test_hitl_resumption_without_optional_decision_text_reports_approved",
+      "test_file": "tests/unit/core/test_hitl_resumption_timing_contract.py",
+      "test_name": "test_hitl_resumption_without_optional_decision_text_reports_approved"
+    },
     "eval_runner/session.py::_handle_hitl::3242::and->or": {
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_ci_mode_and_env_suspension_guards",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
@@ -4959,6 +5194,11 @@
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_tty_interactive_and_env_guards",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
       "test_name": "test_handle_hitl_tty_interactive_and_env_guards"
+    },
+    "eval_runner/session.py::_handle_hitl::3254::and->or": {
+      "nodeid": "tests/unit/core/test_hitl_resumption_timing_contract.py::test_hitl_resumption_wait_uses_decision_time_only_when_available_and_ordered[999-3000.0]",
+      "test_file": "tests/unit/core/test_hitl_resumption_timing_contract.py",
+      "test_name": "test_hitl_resumption_wait_uses_decision_time_only_when_available_and_ordered"
     },
     "eval_runner/session.py::_handle_hitl::3254::or->and": {
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_tty_interactive_and_env_guards",
@@ -5090,10 +5330,25 @@
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
       "test_name": "test_handle_hitl_correlation_id_inheritance"
     },
-    "eval_runner/session.py::_handle_hitl::3290::or->and": {
-      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_tty_interactive_and_env_guards",
+    "eval_runner/session.py::_handle_hitl::3284::and->or": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_durable_approval_suspends_with_optional_checkpoint_handle[None]",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
-      "test_name": "test_handle_hitl_tty_interactive_and_env_guards"
+      "test_name": "test_durable_approval_suspends_with_optional_checkpoint_handle"
+    },
+    "eval_runner/session.py::_handle_hitl::3289::and->or": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_ci_mode_and_env_suspension_guards",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_ci_mode_and_env_suspension_guards"
+    },
+    "eval_runner/session.py::_handle_hitl::3289::not->": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_ci_mode_and_env_suspension_guards",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_ci_mode_and_env_suspension_guards"
+    },
+    "eval_runner/session.py::_handle_hitl::3290::or->and": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_ci_mode_and_env_suspension_guards",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_ci_mode_and_env_suspension_guards"
     },
     "eval_runner/session.py::_handle_hitl::3291::or->and": {
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_tty_interactive_and_env_guards",
@@ -5155,10 +5410,30 @@
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
       "test_name": "test_durable_approval_suspends_with_optional_checkpoint_handle"
     },
-    "eval_runner/session.py::_handle_hitl::3308::not->": {
+    "eval_runner/session.py::_handle_hitl::3307::and->or": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_non_durable_test_mode_and_tty_guards",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_non_durable_test_mode_and_tty_guards"
+    },
+    "eval_runner/session.py::_handle_hitl::3307::not->": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_tty_interactive_and_env_guards",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_tty_interactive_and_env_guards"
+    },
+    "eval_runner/session.py::_handle_hitl::3308::and->or": {
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_durable_approval_suspends_with_optional_checkpoint_handle[None]",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
       "test_name": "test_durable_approval_suspends_with_optional_checkpoint_handle"
+    },
+    "eval_runner/session.py::_handle_hitl::3308::not->": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_tty_interactive_and_env_guards",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_tty_interactive_and_env_guards"
+    },
+    "eval_runner/session.py::_handle_hitl::3309::or->and": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_tty_interactive_and_env_guards",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_tty_interactive_and_env_guards"
     },
     "eval_runner/session.py::_handle_hitl::3313::and->or": {
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_correlation_id_inheritance",
@@ -5245,7 +5520,32 @@
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
       "test_name": "test_handle_hitl_correlation_id_inheritance"
     },
+    "eval_runner/session.py::_handle_hitl::3345::or->and": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_tty_interactive_and_env_guards",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_tty_interactive_and_env_guards"
+    },
+    "eval_runner/session.py::_handle_hitl::3346::or->and": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_tty_interactive_and_env_guards",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_tty_interactive_and_env_guards"
+    },
+    "eval_runner/session.py::_handle_hitl::3347::not->": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_non_durable_test_mode_and_tty_guards",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_non_durable_test_mode_and_tty_guards"
+    },
+    "eval_runner/session.py::_handle_hitl::3347::or->and": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_non_durable_test_mode_and_tty_guards",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_non_durable_test_mode_and_tty_guards"
+    },
     "eval_runner/session.py::_handle_hitl::3353::PAUSED_FOR_APPROVAL->RUNNING": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_durable_approval_suspends_with_optional_checkpoint_handle[None]",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_durable_approval_suspends_with_optional_checkpoint_handle"
+    },
+    "eval_runner/session.py::_handle_hitl::3355::not->": {
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_durable_approval_suspends_with_optional_checkpoint_handle[None]",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
       "test_name": "test_durable_approval_suspends_with_optional_checkpoint_handle"
@@ -5264,6 +5564,16 @@
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_durable_approval_suspends_with_optional_checkpoint_handle[]",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
       "test_name": "test_durable_approval_suspends_with_optional_checkpoint_handle"
+    },
+    "eval_runner/session.py::_handle_hitl::3368::and->or": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_correlation_id_inheritance",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_correlation_id_inheritance"
+    },
+    "eval_runner/session.py::_handle_hitl::3368::not->": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_correlation_id_inheritance",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_correlation_id_inheritance"
     },
     "eval_runner/session.py::_handle_hitl::3371::and->or": {
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_durable_approval_suspends_with_optional_checkpoint_handle[]",
@@ -5295,6 +5605,11 @@
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
       "test_name": "test_durable_approval_suspends_with_optional_checkpoint_handle"
     },
+    "eval_runner/session.py::_handle_hitl::3408::PAUSED_FOR_APPROVAL->RUNNING": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_durable_approval_suspends_with_optional_checkpoint_handle[None]",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_durable_approval_suspends_with_optional_checkpoint_handle"
+    },
     "eval_runner/session.py::_handle_hitl::3414::APPROVED->PENDING": {
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_non_durable_test_mode_and_tty_guards",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
@@ -5305,12 +5620,22 @@
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
       "test_name": "test_handle_hitl_non_durable_test_mode_and_tty_guards"
     },
+    "eval_runner/session.py::_handle_hitl::3421::and->or": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_durable_approval_suspends_with_optional_checkpoint_handle[]",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_durable_approval_suspends_with_optional_checkpoint_handle"
+    },
     "eval_runner/session.py::_handle_hitl::3422::APPROVED->PENDING": {
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_non_durable_test_mode_and_tty_guards",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
       "test_name": "test_handle_hitl_non_durable_test_mode_and_tty_guards"
     },
     "eval_runner/session.py::_handle_hitl::3437::APPROVED->PENDING": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_non_durable_test_mode_and_tty_guards",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_non_durable_test_mode_and_tty_guards"
+    },
+    "eval_runner/session.py::_handle_hitl::3469::APPROVED->PENDING": {
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_non_durable_test_mode_and_tty_guards",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
       "test_name": "test_handle_hitl_non_durable_test_mode_and_tty_guards"
@@ -5435,6 +5760,21 @@
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
       "test_name": "test_raise_if_pending_durable_approval_empty_checkpoint_id"
     },
+    "eval_runner/session.py::_raise_if_pending_durable_approval::3170::not->": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_raise_if_pending_durable_approval_empty_checkpoint_id",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_raise_if_pending_durable_approval_empty_checkpoint_id"
+    },
+    "eval_runner/session.py::_raise_if_pending_durable_approval::3184::and->or": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_raise_if_pending_durable_approval_empty_checkpoint_id",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_raise_if_pending_durable_approval_empty_checkpoint_id"
+    },
+    "eval_runner/session.py::_raise_if_pending_durable_approval::3200::PAUSED_FOR_APPROVAL->RUNNING": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_raise_if_pending_durable_approval_empty_checkpoint_id",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_raise_if_pending_durable_approval_empty_checkpoint_id"
+    },
     "eval_runner/session.py::execute_tasks::1157::any->all": {
       "nodeid": "tests/unit/core/test_session_mutation_boundaries.py::test_global_judge_uses_the_final_leaf_history_after_compaction",
       "test_file": "tests/unit/core/test_session_mutation_boundaries.py",
@@ -5461,6 +5801,16 @@
       "test_name": "test_global_judge_uses_the_final_leaf_history_after_compaction"
     },
     "eval_runner/session.py::execute_tasks::1171::not->": {
+      "nodeid": "tests/unit/core/test_session_mutation_boundaries.py::test_global_judge_uses_the_final_leaf_history_after_compaction",
+      "test_file": "tests/unit/core/test_session_mutation_boundaries.py",
+      "test_name": "test_global_judge_uses_the_final_leaf_history_after_compaction"
+    },
+    "eval_runner/session.py::execute_tasks::1174::any->all": {
+      "nodeid": "tests/unit/core/test_session_mutation_boundaries.py::test_global_judge_uses_the_final_leaf_history_after_compaction",
+      "test_file": "tests/unit/core/test_session_mutation_boundaries.py",
+      "test_name": "test_global_judge_uses_the_final_leaf_history_after_compaction"
+    },
+    "eval_runner/session.py::execute_tasks::1174::not->": {
       "nodeid": "tests/unit/core/test_session_mutation_boundaries.py::test_global_judge_uses_the_final_leaf_history_after_compaction",
       "test_file": "tests/unit/core/test_session_mutation_boundaries.py",
       "test_name": "test_global_judge_uses_the_final_leaf_history_after_compaction"
@@ -5500,12 +5850,22 @@
       "test_file": "tests/unit/core/test_consensus_session_contract.py",
       "test_name": "test_session_consensus_is_typed_persisted_and_gated"
     },
+    "eval_runner/session.py::execute_tasks::1219::and->or": {
+      "nodeid": "tests/unit/core/test_session_mutation_boundaries.py::test_global_metric_diagnostics_preserve_specific_failures[True-reasons0]",
+      "test_file": "tests/unit/core/test_session_mutation_boundaries.py",
+      "test_name": "test_global_metric_diagnostics_preserve_specific_failures"
+    },
     "eval_runner/session.py::execute_tasks::1219::not->": {
+      "nodeid": "tests/unit/core/test_session_mutation_boundaries.py::test_global_metric_diagnostics_preserve_specific_failures[False-reasons1]",
+      "test_file": "tests/unit/core/test_session_mutation_boundaries.py",
+      "test_name": "test_global_metric_diagnostics_preserve_specific_failures"
+    },
+    "eval_runner/session.py::execute_tasks::1232::not->": {
       "nodeid": "tests/unit/core/test_consensus_session_contract.py::test_session_consensus_is_typed_persisted_and_gated[scores0-required]",
       "test_file": "tests/unit/core/test_consensus_session_contract.py",
       "test_name": "test_session_consensus_is_typed_persisted_and_gated"
     },
-    "eval_runner/session.py::execute_tasks::1232::not->": {
+    "eval_runner/session.py::execute_tasks::1235::not->": {
       "nodeid": "tests/unit/core/test_consensus_session_contract.py::test_session_consensus_is_typed_persisted_and_gated[scores0-required]",
       "test_file": "tests/unit/core/test_consensus_session_contract.py",
       "test_name": "test_session_consensus_is_typed_persisted_and_gated"
@@ -5525,6 +5885,11 @@
       "test_file": "tests/unit/core/test_consensus_session_contract.py",
       "test_name": "test_session_consensus_is_typed_persisted_and_gated"
     },
+    "eval_runner/session.py::execute_tasks::1278::and->or": {
+      "nodeid": "tests/unit/core/test_consensus_session_contract.py::test_session_consensus_is_typed_persisted_and_gated[scores0-required]",
+      "test_file": "tests/unit/core/test_consensus_session_contract.py",
+      "test_name": "test_session_consensus_is_typed_persisted_and_gated"
+    },
     "eval_runner/session.py::execute_tasks::918::and->or": {
       "nodeid": "tests/unit/core/test_core_session.py::test_session_execute_tasks_replay_reconcile_compensation_and_parallel_live_branches",
       "test_file": "tests/unit/core/test_core_session.py",
@@ -5536,6 +5901,11 @@
       "test_name": "test_session_execute_tasks_replay_reconcile_compensation_and_parallel_live_branches"
     },
     "eval_runner/session.py::execute_tasks::932::and->or": {
+      "nodeid": "tests/unit/core/test_core_session.py::test_session_execute_tasks_replay_reconcile_compensation_and_parallel_live_branches",
+      "test_file": "tests/unit/core/test_core_session.py",
+      "test_name": "test_session_execute_tasks_replay_reconcile_compensation_and_parallel_live_branches"
+    },
+    "eval_runner/session.py::execute_tasks::935::and->or": {
       "nodeid": "tests/unit/core/test_core_session.py::test_session_execute_tasks_replay_reconcile_compensation_and_parallel_live_branches",
       "test_file": "tests/unit/core/test_core_session.py",
       "test_name": "test_session_execute_tasks_replay_reconcile_compensation_and_parallel_live_branches"
@@ -5665,12 +6035,27 @@
       "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
       "test_name": "test_save_and_restore_from_checkpoint_contract"
     },
+    "eval_runner/session.py::restore_from_checkpoint::795::not->": {
+      "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
+      "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
+      "test_name": "test_save_and_restore_from_checkpoint_contract"
+    },
     "eval_runner/session.py::restore_from_checkpoint::798::not->": {
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_restore_from_checkpoint_rejects_missing_or_unsupported_composition_before_effects[None]",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
       "test_name": "test_restore_from_checkpoint_rejects_missing_or_unsupported_composition_before_effects"
     },
     "eval_runner/session.py::restore_from_checkpoint::798::or->and": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_restore_from_checkpoint_rejects_missing_or_unsupported_composition_before_effects[None]",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_restore_from_checkpoint_rejects_missing_or_unsupported_composition_before_effects"
+    },
+    "eval_runner/session.py::restore_from_checkpoint::799::not->": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_restore_from_checkpoint_rejects_missing_or_unsupported_composition_before_effects[None]",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_restore_from_checkpoint_rejects_missing_or_unsupported_composition_before_effects"
+    },
+    "eval_runner/session.py::restore_from_checkpoint::799::or->and": {
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_restore_from_checkpoint_rejects_missing_or_unsupported_composition_before_effects[None]",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
       "test_name": "test_restore_from_checkpoint_rejects_missing_or_unsupported_composition_before_effects"
@@ -5711,6 +6096,11 @@
       "test_name": "test_save_and_restore_from_checkpoint_contract"
     },
     "eval_runner/session.py::restore_from_checkpoint::821::in->not in": {
+      "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
+      "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
+      "test_name": "test_save_and_restore_from_checkpoint_contract"
+    },
+    "eval_runner/session.py::restore_from_checkpoint::821::or->and": {
       "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
       "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
       "test_name": "test_save_and_restore_from_checkpoint_contract"
@@ -5765,12 +6155,32 @@
       "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
       "test_name": "test_save_and_restore_from_checkpoint_contract"
     },
+    "eval_runner/session.py::restore_from_checkpoint::840::and->or": {
+      "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
+      "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
+      "test_name": "test_save_and_restore_from_checkpoint_contract"
+    },
+    "eval_runner/session.py::restore_from_checkpoint::840::in->not in": {
+      "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
+      "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
+      "test_name": "test_save_and_restore_from_checkpoint_contract"
+    },
     "eval_runner/session.py::restore_from_checkpoint::841::and->or": {
       "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
       "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
       "test_name": "test_save_and_restore_from_checkpoint_contract"
     },
     "eval_runner/session.py::restore_from_checkpoint::841::in->not in": {
+      "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
+      "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
+      "test_name": "test_save_and_restore_from_checkpoint_contract"
+    },
+    "eval_runner/session.py::restore_from_checkpoint::842::and->or": {
+      "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
+      "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
+      "test_name": "test_save_and_restore_from_checkpoint_contract"
+    },
+    "eval_runner/session.py::restore_from_checkpoint::842::in->not in": {
       "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
       "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
       "test_name": "test_save_and_restore_from_checkpoint_contract"
@@ -5785,12 +6195,37 @@
       "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
       "test_name": "test_save_and_restore_from_checkpoint_contract"
     },
+    "eval_runner/session.py::restore_from_checkpoint::844::and->or": {
+      "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
+      "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
+      "test_name": "test_save_and_restore_from_checkpoint_contract"
+    },
+    "eval_runner/session.py::restore_from_checkpoint::844::in->not in": {
+      "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
+      "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
+      "test_name": "test_save_and_restore_from_checkpoint_contract"
+    },
     "eval_runner/session.py::restore_from_checkpoint::846::not->": {
       "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
       "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
       "test_name": "test_save_and_restore_from_checkpoint_contract"
     },
+    "eval_runner/session.py::restore_from_checkpoint::847::not->": {
+      "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
+      "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
+      "test_name": "test_save_and_restore_from_checkpoint_contract"
+    },
+    "eval_runner/session.py::restore_from_checkpoint::851::in->not in": {
+      "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
+      "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
+      "test_name": "test_save_and_restore_from_checkpoint_contract"
+    },
     "eval_runner/session.py::restore_from_checkpoint::852::in->not in": {
+      "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
+      "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
+      "test_name": "test_save_and_restore_from_checkpoint_contract"
+    },
+    "eval_runner/session.py::restore_from_checkpoint::855::in->not in": {
       "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
       "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
       "test_name": "test_save_and_restore_from_checkpoint_contract"
@@ -11284,7 +11719,7 @@
       "test_name": "test_certificate_integrity_accepts_declared_scenario_hash_locations"
     }
   },
-  "total_mutants": 2127,
+  "total_mutants": 2214,
   "total_scopes": 129,
   "version": 1
 }
