@@ -91,7 +91,7 @@ nlp = [
     "agentv-runtime[datasets,embeddings]",
 ]
 docs = [
-    "pypdf==7.4.1",
+    "pypdf==7.4.2",
     "python-docx==1.2.0",
     "lxml==6.2.1",
     "weasyprint>=70.0",
