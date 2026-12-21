@@ -195,13 +195,21 @@ def test_sanitize_bearer_token():
     assert "Bearer [REDACTED]" in result["auth"]
 
 
-def test_sanitize_format_string():
-    """Format-string injection (`{`, `}`) must be neutralized."""
+def test_sanitize_preserves_literal_data_and_safe_log_rendering(caplog):
+    """Sanitization is lossless for literal braces; rendering never evaluates them."""
+    import json
+    import logging
+
     from eval_runner.events import sanitize_payload
 
-    data = {"payload": "{malicious_format}"}
+    data = {"payload": '{"instruction":"{malicious_format}","nested":{"value":1}}'}
     result = sanitize_payload(data)
-    assert "{" not in result["payload"] or "{{" in result["payload"]
+    assert result == data
+    assert sanitize_payload(result) == result
+    assert json.loads(result["payload"])["instruction"] == "{malicious_format}"
+    with caplog.at_level(logging.WARNING):
+        logging.getLogger(__name__).warning("Observed payload: %s", result["payload"])
+    assert result["payload"] in caplog.text
 
 
 # ──────────────────────────────────────────────────────────────────────────────

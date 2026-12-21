@@ -42,8 +42,8 @@ def sanitize_payload(data: dict) -> dict:
         s = re.sub(r"gh[po]_[a-zA-Z0-9]{36,}", "[REDACTED_GITHUB_TOKEN]", s)
         # Bearer authorization headers
         s = re.sub(r"Bearer\s+\S+", "Bearer [REDACTED]", s)
-        # Format-string injection prevention
-        s = s.replace("{", "{{").replace("}", "}}")
+        # Payloads are data, never format templates. Preserve literal JSON/braces;
+        # output sinks must use parameterized rendering rather than reinterpret data.
         return s
 
     def recursive_sanitize(obj):

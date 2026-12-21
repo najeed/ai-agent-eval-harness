@@ -75,7 +75,7 @@ The following tables summarize the licenses of our core dependencies and optiona
 | **aiohttp** | 3.14.5 | Apache 2.0 | [Apache-2.0.txt](LICENSES/Apache-2.0.txt) |
 | **click** | 8.5.1 | BSD-3-Clause | [BSD-3-Clause.txt](LICENSES/BSD-3-Clause.txt) |
 | **pandas** | 3.1.1 | BSD-3-Clause | [BSD-3-Clause.txt](LICENSES/BSD-3-Clause.txt) |
-| **pyarrow** | 26.0.1 | Apache 2.0 | [Apache-2.0.txt](LICENSES/Apache-2.0.txt) |
+| **pyarrow** | 27.0.0 | Apache 2.0 | [Apache-2.0.txt](LICENSES/Apache-2.0.txt) |
 | **pydantic** | 2.14.4 | MIT | [MIT.txt](LICENSES/MIT.txt) |
 
 ### 2.6 Optional Ecosystem & Framework Integrations (`pyproject.toml [project.optional-dependencies]`)
@@ -94,7 +94,7 @@ The following tables summarize the licenses of our core dependencies and optiona
 | **langchain-openai** | 1.8.11 | MIT | [MIT.txt](LICENSES/MIT.txt) |
 | **langgraph** | 1.3.5 | MIT | [MIT.txt](LICENSES/MIT.txt) |
 | **langserve** | 0.3.3 | MIT | [MIT.txt](LICENSES/MIT.txt) |
-| **langsmith** | 0.18.0 | MIT | [MIT.txt](LICENSES/MIT.txt) |
+| **langsmith** | 0.18.1 | MIT | [MIT.txt](LICENSES/MIT.txt) |
 | **lxml** | 6.2.1 | BSD-3-Clause | [BSD-3-Clause.txt](LICENSES/BSD-3-Clause.txt) |
 | **pypdf** | 7.4.2 | BSD-3-Clause | [BSD-3-Clause.txt](LICENSES/BSD-3-Clause.txt) |
 | **python-docx** | 1.2.0 | MIT | [MIT.txt](LICENSES/MIT.txt) |

@@ -26,6 +26,12 @@ def is_production() -> bool:
 # Industrial Hardening: Use abspath to bypass Windows Roaming redirection
 _lib_dir = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = Path(os.getenv("PROJECT_ROOT", os.path.dirname(_lib_dir))).absolute()
+# An explicitly configured, already-built UI artifact may live outside the source checkout.
+UI_BUILD_DIR = (
+    Path(os.environ["AGENTV_UI_BUILD_DIR"]).expanduser().resolve()
+    if os.environ.get("AGENTV_UI_BUILD_DIR")
+    else None
+)
 
 # [Industrial Path Hardening]
 
