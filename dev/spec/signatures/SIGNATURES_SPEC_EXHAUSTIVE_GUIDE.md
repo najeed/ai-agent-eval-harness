@@ -4,7 +4,7 @@
 
 Companion specs: [Verification Certificates](../vc/VC_SPEC_EXHAUSTIVE_GUIDE.md), [Verification Packages](../agentv-package/AGENTV_PACKAGE_EXHAUSTIVE_GUIDE.md), [Runs](../runs/RUNS_SPEC_EXHAUSTIVE_GUIDE.md), and [Extensions](../extensions/EXTENSION_MANIFEST_EXHAUSTIVE_GUIDE.md).
 
-Implementation: [`agentv_runtime/signatures.py`](../../agentv_runtime/signatures.py). This guide defines the signature profile; the companion artifact and authoritative-verdict contracts still apply. A signature proves the authenticity of its signed commitments, not that an agent succeeded.
+Implementation: [`agentv_runtime/signatures.py`](../../../../agentv_runtime/signatures.py). This guide defines the signature profile; the companion artifact and authoritative-verdict contracts still apply. A signature proves the authenticity of its signed commitments, not that an agent succeeded.
 
 ---
 
@@ -59,7 +59,7 @@ V1 supports three purposes:
 | Typed verification package | `agentv.verification-package` | `agentv.verification-package.unsigned.v1` |
 | Evaluator finalization | `agentv.evaluator-finalization` | `agentv.evaluator-finalization.unsigned.v1` |
 
-The typed verification package is [`VerificationPackage`](../../agentv_runtime/package.py), not the GUI/download wrapper surrounding certificates, traces, and graphs. Project the typed attestation itself.
+The typed verification package is [`VerificationPackage`](../../../../agentv_runtime/package.py), not the GUI/download wrapper surrounding certificates, traces, and graphs. Project the typed attestation itself.
 
 Trace-event signatures, trace seals, extension manifests, and arbitrary byte streams do not acquire this profile automatically. Adding a purpose requires an explicitly defined projection and a compatible versioned contract. The artifact schema version, certificate profile, signature profile, and envelope version are different identifiers.
 
@@ -114,7 +114,7 @@ Projection happens **before** canonicalization. RFC 8785 does not define which a
 
 Canonicalization uses UTF-8, UTF-16 code-unit ordering of object member names, ECMAScript-compatible finite number serialization, and no insignificant whitespace. Array order is retained except for the specific sorted arrays named in the frozen projections. Negative zero canonicalizes to `0`. Unicode strings are not case-folded, NFKC-normalized, or otherwise rewritten.
 
-Core's [`canonical.py`](../../agentv_runtime/canonical.py) supplies the canonical serializer. `canonical_payload_from_json(raw_bytes)` supplies strict JSON transport decoding for artifact objects: it rejects duplicate members, non-finite constants/numbers, invalid Unicode, malformed JSON, non-object artifact inputs, and integer values that would require silent binary64 rounding. Exact large binary64 values may canonicalize in integer notation; they must round-trip without changing value. Unsupported Python object types are not a JSON wire format.
+Core's [`canonical.py`](../../../../agentv_runtime/canonical.py) supplies the canonical serializer. `canonical_payload_from_json(raw_bytes)` supplies strict JSON transport decoding for artifact objects: it rejects duplicate members, non-finite constants/numbers, invalid Unicode, malformed JSON, non-object artifact inputs, and integer values that would require silent binary64 rounding. Exact large binary64 values may canonicalize in integer notation; they must round-trip without changing value. Unsupported Python object types are not a JSON wire format.
 
 `unsigned_envelope()` requires the projected payload bytes to **already equal** their RFC 8785 encoding. A caller may first canonicalize a strictly decoded artifact, but may not label arbitrary raw JSON or arbitrary bytes as canonical.
 
@@ -292,7 +292,7 @@ Current v1 policy checks apply at **verification time**. Revoked, expired, not-y
 
 ## 9. Signing Provider Contract
 
-[`SigningBackend`](../../agentv_runtime/interfaces.py) supplies `sign_payload()` and public verification capabilities. Artifact callers pass the exact `purpose` keyword.
+[`SigningBackend`](../../../../agentv_runtime/interfaces.py) supplies `sign_payload()` and public verification capabilities. Artifact callers pass the exact `purpose` keyword.
 
 `DigestEnvelopeSigningBackend(raw_backend, trusted_policy)` adapts a deliberately selected RAW provider:
 
