@@ -8,6 +8,7 @@ NOTE: This feature requires a local LLM running via Ollama to function.
 """
 
 import json
+import os
 import re
 import uuid
 from pathlib import Path
@@ -57,10 +58,18 @@ def extract_text(file_path: Path) -> str:
 
 async def translate_to_scenario(
     text: str,
-    model: str = "llama4",
-    api_url: str = "http://localhost:11434/api/generate",
+    model: str | None = None,
+    api_url: str | None = None,
+    industry: str | None = None,
 ) -> dict[str, Any]:
     """Uses a local Ollama LLM to synthesize a scenario JSON from raw text."""
+    resolved_model = model or getattr(config, "OLLAMA_MODEL", None) or "llama4"
+    base_url = (
+        getattr(config, "OLLAMA_BASE_URL", None)
+        or os.environ.get("OLLAMA_BASE_URL")
+        or "http://localhost:11434"
+    ).rstrip("/")
+    resolved_api_url = api_url or f"{base_url}/api/generate"
 
     prompt = f"""
 You are an expert evaluator converting raw unstructured requirement documents into structured 
@@ -89,11 +98,11 @@ The response should start with {{ and end with }}.
 JSON Output:
 """
 
-    payload = {"model": model, "prompt": prompt, "format": "json", "stream": False}
+    payload = {"model": resolved_model, "prompt": prompt, "format": "json", "stream": False}
 
     try:
         async with aiohttp.ClientSession() as session:
-            async with session.post(api_url, json=payload, timeout=60) as resp:
+            async with session.post(resolved_api_url, json=payload, timeout=60) as resp:
                 if resp.status != 200:
                     text_resp = await resp.text()
                     raise RuntimeError(f"Ollama API error ({resp.status}): {text_resp}")
@@ -135,14 +144,18 @@ JSON Output:
 
                 # Cleanup legacy fields
                 parsed_json["aes_version"] = 1.4
+                if industry and not parsed_json.get("industry"):
+                    parsed_json["industry"] = industry
                 # Maintenance: 'version' is legacy, only 'aes_version' remains.
                 parsed_json.pop("version", None)
                 parsed_json.pop("tasks", None)
 
                 return parsed_json
 
-    except (aiohttp.ClientError, TimeoutError, ConnectionRefusedError, OSError):
-        raise ConnectionError(f"Could not connect to Ollama at {api_url}. Is Ollama running?")  # noqa: B904
+    except (aiohttp.ClientError, TimeoutError, ConnectionRefusedError, OSError) as exc:
+        raise ConnectionError(
+            f"Could not connect to Ollama at {resolved_api_url}. Is Ollama running?"
+        ) from exc
     except json.JSONDecodeError as e:
         raise ValueError(  # noqa: B904
             f"Ollama returned invalid JSON: {e}\nRaw Response: {response_text[:200]}..."

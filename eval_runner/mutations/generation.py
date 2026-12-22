@@ -60,3 +60,27 @@ def validate_variant(scenario, lint_report):
         report.setdefault("errors", []).extend(errors)
         report.update(status="fail", score=0, tier="UNRANKED")
     return report
+
+
+def generate_and_validate_variant(
+    scenario,
+    mutation_spec,
+    *,
+    seed=None,
+    name="scenario.json",
+    mutator_mod=None,
+    linter_inst=None,
+):
+    """Canonical mutation generation + AES schema/lint validation shared by CLI and API."""
+    validate_seed(seed)
+    if mutator_mod is None:
+        from eval_runner.mutations import mutator as mutator_mod
+    if linter_inst is None:
+        from eval_runner.linter import ScenarioLinter
+
+        linter_inst = ScenarioLinter()
+
+    mutated = mutator_mod.mutate_scenario(scenario, mutation_spec, seed=seed)
+    lint_report = linter_inst.lint_dict(mutated, name=name)
+    lint_report = validate_variant(mutated, lint_report)
+    return mutated, lint_report

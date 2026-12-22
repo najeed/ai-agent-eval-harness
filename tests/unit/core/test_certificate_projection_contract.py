@@ -496,14 +496,18 @@ def test_state_claim_failures_exhaustive(monkeypatch):
     monkeypatch.setenv("AGENTV_STATE_AUTHORITY_KEY", auth_secret.decode("utf-8"))
 
     # 1. Non-mapping scenario
-    assert state_claim_failures(None, []) == ["StateClaimScenarioMissing"]
+    assert state_claim_failures(
+        None, [], require_source_authorship=False, require_temporal_bounds=False
+    ) == ["StateClaimScenarioMissing"]
 
     # 2. Invalid state assertion (non-mapping)
     scen_invalid_assert = {
         "metadata": {"state_authorities": {"orders": {"url": "https://orders.example.com"}}},
         "workflow": [{"id": "n1", "expected_outcome": ["not_a_dict"]}],
     }
-    assert state_claim_failures(scen_invalid_assert, []) == ["InvalidStateAssertion:n1"]
+    assert state_claim_failures(
+        scen_invalid_assert, [], require_source_authorship=False, require_temporal_bounds=False
+    ) == ["InvalidStateAssertion:n1"]
 
     # 3. Non-authoritative sandbox state (target == state or shim:*)
     scen_sandbox = {
@@ -517,7 +521,9 @@ def test_state_claim_failures_exhaustive(monkeypatch):
             }
         ]
     }
-    fails_sb = state_claim_failures(scen_sandbox, [])
+    fails_sb = state_claim_failures(
+        scen_sandbox, [], require_source_authorship=False, require_temporal_bounds=False
+    )
     assert "NonAuthoritativeSandboxState:n1:state" in fails_sb
     assert "NonAuthoritativeSandboxState:n1:shim:mock" in fails_sb
 
@@ -527,7 +533,7 @@ def test_state_claim_failures_exhaustive(monkeypatch):
         "workflow": [{"id": "n1", "expected_outcome": [{"target": "policy:p1"}]}],
     }
     assert "IndependentPolicyEvidenceRequired:n1:policy:p1" in state_claim_failures(
-        scen_policy_no_auth, []
+        scen_policy_no_auth, [], require_source_authorship=False, require_temporal_bounds=False
     )
 
     # 5. Expected state changes without matching external assertions
@@ -540,7 +546,7 @@ def test_state_claim_failures_exhaustive(monkeypatch):
         ]
     }
     assert "IndependentStateAuthorityRequired:n1:balance" in state_claim_failures(
-        scen_unmatched_change, []
+        scen_unmatched_change, [], require_source_authorship=False, require_temporal_bounds=False
     )
 
     # 6. Authoritative run identity missing
@@ -558,9 +564,13 @@ def test_state_claim_failures_exhaustive(monkeypatch):
             }
         ],
     }
-    assert state_claim_failures(scen_no_run_id, [], run_id=None) == [
-        "AuthoritativeRunIdentityRequired:n1"
-    ]
+    assert state_claim_failures(
+        scen_no_run_id,
+        [],
+        run_id=None,
+        require_source_authorship=False,
+        require_temporal_bounds=False,
+    ) == ["AuthoritativeRunIdentityRequired:n1"]
 
     # Baseline valid setup for execution verification
     auth_url = "https://orders.example.com"
@@ -647,7 +657,16 @@ def test_state_claim_failures_exhaustive(monkeypatch):
     }
 
     # Verify baseline valid passes with 0 failures
-    assert state_claim_failures(scen_valid, valid_events, run_id="run_100") == []
+    assert (
+        state_claim_failures(
+            scen_valid,
+            valid_events,
+            run_id="run_100",
+            require_source_authorship=False,
+            require_temporal_bounds=False,
+        )
+        == []
+    )
 
     # 7. A configured HTTP URL still requires receipts bound to that URL
     scen_http_auth = {
@@ -659,7 +678,13 @@ def test_state_claim_failures_exhaustive(monkeypatch):
     }
     assert any(
         "InvalidIndependentStateEvidence" in failure
-        for failure in state_claim_failures(scen_http_auth, valid_events, run_id="run_100")
+        for failure in state_claim_failures(
+            scen_http_auth,
+            valid_events,
+            run_id="run_100",
+            require_source_authorship=False,
+            require_temporal_bounds=False,
+        )
     )
 
     # 8. Same-origin deployment still requires the configured state source binding
@@ -672,12 +697,22 @@ def test_state_claim_failures_exhaustive(monkeypatch):
     }
     assert any(
         "InvalidIndependentStateEvidence" in failure
-        for failure in state_claim_failures(scen_self_auth, valid_events, run_id="run_100")
+        for failure in state_claim_failures(
+            scen_self_auth,
+            valid_events,
+            run_id="run_100",
+            require_source_authorship=False,
+            require_temporal_bounds=False,
+        )
     )
 
     # 9. No carriers found for node
     assert "IndependentStateObservationMissing:n1:authority:orders" in state_claim_failures(
-        scen_valid, [], run_id="run_100"
+        scen_valid,
+        [],
+        run_id="run_100",
+        require_source_authorship=False,
+        require_temporal_bounds=False,
     )
 
     # 10. Execution ID missing in event data
@@ -693,7 +728,11 @@ def test_state_claim_failures_exhaustive(monkeypatch):
         }
     ]
     assert "StateObservationExecutionIdentityMissing:n1" in state_claim_failures(
-        scen_valid, bad_exec_events, run_id="run_100"
+        scen_valid,
+        bad_exec_events,
+        run_id="run_100",
+        require_source_authorship=False,
+        require_temporal_bounds=False,
     )
 
     # 11. Observation matching none of the transitions
@@ -712,7 +751,11 @@ def test_state_claim_failures_exhaustive(monkeypatch):
         }
     ]
     assert "IndependentStateObservationMissing:exec_100:authority:orders" in state_claim_failures(
-        scen_valid, unmatched_trans_events, run_id="run_100"
+        scen_valid,
+        unmatched_trans_events,
+        run_id="run_100",
+        require_source_authorship=False,
+        require_temporal_bounds=False,
     )
 
     # 12. Pre timestamp > Post timestamp causes evidence failure (line 442)
@@ -746,7 +789,11 @@ def test_state_claim_failures_exhaustive(monkeypatch):
         }
     ]
     assert "InvalidIndependentStateEvidence:exec_100:authority:orders" in state_claim_failures(
-        scen_valid, bad_time_events, run_id="run_100"
+        scen_valid,
+        bad_time_events,
+        run_id="run_100",
+        require_source_authorship=False,
+        require_temporal_bounds=False,
     )
 
     # 13. Temporal bounds enforcement
@@ -756,7 +803,11 @@ def test_state_claim_failures_exhaustive(monkeypatch):
     }
     # Receipt timestamp is 10:00:00, which postdates completed_at 09:30:00 + skew
     assert "InvalidIndependentStateEvidence:exec_100:authority:orders" in state_claim_failures(
-        scen_valid, valid_events, execution_manifest=exec_manifest, run_id="run_100"
+        scen_valid,
+        valid_events,
+        execution_manifest=exec_manifest,
+        run_id="run_100",
+        require_source_authorship=False,
     )
 
     # 14. Single dict "url" in authorities (line 140)
@@ -790,7 +841,16 @@ def test_state_claim_failures_exhaustive(monkeypatch):
             },
         }
     ]
-    assert state_claim_failures(scen_single_dict, valid_default_events, run_id="run_100") == []
+    assert (
+        state_claim_failures(
+            scen_single_dict,
+            valid_default_events,
+            run_id="run_100",
+            require_source_authorship=False,
+            require_temporal_bounds=False,
+        )
+        == []
+    )
 
     # 15. Subpath property via dot in source (e.g. authority:orders.items)
     scen_dot = {
@@ -869,7 +929,16 @@ def test_state_claim_failures_exhaustive(monkeypatch):
             },
         }
     ]
-    assert state_claim_failures(scen_dot, dot_events, run_id="run_100") == []
+    assert (
+        state_claim_failures(
+            scen_dot,
+            dot_events,
+            run_id="run_100",
+            require_source_authorship=False,
+            require_temporal_bounds=False,
+        )
+        == []
+    )
 
     # 16. Post observation value is None
     null_post_row = dict(
@@ -904,7 +973,13 @@ def test_state_claim_failures_exhaustive(monkeypatch):
     ]
     assert (
         "InvalidIndependentStateEvidence:exec_100:authority:orders.items"
-        in state_claim_failures(scen_dot, null_dot_events, run_id="run_100")
+        in state_claim_failures(
+            scen_dot,
+            null_dot_events,
+            run_id="run_100",
+            require_source_authorship=False,
+            require_temporal_bounds=False,
+        )
     )
 
     # 17. Policy assertion evidence
@@ -946,7 +1021,16 @@ def test_state_claim_failures_exhaustive(monkeypatch):
             },
         }
     ]
-    assert state_claim_failures(scen_policy, policy_events, run_id="run_100") == []
+    assert (
+        state_claim_failures(
+            scen_policy,
+            policy_events,
+            run_id="run_100",
+            require_source_authorship=False,
+            require_temporal_bounds=False,
+        )
+        == []
+    )
 
     # 18. Policy post_observation not a mapping (line 477)
     non_map_obs = [1, 2, 3]
@@ -985,6 +1069,8 @@ def test_state_claim_failures_exhaustive(monkeypatch):
             }
         ],
         run_id="run_100",
+        require_source_authorship=False,
+        require_temporal_bounds=False,
     )
 
     # 19. Policy recomputed hash mismatch
@@ -1004,6 +1090,8 @@ def test_state_claim_failures_exhaustive(monkeypatch):
             }
         ],
         run_id="run_100",
+        require_source_authorship=False,
+        require_temporal_bounds=False,
     )
 
     # 20. Policy evaluated outcome does not match actual_after
@@ -1023,6 +1111,8 @@ def test_state_claim_failures_exhaustive(monkeypatch):
             }
         ],
         run_id="run_100",
+        require_source_authorship=False,
+        require_temporal_bounds=False,
     )
 
     # 21. Expected state changes matched by external assertion (branch 182->181)
@@ -1039,7 +1129,16 @@ def test_state_claim_failures_exhaustive(monkeypatch):
             }
         ],
     }
-    assert state_claim_failures(scen_matched_change, valid_events, run_id="run_100") == []
+    assert (
+        state_claim_failures(
+            scen_matched_change,
+            valid_events,
+            run_id="run_100",
+            require_source_authorship=False,
+            require_temporal_bounds=False,
+        )
+        == []
+    )
 
 
 def test_state_claim_receipt_and_temporal_validation_branches(monkeypatch):
@@ -1134,7 +1233,13 @@ def test_state_claim_receipt_and_temporal_validation_branches(monkeypatch):
                 },
             }
         ]
-        fails = state_claim_failures(scen_valid, evs, run_id="run_100")
+        fails = state_claim_failures(
+            scen_valid,
+            evs,
+            run_id="run_100",
+            require_source_authorship=False,
+            require_temporal_bounds=False,
+        )
         assert len(fails) > 0
 
     # 1. Identity authenticated is False (line 240)
@@ -1267,6 +1372,8 @@ def test_state_claim_receipt_and_temporal_validation_branches(monkeypatch):
                     }
                 ],
                 run_id="run_100",
+                require_source_authorship=False,
+                require_temporal_bounds=False,
             )
         )
         > 0
@@ -1317,7 +1424,11 @@ def test_state_claim_receipt_and_temporal_validation_branches(monkeypatch):
     }
     assert (
         state_claim_failures(
-            scen_valid, evs_valid, execution_manifest=manifest_in_window, run_id="run_100"
+            scen_valid,
+            evs_valid,
+            execution_manifest=manifest_in_window,
+            run_id="run_100",
+            require_source_authorship=False,
         )
         == []
     )
@@ -1331,6 +1442,7 @@ def test_state_claim_receipt_and_temporal_validation_branches(monkeypatch):
                 execution_manifest=None,
                 run_id="run_100",
                 require_temporal_bounds=True,
+                require_source_authorship=False,
             )
         )
         > 0
@@ -1344,6 +1456,7 @@ def test_state_claim_receipt_and_temporal_validation_branches(monkeypatch):
             execution_manifest={"unrelated": True},
             run_id="run_100",
             require_temporal_bounds=False,
+            require_source_authorship=False,
         )
         == []
     )
@@ -1395,10 +1508,12 @@ def test_state_claim_receipt_and_temporal_validation_branches(monkeypatch):
         scen_policy_test,
         policy_events_test,
         run_id="run_100",
+        require_source_authorship=False,
+        require_temporal_bounds=False,
     )
     monkeypatch.setattr("eval_runner.state_authority.bound_state_snapshot", real_bound)
 
-    # started_at fallback to created_at when require_temporal_bounds=True (lines 351-355, 364)
+    # Creation time cannot substitute for actual execution bounds.
     manifest_created_only = {"created_at": "2026-11-17T09:00:00+00:00"}
     fails_created = state_claim_failures(
         scen_valid,
@@ -1406,6 +1521,7 @@ def test_state_claim_receipt_and_temporal_validation_branches(monkeypatch):
         execution_manifest=manifest_created_only,
         run_id="run_100",
         require_temporal_bounds=True,
+        require_source_authorship=False,
     )
     assert len(fails_created) > 0
 
@@ -1417,6 +1533,7 @@ def test_state_claim_receipt_and_temporal_validation_branches(monkeypatch):
                 evs_valid,
                 execution_manifest={"completed_at": "2026-11-17T10:30:00+00:00"},
                 run_id="run_100",
+                require_source_authorship=False,
             )
         )
         > 0
@@ -1433,6 +1550,7 @@ def test_state_claim_receipt_and_temporal_validation_branches(monkeypatch):
                     "completed_at": "2026-11-17T10:30:00+00:00",
                 },
                 run_id="run_100",
+                require_source_authorship=False,
             )
         )
         > 0
@@ -1449,6 +1567,7 @@ def test_state_claim_receipt_and_temporal_validation_branches(monkeypatch):
                     "completed_at": "2026-11-17T10:30:00+00:00",
                 },
                 run_id="run_100",
+                require_source_authorship=False,
             )
         )
         > 0
@@ -1465,6 +1584,7 @@ def test_state_claim_receipt_and_temporal_validation_branches(monkeypatch):
                     "completed_at": "invalid",
                 },
                 run_id="run_100",
+                require_source_authorship=False,
             )
         )
         > 0
@@ -1481,6 +1601,7 @@ def test_state_claim_receipt_and_temporal_validation_branches(monkeypatch):
                     "completed_at": "2026-11-17T10:30:00",
                 },
                 run_id="run_100",
+                require_source_authorship=False,
             )
         )
         > 0
@@ -1497,6 +1618,7 @@ def test_state_claim_receipt_and_temporal_validation_branches(monkeypatch):
                     "completed_at": "2026-11-17T09:00:00+00:00",
                 },
                 run_id="run_100",
+                require_source_authorship=False,
             )
         )
         > 0
@@ -1513,6 +1635,7 @@ def test_state_claim_receipt_and_temporal_validation_branches(monkeypatch):
                     "completed_at": "2026-11-17T10:30:00+00:00",
                 },
                 run_id="run_100",
+                require_source_authorship=False,
             )
         )
         > 0

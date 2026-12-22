@@ -183,11 +183,26 @@ async def test_handle_gate_failures(tmp_path):
     with (
         patch(
             "eval_runner.verifier.TraceVerifier.verify_run",
-            return_value={"is_valid": True, "verification_status": "VERIFIED"},
+            return_value={
+                "is_valid": True,
+                "verified": True,
+                "verification_status": "VERIFIED",
+                "terminal_verdict": "CERTIFIED_PASS",
+                "certificate_authoritative": True,
+                "execution_mode": "live",
+            },
         ),
         patch(
             "eval_runner.reference.local_run_store.LocalFileRunStore.get_manifest",
             return_value={"metadata": {"git_hash": "abc"}},
+        ),
+        patch(
+            "eval_runner.reference.local_run_store.LocalFileRunStore.get_run",
+            return_value={"run_id": "r"},
+        ),
+        patch(
+            "eval_runner.reference.local_run_store.LocalFileRunStore.get_trace_bytes",
+            return_value=b'{"event":"run_start"}\n',
         ),
     ):
         assert await evaluation.handle_gate(MagicMock(run_id="r", hash=None)) == 0
@@ -196,11 +211,26 @@ async def test_handle_gate_failures(tmp_path):
     with (
         patch(
             "eval_runner.verifier.TraceVerifier.verify_run",
-            return_value={"is_valid": True, "verification_status": "VERIFIED"},
+            return_value={
+                "is_valid": True,
+                "verified": True,
+                "verification_status": "VERIFIED",
+                "terminal_verdict": "CERTIFIED_PASS",
+                "certificate_authoritative": True,
+                "execution_mode": "live",
+            },
         ),
         patch(
             "eval_runner.reference.local_run_store.LocalFileRunStore.get_manifest",
             return_value={"metadata": {"git_hash": "abc"}},
+        ),
+        patch(
+            "eval_runner.reference.local_run_store.LocalFileRunStore.get_run",
+            return_value={"run_id": "r"},
+        ),
+        patch(
+            "eval_runner.reference.local_run_store.LocalFileRunStore.get_trace_bytes",
+            return_value=b'{"event":"run_start"}\n',
         ),
     ):
         assert await evaluation.handle_gate(MagicMock(run_id="r", hash="def")) == 1
@@ -209,11 +239,26 @@ async def test_handle_gate_failures(tmp_path):
     with (
         patch(
             "eval_runner.verifier.TraceVerifier.verify_run",
-            return_value={"is_valid": True, "verification_status": "VERIFIED"},
+            return_value={
+                "is_valid": True,
+                "verified": True,
+                "verification_status": "VERIFIED",
+                "terminal_verdict": "CERTIFIED_PASS",
+                "certificate_authoritative": True,
+                "execution_mode": "live",
+            },
         ),
         patch(
             "eval_runner.reference.local_run_store.LocalFileRunStore.get_manifest",
             return_value={"metadata": {"git_hash": "abc"}},
+        ),
+        patch(
+            "eval_runner.reference.local_run_store.LocalFileRunStore.get_run",
+            return_value={"run_id": "r"},
+        ),
+        patch(
+            "eval_runner.reference.local_run_store.LocalFileRunStore.get_trace_bytes",
+            return_value=b'{"event":"run_start"}\n',
         ),
     ):
         assert await evaluation.handle_gate(MagicMock(run_id="r", hash="abc")) == 0

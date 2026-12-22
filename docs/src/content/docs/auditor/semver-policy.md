@@ -58,7 +58,7 @@ Published in `agentv_runtime` and `eval_runner`:
 
 ### 2.3. Deterministic Configuration Mesh (`ResolvedRuntimeConfig`)
 - The deterministic **SHA3-256 `config_hash`** digest calculation across all runtime parameters.
-- Four-tier configuration precedence resolution (OSS Defaults → File Config → Env Vars → Runtime Overrides).
+- Five-tier configuration precedence resolution (Runtime Overrides → Env Vars → Project Config → User Config → OSS Defaults).
 
 ### 2.4. Agent Evaluation Scenario Schema (`AES v1.4`)
 - Mandatory top-level structure: `aes_version`, `metadata`, `workflow`, `evaluation`.

@@ -240,12 +240,44 @@ async def test_handle_gate_security_and_mismatch_branches():
         patch("eval_runner.runtime_services.resolve_run_store", return_value=mock_store),
         patch(
             "eval_runner.verifier.TraceVerifier.verify_run",
-            return_value={"is_valid": True, "verification_status": "VERIFIED"},
+            return_value={
+                "is_valid": True,
+                "verified": True,
+                "verification_status": "VERIFIED",
+                "terminal_verdict": "CERTIFIED_PASS",
+                "certificate_authoritative": True,
+                "execution_mode": "live",
+            },
         ),
     ):
         assert await evaluation.handle_gate(MagicMock(run_id="run_gate", hash=None)) == 0
         assert await evaluation.handle_gate(MagicMock(run_id="run_gate", hash="commit_123")) == 0
         assert await evaluation.handle_gate(MagicMock(run_id="run_gate", hash="wrong_hash")) == 1
+
+    # Fail-closed on ATTESTED_FAIL or non-authoritative verdicts even if is_valid=True
+    for bad_verdict in (
+        {
+            "is_valid": True,
+            "verified": False,
+            "verification_status": "ATTESTED_FAIL",
+            "terminal_verdict": "ATTESTED_FAIL",
+            "certificate_authoritative": True,
+            "execution_mode": "live",
+        },
+        {
+            "is_valid": True,
+            "verified": True,
+            "verification_status": "VERIFIED",
+            "terminal_verdict": "CERTIFIED_PASS",
+            "certificate_authoritative": False,
+        },
+        {"is_valid": True, "verification_status": "VERIFIED"},
+    ):
+        with (
+            patch("eval_runner.runtime_services.resolve_run_store", return_value=mock_store),
+            patch("eval_runner.verifier.TraceVerifier.verify_run", return_value=bad_verdict),
+        ):
+            assert await evaluation.handle_gate(MagicMock(run_id="run_gate", hash=None)) == 1
 
 
 # ---------------------------------------------------------------------------
@@ -530,7 +562,11 @@ async def test_handler_evaluate_branches(tmp_path):
     with (
         patch("eval_runner.loader.load_dataset", return_value=[{"id": "s1", "title": "Scen 1"}]),
         patch("eval_runner.engine.run_evaluation", new_callable=AsyncMock),
-        patch("builtins.vars", side_effect=TypeError("vars() error")),
+        patch(
+            "eval_runner.handlers.evaluation.vars",
+            create=True,
+            side_effect=TypeError("vars() error"),
+        ),
     ):
         assert await evaluation.handle_evaluate(obj) == 0
 
@@ -570,7 +606,11 @@ async def test_handler_run_branches(tmp_path):
     with (
         patch("eval_runner.loader.load_scenario", return_value={"id": "s1", "title": "Scen 1"}),
         patch("eval_runner.engine.run_evaluation", new_callable=AsyncMock),
-        patch("builtins.vars", side_effect=TypeError("vars() error")),
+        patch(
+            "eval_runner.handlers.evaluation.vars",
+            create=True,
+            side_effect=TypeError("vars() error"),
+        ),
     ):
         assert await evaluation.handle_run(TypeErrRunArgs()) == 0
 
@@ -648,7 +688,14 @@ async def test_handler_verify_branches(tmp_path):
         patch("eval_runner.runtime_services.resolve_run_store", return_value=mock_store),
         patch(
             "eval_runner.verifier.TraceVerifier.verify_run",
-            return_value={"is_valid": True, "verification_status": "VERIFIED"},
+            return_value={
+                "is_valid": True,
+                "verified": True,
+                "verification_status": "VERIFIED",
+                "terminal_verdict": "CERTIFIED_PASS",
+                "certificate_authoritative": True,
+                "execution_mode": "live",
+            },
         ),
     ):
         assert await evaluation.handle_verify(args) == 0
@@ -704,7 +751,16 @@ async def test_handler_verify_package_all_branches(tmp_path):
         raw_trace_path=str(trace_file),
         public_key_pem=str(pub_pem_file),
         require_signature=False,
+        diagnostic=True,
     )
+    # Authoritative mode rejects caller-supplied public_key_pem
+    args_auth_with_key = MagicMock(
+        package_path=str(pkg_file),
+        raw_trace_path=str(trace_file),
+        public_key_pem=str(pub_pem_file),
+        diagnostic=False,
+    )
+    assert await evaluation.handle_verify_package(args_auth_with_key) == 1
     with patch(
         "eval_runner.verifier.VerificationAuthority.verify_package",
         return_value={"verified": True, "package_id": "p1"},
@@ -727,6 +783,7 @@ async def test_handler_verify_package_all_branches(tmp_path):
         public_key_pem="raw-inline-pem-key-not-on-disk",
         scenario_path=str(scen_file),
         require_signature=False,
+        diagnostic=True,
     )
     with patch(
         "eval_runner.verifier.VerificationAuthority.verify_package",
@@ -797,7 +854,14 @@ async def test_handler_gate_branches(tmp_path):
         patch("eval_runner.runtime_services.resolve_run_store", return_value=mock_store),
         patch(
             "eval_runner.verifier.TraceVerifier.verify_run",
-            return_value={"is_valid": True, "verification_status": "VERIFIED"},
+            return_value={
+                "is_valid": True,
+                "verified": True,
+                "verification_status": "VERIFIED",
+                "terminal_verdict": "CERTIFIED_PASS",
+                "certificate_authoritative": True,
+                "execution_mode": "live",
+            },
         ),
     ):
         assert await evaluation.handle_gate(args) == 0

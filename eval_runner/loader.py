@@ -185,6 +185,137 @@ def validate_scenario_schema(scenario_data: dict[str, Any]) -> list[str]:
     return [err.message for err in validator.iter_errors(data_to_validate)]
 
 
+def validate_scenario_structure(
+    raw_data: dict[str, Any], enforce_schema: bool = False, *, profile: str = "full"
+) -> tuple[bool, list[str]]:
+    """
+    Canonical AES 1.4 schema and semantic invariant validator shared by CLI and Console API.
+    Validates metadata, workflow node uniqueness, DAG acyclicity,
+    edge types/priorities, evaluation invariants, and optional/forced JSON Schema Draft-07.
+    """
+    errors: list[str] = []
+    if not isinstance(raw_data, dict):
+        return False, ["Scenario root must be a JSON object"]
+
+    meta = raw_data.get("metadata") or {}
+    if profile == "full":
+        scen_id = meta.get("id") or raw_data.get("id")
+        if not scen_id or not isinstance(scen_id, str):
+            errors.append("Missing required string field 'metadata.id'")
+
+    workflow = raw_data.get("workflow") or {}
+    nodes = workflow.get("nodes") or raw_data.get("nodes") or []
+    if not isinstance(nodes, list) or (profile == "full" and len(nodes) == 0):
+        errors.append("Workflow must contain at least one task node in 'workflow.nodes'")
+    elif nodes:
+        seen_node_ids: set[str] = set()
+        for idx, node in enumerate(nodes):
+            if not isinstance(node, dict):
+                errors.append(f"Node at index {idx} must be an object")
+                continue
+            nid = node.get("id")
+            if not nid or not isinstance(nid, str):
+                errors.append(f"Node at index {idx} missing required string 'id'")
+            elif nid in seen_node_ids:
+                errors.append(f"Duplicate node id '{nid}' in workflow")
+            else:
+                seen_node_ids.add(nid)
+
+            task_desc = (
+                node.get("task_description")
+                or node.get("prompt")
+                or node.get("description")
+                or node.get("task")
+            )
+            if not task_desc:
+                errors.append(f"Node '{nid or idx}' missing 'task_description' or prompt")
+
+            tools = node.get("required_tools") or []
+            if not isinstance(tools, list):
+                errors.append(f"Node '{nid or idx}' required_tools must be a list")
+
+        edges = workflow.get("edges") or raw_data.get("edges") or []
+        if isinstance(edges, list):
+            adj: dict[str, list[str]] = {nid: [] for nid in seen_node_ids}
+            valid_types = {
+                "sequential",
+                "condition",
+                "conditional",
+                "default",
+                "error",
+                "timeout",
+                "retry",
+                "compensation",
+                "parallel",
+                "join",
+            }
+            for e_idx, edge in enumerate(edges):
+                if not isinstance(edge, dict):
+                    errors.append(f"Edge at index {e_idx} must be an object")
+                    continue
+                src = edge.get("source") or edge.get("from")
+                tgt = edge.get("target") or edge.get("to")
+                if not src or src not in seen_node_ids:
+                    errors.append(f"Edge {e_idx} references unknown source node '{src}'")
+                if not tgt or tgt not in seen_node_ids:
+                    errors.append(f"Edge {e_idx} references unknown target node '{tgt}'")
+
+                edge_type = (
+                    edge.get("type") if edge.get("type") is not None else edge.get("edge_type")
+                )
+                if edge_type is not None and str(edge_type).lower() not in valid_types:
+                    errors.append(
+                        f"Edge {e_idx} has unknown type '{edge_type}' "
+                        f"(valid: {', '.join(sorted(valid_types))})"
+                    )
+
+                if "priority" in edge and edge["priority"] is not None:
+                    p = edge["priority"]
+                    is_numeric = False
+                    if isinstance(p, (int, float)) and not isinstance(p, bool):
+                        is_numeric = True
+                    elif isinstance(p, str):
+                        try:
+                            float(p)
+                            is_numeric = True
+                        except ValueError:
+                            is_numeric = False
+                    if not is_numeric:
+                        errors.append(f"Edge {e_idx} has non-numeric priority '{p}'")
+
+                if src in adj and tgt:
+                    adj[src].append(tgt)
+
+            visited: dict[str, int] = {}
+
+            def has_cycle(curr: str) -> bool:
+                visited[curr] = 0
+                for nxt in adj.get(curr, []):
+                    if nxt in visited:
+                        if visited[nxt] == 0:
+                            return True
+                    elif has_cycle(nxt):
+                        return True
+                visited[curr] = 1
+                return False
+
+            for n in seen_node_ids:
+                if n not in visited and has_cycle(n):
+                    errors.append("Workflow topology contains a cycle; must be a valid DAG")
+                    break
+
+    eval_block = raw_data.get("evaluation") or {}
+    if eval_block and isinstance(eval_block, dict):
+        assertions = eval_block.get("assertions") or []
+        if not isinstance(assertions, list):
+            errors.append("'evaluation.assertions' must be a list if defined")
+
+    if enforce_schema or "aes_version" in raw_data or "$schema" in raw_data:
+        errors.extend(validate_scenario_schema(raw_data))
+
+    return len(errors) == 0, errors
+
+
 class LoaderRegistry:
     """Registry for data loaders."""
 

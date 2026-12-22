@@ -92,7 +92,7 @@ is_valid = pqc_backend.verify_signature(
 | Variable | Default | Description |
 | :--- | :--- | :--- |
 | `PQC_ENABLED` | `false` | Set to `true` to activate the hybrid signing pipeline. |
-| `PQC_PROVIDER` | `cyclecore` | The cryptographic provider (e.g., `cyclecore`). |
+| `PQC_PROVIDER` | `cyclecore` | The cryptographic provider (`cyclecore` for remote ZES signing, or `local` for offline `LocalPQCClient` ML-DSA-65 PEM signing). |
 | `PQC_STRICT_MODE` | `false` | If `true`, fails evaluation if PQC signing fails. |
 | `EVAL_REQUIRE_SIGNING` | `false` | If `true`, fails closed (`RuntimeError`) if signing key is absent. |
 | `AUDIT_LEVEL` | `2` (recorder) | Influences event signing when a key is configured; does not alone require a missing signer. |
@@ -102,8 +102,10 @@ is_valid = pqc_backend.verify_signature(
 
 | Variable | Default | Description |
 | :--- | :--- | :--- |
-| `CYCLECORE_API_KEY` | *(None)* | Your ZES API key (Required for remote signing). |
+| `CYCLECORE_API_KEY` | *(None)* | Your ZES API key (Required when `PQC_PROVIDER=cyclecore`). |
 | `CYCLECORE_IDENTITY_ID` | `agentv_test_identity` | Configures the Python constant `config.PQC_IDENTITY_ID`. |
+| `PQC_PUBLIC_KEY_PATH` | *(None)* | Path to an explicit ML-DSA-65 SPKI PEM public key (Required when `PQC_PROVIDER=local`). |
+| `PQC_PRIVATE_KEY_PATH` | *(None)* | Path to an explicit ML-DSA-65 PKCS#8 PEM private key (Required for signing when `PQC_PROVIDER=local`; verification-only setups can omit it). |
   </TabItem>
 </Tabs>
 

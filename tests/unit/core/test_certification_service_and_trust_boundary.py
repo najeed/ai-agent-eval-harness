@@ -437,7 +437,14 @@ def test_independent_state_claim_verifier_recomputes_source_and_content_binding(
         }
     else:
         manifest = {"run_id": run_id}
-    failures = state_claim_failures(scenario, events, execution_manifest=manifest)
+    # Receipt/content validation is diagnostic; authority eligibility is tested separately.
+    failures = state_claim_failures(
+        scenario,
+        events,
+        execution_manifest=manifest,
+        require_source_authorship=False,
+        require_temporal_bounds=False,
+    )
     assert bool(failures) is (defect is not None)
     if defect == "missing_authoritative_run_id":
         assert any("AuthoritativeRunIdentityRequired" in f for f in failures)
@@ -640,7 +647,7 @@ def _seed_run(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("agent_endpoint", [None, "same_origin"])
 @pytest.mark.parametrize("source_style", ["named", "direct_url"])
-async def test_configured_http_state_can_issue_and_detached_verify_certificate(
+async def test_configured_http_state_cannot_authorize_source_authorship(
     provider, monkeypatch, aiohttp_client, agent_endpoint, source_style
 ):
     from types import SimpleNamespace
@@ -648,6 +655,7 @@ async def test_configured_http_state_can_issue_and_detached_verify_certificate(
     from aiohttp import web
 
     from agentv_runtime.package import VerificationPackage
+    from eval_runner.certification_truth import state_claim_failures
     from eval_runner.reference.signing import LocalEd25519SigningBackend
     from eval_runner.session_components.state_parity import SessionStateParityVerifier
     from eval_runner.verifier import VerificationAuthority
@@ -732,13 +740,31 @@ async def test_configured_http_state_can_issue_and_detached_verify_certificate(
             }
         ],
     )
-    certificate = execute_industrial_certification(
-        run_id, run_store=provider, scenario_data=scenario
-    )["manifest"]
-    live_verification = TraceVerifier.verify_run(run_id, run_store=provider)
-    assert live_verification["verified"] is True, live_verification
+    with pytest.raises(ValueError, match="IndependentSourceAuthorshipRequired"):
+        execute_industrial_certification(run_id, run_store=provider, scenario_data=scenario)
+    manifest = provider.get_manifest(run_id)
+    assert not manifest or not manifest.get("verification_package")
+
+    # Model an artifact issued under the previous harness-observation-only policy.
+    # Detached verification must apply today's authority checks independently.
+    with monkeypatch.context() as previous_policy:
+
+        def previous_receipt_policy(*args, **kwargs):
+            return state_claim_failures(
+                *args,
+                **dict(kwargs, require_source_authorship=False, require_temporal_bounds=False),
+            )
+
+        previous_policy.setattr(
+            "eval_runner.services.certification.state_claim_failures", previous_receipt_policy
+        )
+        previous_policy.setattr(
+            "eval_runner.verifier.state_claim_failures", previous_receipt_policy
+        )
+        certificate = execute_industrial_certification(
+            run_id, run_store=provider, scenario_data=scenario
+        )["manifest"]
     package = VerificationPackage.from_dict(certificate["verification_package"])
-    # Detached verification has public trust only; issuer private keys are absent.
     for identity in ("system_id", "eval_kernel"):
         (config.TRUST_ROOT / identity / "private_key.pem").unlink()
     result = VerificationAuthority.verify_package(
@@ -747,8 +773,8 @@ async def test_configured_http_state_can_issue_and_detached_verify_certificate(
         canonical_manifest=certificate["execution_manifest"],
         scenario_data=scenario,
     )
-    assert result["certified"] is True, result["failures"]
-    assert result["authoritative"] is True
+    assert result["certified"] is False
+    assert any("IndependentSourceAuthorshipRequired" in f for f in result["failures"])
 
 
 def test_certification_signs_provider_owned_exact_trace_bytes(provider):

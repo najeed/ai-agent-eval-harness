@@ -88,6 +88,7 @@ graph TD
 
 5. **State Authority & Declarative Condition Engine (`eval_runner/state_authority.py`, `eval_runner/reference/field_policy.py`)**:
    - **`ExternalStateAuthorityRegistry`**: Manages external state authority connectors for dynamic HTTP and enterprise target states, preserving complete endpoint paths (e.g. `/healthcare/state`).
+   - Connector signatures attest harness observation. External business-state certification requires independent source authorship, which the current connector receipt contract cannot establish; issuance and detached verification reject those claims. See [evidence boundaries](../auditor/trust-protocol.md#authoritative-evidence-boundaries).
    - **Declarative AST Condition Engine (`evaluate_declarative_rule`)**: High-performance, AST-based rule evaluation executing scenario preconditions and postconditions without unsafe `eval()` executions.
 
 6. **Scenario Catalog & Static Analysis (`eval_runner/catalog.py`, `eval_runner/linter.py`)**:

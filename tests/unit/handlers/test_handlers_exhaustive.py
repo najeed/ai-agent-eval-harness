@@ -78,12 +78,11 @@ async def test_handle_aes_validate_various_paths(tmp_path, capsys):
     assert await scenarios.handle_aes_validate(args) == 1
     assert "No AES scenarios found" in capsys.readouterr().out
 
-    # 2. Directory with mixed files
-    (tmp_path / "s1.aes.yaml").write_text("aes_version: 1.4")
-    (tmp_path / "s2.json").write_text("{}")
+    # 2. Directory with mixed files validated via canonical loader.validate_scenario_schema
+    (tmp_path / "s1.aes.yaml").write_text("aes_version: 1.4\n", encoding="utf-8")
+    (tmp_path / "s2.json").write_text("{}", encoding="utf-8")
     args = MagicMock(path=str(tmp_path), export=None)
-    with patch("eval_runner.handlers.scenarios.validator_for"):
-        # Should succeed because we patched validator
+    with patch("eval_runner.loader.validate_scenario_schema", return_value=[]):
         assert await scenarios.handle_aes_validate(args) == 0
 
 

@@ -6,6 +6,7 @@ def explain_run(
     *,
     run_store: object,
     context: dict | None = None,
+    explain_fn: object | None = None,
 ) -> dict:
     """Explain the authoritative event stream owned by ``run_store``."""
     get_events = getattr(run_store, "get_events", None)
@@ -14,7 +15,8 @@ def explain_run(
     events = get_events(run_id, offset=0, limit=10_000_000, context=context)
     if not events:
         raise LookupError(f"Run '{run_id}' has no provider-owned events")
-    return explain_events(events)
+    fn = explain_fn if callable(explain_fn) else explain_events
+    return fn(events)
 
 
 def explain_events(events: list[dict]) -> dict:

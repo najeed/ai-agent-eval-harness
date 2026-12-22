@@ -312,7 +312,7 @@ def real_chain(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "RUN_LOG_DIR", tmp_path / "runs")
     monkeypatch.setattr(config, "REPORTS_DIR", tmp_path / "reports")
     monkeypatch.setattr(config, "TRUST_ROOT", tmp_path / "keys")
-    for identity in ("system_id", "eval_kernel"):
+    for identity in ("system_id", "eval_kernel", "ledger_authority"):
         IdentityService._provision_local_identity(identity)
     (tmp_path / "keys" / "state_authority.key").write_bytes(
         b"release_chain_state_authority_key_1234"
@@ -350,7 +350,14 @@ def real_chain(tmp_path, monkeypatch):
 
     client_ssl_ctx = ssl.create_default_context(cafile=str(cert_path))
 
-    state = {"balance": 100, "reads": [], "agent_calls": 0, "lie": False, "unavailable": False}
+    state = {
+        "balance": 100,
+        "reads": [],
+        "agent_calls": 0,
+        "lie": False,
+        "unavailable": False,
+        "sign_authority": True,
+    }
     auth_token = "Bearer test-ledger-auth-token"
     authority = Flask("release-independent-authority")
 
@@ -364,7 +371,20 @@ def real_chain(tmp_path, monkeypatch):
         state["reads"].append(state["balance"])
         if state["unavailable"]:
             return jsonify({"error": "observation unavailable"}), 503
-        return jsonify({"balance": state["balance"]})
+        payload = {"balance": state["balance"]}
+        resp = jsonify(payload)
+        if state.get("sign_authority", True):
+            from eval_runner.state_authority import create_source_attestation
+
+            att = create_source_attestation(
+                authority_id="ledger_authority",
+                source_id=_digest(
+                    f"https://127.0.0.1:{authority_server.server_port}/state".encode()
+                ),
+                response_digest=_digest(_json_bytes(payload)),
+            )
+            resp.headers["X-AgentV-Source-Attestation"] = json.dumps(att)
+        return resp
 
     @authority.post("/apply")
     def apply():
@@ -732,3 +752,27 @@ async def test_release_evidence_chain_matrix(real_chain, case, boundary, expecte
     ), product
     if expected:
         assert TraceVerifier.verify_run(run_id, run_store=store)["verified"] is True
+
+
+@pytest.mark.acceptance
+@pytest.mark.acceptance_release
+@pytest.mark.asyncio
+async def test_real_http_observations_cannot_authorize_source_authorship(real_chain):
+    """Real external state success remains distinct from source-authored proof."""
+    scenario, store, state = real_chain
+    state["sign_authority"] = False
+    run_id = "release-harness-observation-only"
+    await DefaultRunner(run_store=store).run(
+        scenario,
+        run_id=run_id,
+        metadata={"execution_mode": "live"},
+        max_turns=1,
+    )
+    assert state["agent_calls"] >= 1
+    assert state["reads"][0] == 100
+    assert state["balance"] == 75
+    assert len(state["reads"]) >= 2
+    with pytest.raises(ValueError, match="IndependentSourceAuthorshipRequired"):
+        execute_industrial_certification(run_id, run_store=store, scenario_data=scenario)
+    assert not (store.get_manifest(run_id) or {}).get("verification_package")
+    assert TraceVerifier.verify_run(run_id, run_store=store)["verified"] is False

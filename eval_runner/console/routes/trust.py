@@ -53,8 +53,10 @@ def certify_run():
             400,
         )
 
+    from eval_runner.services.certification import resolve_certification_identity
+
     # Derive signer identity server-side from configured certification authority (P0-5 / Defect 6)
-    server_identity = getattr(config, "AES_CERTIFICATION_IDENTITY", "system_id")
+    server_identity = resolve_certification_identity(None, allow_override=False)
 
     try:
         from eval_runner.runtime_services import resolve_signing_backend

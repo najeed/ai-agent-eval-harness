@@ -307,3 +307,33 @@ def save_scenario_json(scenario: dict[str, Any], output_path: Path):
     with open(output_path, "w", encoding="utf-8") as f:
         json.dump(scenario, f, indent=4)
     print(f"   [SpecParser] Scenario template saved to: {output_path}")
+
+
+async def convert_spec_to_scenario(
+    *,
+    markdown_text: str | None = None,
+    input_path: str | Path | None = None,
+    output_path: str | Path | None = None,
+    allowed_root: str | Path | None = None,
+) -> dict[str, Any]:
+    """Canonical Markdown/PRD -> AES scenario conversion shared by CLI and Console API."""
+    from . import utils
+
+    if not markdown_text:
+        if not input_path:
+            raise ValueError("Missing markdown text or input_path")
+        if allowed_root is not None and not utils.is_path_safe(input_path, allowed_root):
+            raise PermissionError(f"Access denied: input_path outside project root: {input_path}")
+        src_path = Path(input_path)
+        if not src_path.exists():
+            raise FileNotFoundError(f"input_path not found: {input_path}")
+        markdown_text = src_path.read_text(encoding="utf-8")
+
+    scenario = await parse_markdown_to_scenario(markdown_text)
+
+    if output_path:
+        if allowed_root is not None and not utils.is_path_safe(output_path, allowed_root):
+            raise PermissionError(f"Access denied: output_path outside project root: {output_path}")
+        save_scenario_json(scenario, Path(output_path))
+
+    return scenario

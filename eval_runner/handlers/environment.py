@@ -122,7 +122,9 @@ async def handle_auto_translate(args):
     try:
         text = auto_translate.extract_text(args.input)
         scenario = await auto_translate.translate_to_scenario(
-            text, industry=args.industry, model=args.model
+            text,
+            industry=getattr(args, "industry", None),
+            model=getattr(args, "model", None),
         )
         auto_translate.save_scenario(scenario, Path(args.output or "translated_scenario.json"))
         return 0

@@ -12,6 +12,7 @@ from pathlib import Path
 
 from .. import config, utils
 from ..run_lifecycle import RunSuspendedForApproval
+from ..services.run_access import is_safe_run_id as _is_safe_run_id, resolve_cli_context
 
 logger = logging.getLogger(__name__)
 
@@ -102,9 +103,8 @@ def load_plugins_from_args(args):
                 print(f"   [CLI] Warning: Failed to load plugin {p}: {e}")
 
 
-async def handle_evaluate(args, *, runner=None):
-    """Execution logic for the 'evaluate' command."""
-    # [Audit BUG-04] Robust environment overrides
+def _prepare_cli_execution(args, *, runner) -> tuple[int | None, dict]:
+    """Apply shared CLI environment overrides, seed, plugins, and agent metadata."""
     run_log_dir = getattr(args, "run_log_dir", None)
     if runner is None and run_log_dir and isinstance(run_log_dir, str):
         os.environ["RUN_LOG_DIR"] = run_log_dir
@@ -126,16 +126,34 @@ async def handle_evaluate(args, *, runner=None):
 
     base_seed = seed if isinstance(seed, int) else None
 
-    # Load plugins early (v1.3.0 Industrial Standards)
     if runner is None:
         load_plugins_from_args(args)
 
     agent_metadata = prepare_agent_env(args, explicit=runner is not None)
+    return base_seed, agent_metadata
+
+
+def _validated_attempts_and_mode(args) -> tuple[int, str | None, dict]:
+    attempts = getattr(args, "attempts", 1)
+    if not isinstance(attempts, int) or isinstance(attempts, bool):
+        attempts = 1
+    if attempts <= 0:
+        raise ValueError("--attempts must be positive")
+    try:
+        args_dict = vars(args)
+    except TypeError:
+        args_dict = {}
+    clean_args = {k: v for k, v in args_dict.items() if not callable(v)}
+    execution_mode = getattr(args, "execution_mode", None)
+    return attempts, execution_mode, clean_args
+
+
+async def handle_evaluate(args, *, runner=None):
+    """Execution logic for the 'evaluate' command."""
+    base_seed, agent_metadata = _prepare_cli_execution(args, runner=runner)
 
     try:
         _validate_explicit_arguments(args, runner)
-        # Lazy Import: defer execution components until the batch begins.
-        # or loading full execution runtimes until the batch evaluation actually begins.
         from eval_runner.runtime_services import resolve_plugin_registry
 
         from .. import engine, loader
@@ -176,37 +194,27 @@ async def handle_evaluate(args, *, runner=None):
     try:
         batch_results = []
         for i, scenario in enumerate(scenarios):
-            attempts = getattr(args, "attempts", 1)
-            if not isinstance(attempts, int) or isinstance(attempts, bool):
-                attempts = 1
-            if attempts <= 0:
-                raise ValueError("--attempts must be positive")
+            attempts, execution_mode, clean_args = _validated_attempts_and_mode(args)
             # One runner owns all attempts, deterministic seeds and Pass@K evidence.
             explicit_id = getattr(args, "run_id", None)
             run_id = explicit_id if isinstance(explicit_id, str) else None
             if run_id and len(scenarios) > 1:
                 run_id = f"{run_id}-{i + 1:04d}"
             print(f"[{i + 1}/{len(scenarios)}] Evaluating {attempts} attempt(s)")
-            try:
-                args_dict = vars(args)
-            except TypeError:
-                args_dict = {}
-            clean_args = {k: v for k, v in args_dict.items() if not callable(v)}
-            execution_mode = getattr(args, "execution_mode", None)
-            if execution_mode in ("live", "hybrid", "simulated"):
-                scenario = dict(scenario)
-                scenario["execution_mode"] = execution_mode
-            results = await engine.run_evaluation(
-                scenario,
-                **({"runner": runner} if runner is not None else {}),
+            from eval_runner.execution_service import submit_cli_evaluation
+
+            results = await submit_cli_evaluation(
+                scenario=scenario,
                 run_id=run_id,
                 attempts=attempts,
-                seed=base_seed,
-                metadata={
-                    "args": clean_args,
-                    "plugin_provenance": plugin_registry.provenance_map,
-                    **agent_metadata,
-                },
+                base_seed=base_seed,
+                execution_mode=execution_mode,
+                clean_args=clean_args,
+                plugin_provenance=plugin_registry.provenance_map,
+                agent_metadata=agent_metadata,
+                runner=runner,
+                engine_run_fn=engine.run_evaluation,
+                context=resolve_cli_context(args),
             )
             batch_results.append(
                 {
@@ -239,37 +247,10 @@ async def handle_evaluate(args, *, runner=None):
 
 async def handle_run(args, *, runtime_metadata=None, runner=None):
     """Loads a single scenario and executes the evaluation."""
-    # [Audit BUG-04] Robust environment overrides
-    run_log_dir = getattr(args, "run_log_dir", None)
-    if runner is None and run_log_dir and isinstance(run_log_dir, str):
-        os.environ["RUN_LOG_DIR"] = run_log_dir
-
-    per_run_logs = getattr(args, "per_run_logs", None)
-    if runner is None and per_run_logs is not None:
-        os.environ["RUN_LOG_PER_RUN"] = "true" if per_run_logs else "false"
-
-    master_log = getattr(args, "master_log", None)
-    if runner is None and master_log is not None:
-        os.environ["RUN_LOG_MASTER"] = "true" if master_log else "false"
-
-    seed = getattr(args, "seed", None)
-    if runner is None and seed is not None and isinstance(seed, int | str):
-        import random
-
-        random.seed(seed)
-        print(f"[CLI] Set random seed to: {seed}")
-
-    base_seed = seed if isinstance(seed, int) else None
-
-    # Load plugins early (v1.3.0 Industrial Standards)
-    if runner is None:
-        load_plugins_from_args(args)
-
-    agent_metadata = prepare_agent_env(args, explicit=runner is not None)
+    base_seed, agent_metadata = _prepare_cli_execution(args, runner=runner)
 
     try:
         _validate_explicit_arguments(args, runner)
-        # Lazy Import: defer execution components until command execution.
         from eval_runner.runtime_services import resolve_plugin_registry
 
         from .. import engine, loader
@@ -283,32 +264,22 @@ async def handle_run(args, *, runtime_metadata=None, runner=None):
         scenarios = loaded if isinstance(loaded, list) else [loaded]
 
         for scenario in scenarios:
-            # [Iteration 4: Forensic Metadata]
-            try:
-                args_dict = vars(args)
-            except TypeError:
-                args_dict = {}
-            attempts = getattr(args, "attempts", 1)
-            if not isinstance(attempts, int):
-                attempts = 1
+            attempts, execution_mode, clean_args = _validated_attempts_and_mode(args)
+            from eval_runner.execution_service import submit_cli_evaluation
 
-            clean_args = {k: v for k, v in args_dict.items() if not callable(v)}
-            execution_mode = getattr(args, "execution_mode", None)
-            if execution_mode:
-                scenario = dict(scenario)
-                scenario["execution_mode"] = execution_mode
-            await engine.run_evaluation(
-                scenario,
-                **({"runner": runner} if runner is not None else {}),
+            await submit_cli_evaluation(
+                scenario=scenario,
                 run_id=getattr(args, "run_id", None),
                 attempts=attempts,
-                seed=base_seed,
-                metadata={
-                    **(runtime_metadata or {}),
-                    "args": clean_args,
-                    "plugin_provenance": plugin_registry.provenance_map,
-                    **agent_metadata,
-                },
+                base_seed=base_seed,
+                execution_mode=execution_mode,
+                clean_args=clean_args,
+                plugin_provenance=plugin_registry.provenance_map,
+                agent_metadata=agent_metadata,
+                runtime_metadata=runtime_metadata,
+                runner=runner,
+                engine_run_fn=engine.run_evaluation,
+                context=resolve_cli_context(args),
             )
             scenario_name = scenario.get("title", scenario.get("id", "Unknown Scenario"))
             print(f"\n   [CLI] Evaluation complete for {scenario_name}")
@@ -429,30 +400,26 @@ async def handle_verify(args):
         # --- [SSOT] Mandatory Run ID Resolution ---
         run_id = args.run_id  # Verified mandatory by CLI parser
 
-        if not run_id:
-            print("      [CRITICAL] FAILED: Run ID is mandatory for verification.")
+        if not _is_safe_run_id(run_id):
+            print(f"      [CRITICAL] FAILED: Invalid or unsafe run_id '{run_id}' for verification.")
             return 1
 
-        from eval_runner.runtime_services import resolve_run_store
+        from eval_runner.services.run_access import inspect_provider_run
 
-        from .. import verifier
-
-        store = resolve_run_store()
-        run = store.get_run(run_id)
-        if run is None and store.get_trace_bytes(run_id) is None:
-            print(f"      [CRITICAL] FAILED: Provider-owned trace for {run_id} is unavailable.")
-            return 1
-
-        result = verifier.TraceVerifier.verify_run(run_id, run_store=store)
-        is_valid = bool(result["is_valid"])
+        result, _ = inspect_provider_run(run_id, context=resolve_cli_context(args))
+        is_valid = result.get("is_valid") is True
 
         if is_valid:
             verdict = result.get("verification_status", "VERIFIED")
-            print(f"      [OK] {verdict}: Trace integrity matches manifest.")
+            print(f"      [OK] INTEGRITY_VALID ({verdict}): Trace integrity matches manifest.")
+            print("      This integrity check does not authorize deployment; use 'agentv gate'.")
             return 0
         else:
             print("      [CRITICAL] FAILED: Trace integrity compromised!")
             return 1
+    except LookupError:
+        print(f"      [CRITICAL] FAILED: Provider-owned trace for {run_id} is unavailable.")
+        return 1
     except Exception as e:
         logging.getLogger(__name__).debug("Failure in handle_verify", exc_info=True)
         print(f"❌ [ERROR] Verification FAILED: {e}")
@@ -496,6 +463,18 @@ async def handle_verify_package(args):
 
         diagnostic = getattr(args, "diagnostic", False) is True
         require_sig = not diagnostic
+        if not diagnostic and pub_key_pem is not None:
+            print(
+                "❌ Security Error: AuthoritativeVerificationRequiresTrustedProviderInputs: "
+                "caller-supplied public keys are diagnostic-only."
+            )
+            return 1
+        if not diagnostic and raw_trace_bytes is None:
+            print(
+                "❌ UNVERIFIED: TraceBytesMissing: authoritative package verification "
+                "requires raw trace bytes (--trace)."
+            )
+            return 1
         execution_manifest = None
         manifest_path = getattr(args, "execution_manifest_path", None)
         if isinstance(manifest_path, (str, Path)):
@@ -523,7 +502,11 @@ async def handle_verify_package(args):
             if scenario_data is None:
                 scenario_data = pkg_data.get("scenario")
 
-        require_scen = getattr(args, "require_scenario", False) is True or scenario_data is not None
+        require_scen = (
+            True
+            if not diagnostic
+            else (getattr(args, "require_scenario", False) is True or scenario_data is not None)
+        )
 
         from .. import verifier
 
@@ -568,46 +551,30 @@ async def handle_gate(args):
 
     # [Autonomous Discovery] Standard mandatory Run ID
     run_id = args.run_id
-    if not run_id:
-        print("[GATE] FAILURE: Run ID is mandatory for gating.")
+    if not _is_safe_run_id(run_id):
+        print("[GATE] FAILURE: Valid Run ID is mandatory for gating.")
         return 1
 
     try:
-        from eval_runner.runtime_services import resolve_run_store
+        from eval_runner.services.certification import evaluate_release_gate
+        from eval_runner.services.run_access import inspect_provider_run
 
-        from .. import verifier
-
-        provider = resolve_run_store()
-        result = verifier.TraceVerifier.verify_run(run_id, run_store=provider)
-        manifest = provider.get_manifest(run_id) or {}
-        is_valid = bool(result["is_valid"])
-
-        if result.get("verification_status") in ("NOT_FOUND", "UNVERIFIED") or not manifest:
-            print(f"[GATE] FAILURE: Manifest not found for run: {run_id}")
-            return 1
-
-        if not is_valid or not result.get(
-            "verified", result.get("verification_status") != "ATTESTED_FAIL"
-        ):
-            print(
-                "[GATE] FAILURE: Industrial Trust Verification failed "
-                "(Integrity, Ledger, or Signature)."
-            )
-            return 1
-
-        # 3. Commit Hash Check (Audit Alignment)
-        if args.hash:
-            actual_hash = manifest.get("metadata", {}).get("git_hash")
-            if actual_hash != args.hash:
-                print(f"[GATE] FAILURE: Commit mismatch! Expected {args.hash}, found {actual_hash}")
-                return 1
-
-        print(
-            f"[GATE] SUCCESS: Provider-owned verification manifest "
-            f"for '{run_id}' is valid and signed."
+        result, manifest = inspect_provider_run(run_id, context=resolve_cli_context(args))
+        passed, reason = evaluate_release_gate(
+            result,
+            manifest,
+            expected_git_hash=getattr(args, "hash", None),
         )
+        if not passed:
+            print(f"[GATE] FAILURE: {reason}")
+            return 1
+
+        print(f"[GATE] SUCCESS: {reason} (run_id='{run_id}')")
         return 0
 
+    except LookupError:
+        print(f"[GATE] FAILURE: Manifest not found for run: {run_id}")
+        return 1
     except Exception as e:
         logging.getLogger(__name__).debug("Failure in handle_gate", exc_info=True)
         print(f"[GATE] FAILURE: Unexpected failure during gating: {e}")
@@ -630,16 +597,22 @@ async def handle_certify(args):
 
     # [Autonomous Discovery] Mandatory Run ID
     run_id = args.run_id
-    if not run_id:
-        print("❌ Error: Run ID is mandatory for certification.")
+    if not _is_safe_run_id(run_id):
+        print(f"❌ Error: Invalid or unsafe run_id '{run_id}' for certification.")
         return 1
 
     try:
-        from eval_runner.runtime_services import resolve_run_store
+        from eval_runner.runtime_services import resolve_run_store, resolve_signing_backend
 
-        from ..services.certification import execute_industrial_certification
+        from ..services.certification import (
+            execute_industrial_certification,
+            resolve_certification_identity,
+        )
 
-        identity_id = args.identity if hasattr(args, "identity") and args.identity else "system_id"
+        identity_id = resolve_certification_identity(
+            args.identity if hasattr(args, "identity") and args.identity else None,
+            allow_override=not config.is_production(),
+        )
         status = args.status if hasattr(args, "status") and args.status else None
         score = float(args.score) if hasattr(args, "score") and args.score is not None else None
         policy_ref = args.policy_ref if hasattr(args, "policy_ref") else None
@@ -650,11 +623,14 @@ async def handle_certify(args):
             run_id=args.run_id,
             identity_id=identity_id,
             status=status,
+            signing_backend=resolve_signing_backend(),
             score=score,
             policy_ref=policy_ref,
             ttl=ttl_days,
+            scenario_data=None,
             behavioral_fingerprint_id=behavioral_fingerprint_id,
             run_store=resolve_run_store(),
+            context=resolve_cli_context(args),
         )
 
         print("✅ Success: Verification Certificate generated.")
@@ -684,8 +660,8 @@ async def handle_hitl_resume(args):
     reason = getattr(args, "reason", None)
     store_override = getattr(args, "store", None)
 
-    if not run_id:
-        print("❌ Error: Run ID is mandatory for hitl-resume.")
+    if not _is_safe_run_id(run_id):
+        print("❌ Error: Valid Run ID is mandatory for hitl-resume.")
         return 1
     if not approval_token:
         print("❌ Error: Approval token is mandatory for hitl-resume.")
@@ -697,75 +673,42 @@ async def handle_hitl_resume(args):
         return 1
 
     try:
-        from agentv_runtime.scope import ScopeToken
+        from eval_runner.execution_service import HitlResolutionError, resolve_and_resume_hitl
 
         from ..runtime_services import (
             resolve_approval_store,
             resolve_execution_backend,
+            resolve_plugin_registry,
             resolve_run_store,
         )
 
-        store = resolve_approval_store(store_type=store_override)
-
-        request = store.get_request(approval_token)
-        if not request:
-            print(f"❌ Error: Approval request with token '{approval_token}' not found.")
-            return 1
-
-        if request.run_id != run_id:
-            print(
-                f"❌ Error: Approval token '{approval_token}' belongs to run '{request.run_id}', "
-                f"not '{run_id}'."
-            )
-            return 1
-
-        run_context = dict(request.scope) or None
-        run_store = resolve_run_store()
-        if run_context and run_store.get_run(run_id) is not None:
-            if run_store.get_run(run_id, context=run_context) is None:
-                print("❌ Error: Run is not available from the approval request's provider scope.")
-                return 1
-        approval_scope = ScopeToken.from_tags(run_context) if run_context else None
-
-        already_resolved = request.status in ("APPROVED", "REJECTED")
-        if already_resolved:
+        outcome = resolve_and_resume_hitl(
+            run_id=run_id,
+            approval_token=approval_token,
+            decision=normalized_decision,
+            reviewer=reviewer,
+            reason=reason,
+            approval_store=resolve_approval_store(store_type=store_override),
+            run_store=resolve_run_store(),
+            backend=resolve_execution_backend(),
+            plugin_manager=resolve_plugin_registry(),
+            allow_already_resolved=True,
+            background=False,
+        )
+        if outcome.get("already_resolved"):
             print(
                 f"⚠️  Notice: Approval request '{approval_token}' "
-                f"was already resolved as '{request.status}' "
-                f"by '{request.decided_by}'."
+                f"was already resolved as '{outcome.get('status')}' "
+                f"by '{outcome.get('decided_by')}'."
             )
-            if request.status == "REJECTED":
-                return 0
-
-        if not already_resolved:
-            # A pending approval must pass the shared Runtime resolution
-            # boundary exactly once. Replaying those hooks for a durable
-            # APPROVED request can block retry/resume on unrelated plugin or
-            # projection work and is not a state transition.
-            from eval_runner.runtime_services import resolve_plugin_registry
-
-            from ..session_components.approval_manager import SessionApprovalManager
-
-            SessionApprovalManager(
-                run_id=run_id,
-                approval_store=store,
-                plugin_manager=resolve_plugin_registry(),
-                scope=approval_scope,
-                run_store=run_store,
-            ).resolve_durable_request(
-                approval_token=approval_token,
-                decision=normalized_decision,
-                decided_by=reviewer,
-                decision_reason=reason,
-            )
-
-        if normalized_decision == "REJECTED":
-            print(f"🛑 Approval REJECTED for run '{run_id}'.")
-            print(f"    - Approval Token: {approval_token}")
-            print(f"    - Reviewer: {reviewer}")
-            if reason:
-                print(f"    - Reason: {reason}")
-            print("   Execution terminated cleanly.")
+        if outcome.get("status") == "REJECTED":
+            if not outcome.get("already_resolved"):
+                print(f"🛑 Approval REJECTED for run '{run_id}'.")
+                print(f"    - Approval Token: {approval_token}")
+                print(f"    - Reviewer: {reviewer}")
+                if reason:
+                    print(f"    - Reason: {reason}")
+                print("   Execution terminated cleanly.")
             return 0
 
         print(f"✅ Approval APPROVED for run '{run_id}'.")
@@ -773,18 +716,7 @@ async def handle_hitl_resume(args):
         print(f"    - Reviewer: {reviewer}")
         print(f"   Resuming evaluation execution for run '{run_id}'...")
 
-        backend = resolve_execution_backend()
-        resume_kwargs = {
-            "run_id": run_id,
-            "resumption_token": approval_token,
-            "background": False,
-        }
-        if run_context:
-            resume_kwargs["run_store"] = run_store
-            resume_kwargs["context"] = run_context
-        backend.resume(**resume_kwargs)
-        completed_run = run_store.get_run(run_id, context=run_context or None) or {}
-        terminal_status = str(completed_run.get("status") or "").upper()
+        terminal_status = outcome.get("status", "")
         if terminal_status in {"FAILED", "ABORTED", "CANCELLED"}:
             print(f"\n   [CLI] Resumed evaluation finished {terminal_status} for run '{run_id}'.")
             return 1
@@ -792,6 +724,9 @@ async def handle_hitl_resume(args):
         print(f"\n   [CLI] Resumed evaluation completed for run '{run_id}'.")
         return 0
 
+    except HitlResolutionError as e:
+        print(f"❌ Error: {e.message}")
+        return 1
     except Exception as e:
         logging.getLogger(__name__).debug("Failure in handle_hitl_resume", exc_info=True)
         print(f"❌ Error during hitl-resume: {e}")

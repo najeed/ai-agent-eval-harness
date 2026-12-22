@@ -57,9 +57,9 @@ Protected console routes apply `@require_permission(Permission.<NAME>)`:
 from eval_runner.console.auth_manager import require_permission, Permission
 
 
-@app.route("/api/v1/runs/<run_id>/terminate", methods=["POST"])
+@app.route("/api/v1/runs/<path:run_id>/cancel", methods=["POST"])
 @require_permission(Permission.RUNS_WRITE)
-def terminate_run(run_id): ...
+def cancel_run(run_id): ...
 ```
 
 ---
@@ -110,7 +110,7 @@ The handoff token is a generic Console extension contract; Core does not import 
 Production SSE routes accept same-origin browser `EventSource` connections through the HttpOnly Console session cookie. Do not put bearer tokens, API keys, or tenant/workspace/environment identifiers in a stream URL; Core rejects them. Header credentials remain available to non-browser clients. Reconnect replay uses the standard `Last-Event-ID` header; stream handlers must treat it only as an event cursor and re-run PBAC on every reconnect.
 
 ### Verification & Capability Boundary Status
-- **Server Enforcement**: Provided via `eval_runner.console.auth.handoff_required` — a published route decorator that extensions apply to their own routes. It validates `X-Handoff-Token` or `?token=` parameter for audience (`agentv-plugin`), signature, and expiration against `JWT_SECRET`. OSS-internal routes do not use this decorator because the OSS layer does not host extension-owned endpoints; the decorator is part of the **extension API contract** consumed by the enterprise control plane and other micro-frontends.
+- **Server Enforcement**: Provided via `eval_runner.console.auth.handoff_required` — a published route decorator that extensions apply to their own routes. It validates `X-Handoff-Token` or `Authorization: Bearer <jwt>` (and `?token=` only in non-production; query-parameter tokens are rejected with `HTTP 400` when `AGENTV_ENV=production`) for audience (`agentv-plugin`), signature, and expiration against `JWT_SECRET`. OSS-internal routes do not use this decorator because the OSS layer does not host extension-owned endpoints; the decorator is part of the **extension API contract** consumed by the enterprise control plane and other micro-frontends.
 - **Client Manifest Capabilities**: Extension declared capabilities (e.g. `canCallHostApi`, `canReadRuns`) and SHA3-256 SRI are checked by the Extension Host before mounting a signed Runtime-published module. The host imports the verified origin-relative module URL only after its signed sidecar and declared chunks validate.
 - **Open Architectural Decision (Iframe & Realm Isolation)**:
   - *Current OSS Boundary*: Remote components are dynamically loaded as ECMAScript modules (ESM) into the host realm, gated by cryptographic signature and SRI verification.
@@ -231,6 +231,102 @@ generic and does not expose tenant/org mutation APIs.
 | `JWT_SECRET` | Secret key for signing console sessions and handoff JWTs | Falls back to `DASHBOARD_API_KEY` or fails in `production`. |
 | `FLIGHT_RECORDER_KEY_PATH` | Ed25519 private key path for Flight Recorder trace signing | Required when `EVAL_REQUIRE_SIGNING=true`. |
 | `DEV_PERSONA_SIMULATOR` | Enables local loopback persona switching for UI dev | Ignored in `production`. |
+### Auth Endpoint Request & Response Examples
+
+#### `POST /api/auth/login`
+```json
+// Request
+{
+  "apiKey": "your-service-or-dashboard-key"
+}
+
+// Response (200 OK)
+{
+  "status": "ok",
+  "message": "Authenticated",
+  "user": {
+    "name": "Operator",
+    "id": "operator-1",
+    "role": "Admin",
+    "permissions": ["runs:read", "runs:write", "scenarios:read", "scenarios:write", "certify:write"],
+    "workspace_id": "default"
+  }
+}
+```
+
+#### `GET /api/auth/me`
+```json
+// Response (200 OK)
+{
+  "authenticated": true,
+  "context_version": 1,
+  "context": {
+    "tenant_id": "default",
+    "workspace_id": "default",
+    "active_environment": "dev"
+  },
+  "authorized_contexts": [
+    {
+      "tenant_id": "default",
+      "workspace_id": "default",
+      "active_environment": "dev"
+    }
+  ],
+  "user": {
+    "id": "operator-1",
+    "role": "Admin"
+  }
+}
+```
+
+#### `POST /api/auth/context`
+```json
+// Request
+{
+  "workspace_id": "staging-ws",
+  "active_environment": "staging"
+}
+
+// Response (200 OK)
+{
+  "context_version": 2,
+  "context": {
+    "tenant_id": "default",
+    "workspace_id": "staging-ws",
+    "active_environment": "staging"
+  }
+}
+```
+
+#### `POST /api/auth/handoff` (`GET` also permitted in non-production)
+```json
+// Request
+{
+  "plugin_id": "enterprise-governance"
+}
+
+// Response (200 OK)
+{
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "expires_in": 900,
+  "audience": "agentv-plugin",
+  "plugin_id": "enterprise-governance",
+  "principal": {
+    "sub": "operator-1",
+    "workspace_id": "default"
+  }
+}
+```
+
+#### `POST /api/auth/logout`
+```json
+// Response (200 OK)
+{
+  "status": "ok",
+  "message": "Logged out"
+}
+```
+
 # Signed extension publishing
 
 Runtime publishes signed extensions through its configured local artifact store; publishers never provide a Console hostname or calculate integrity values in a browser. Run this command on the Runtime host (where the configured trust-root signer is available):

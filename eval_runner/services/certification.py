@@ -914,6 +914,8 @@ class CertificationService:
             events,
             execution_manifest=execution_manifest_dict,
             run_id=run_id,
+            require_temporal_bounds=True,
+            require_source_authorship=True,
         )
         if state_failures:
             raise ValueError("; ".join(state_failures))
@@ -1046,4 +1048,184 @@ def issue_certification(run_id: str, **kwargs: Any) -> dict[str, Any]:
     return CertificationService.issue_certification(run_id, **kwargs)
 
 
-__all__ = ["CertificationService", "execute_industrial_certification", "issue_certification"]
+def resolve_certification_identity(
+    requested_identity: str | None = None,
+    *,
+    allow_override: bool = False,
+) -> str:
+    """Resolve certification signer identity under one policy for CLI and REST."""
+    default_identity = getattr(config, "AES_CERTIFICATION_IDENTITY", "system_id")
+    if not requested_identity:
+        return default_identity
+    if not allow_override and requested_identity != default_identity:
+        raise PermissionError(
+            f"Certification identity override '{requested_identity}' is not permitted by policy."
+        )
+    return str(requested_identity)
+
+
+def evaluate_release_gate(
+    result: Mapping[str, Any],
+    manifest: Mapping[str, Any] | None,
+    *,
+    expected_git_hash: str | None = None,
+) -> tuple[bool, str]:
+    """Fail-closed CI/CD release gate requiring authoritative CERTIFIED_PASS."""
+    if not manifest:
+        return False, "Manifest not found for run."
+    if result.get("is_valid") is not True or result.get("verified") is not True:
+        return False, "Industrial Trust Verification failed (Integrity, Ledger, or Signature)."
+    if result.get("terminal_verdict") != "CERTIFIED_PASS":
+        return (
+            False,
+            f"Terminal verdict '{result.get('terminal_verdict')}' is not CERTIFIED_PASS.",
+        )
+    if result.get("certificate_authoritative") is not True:
+        return False, "Certificate is not authoritative (provisional or diagnostic only)."
+    if result.get("verification_status") != "VERIFIED":
+        return False, "Verification status is not VERIFIED."
+    if result.get("execution_mode") not in ("live", "hybrid"):
+        return False, "Release requires a live or hybrid execution mode."
+    if expected_git_hash:
+        actual_hash = (manifest.get("metadata") or {}).get("git_hash")
+        if actual_hash != expected_git_hash:
+            return (
+                False,
+                f"Commit mismatch! Expected {expected_git_hash}, found {actual_hash}",
+            )
+    return True, "Provider-owned verification manifest is valid, authoritative, and CERTIFIED_PASS."
+
+
+def assess_certification_readiness(
+    run: Mapping[str, Any],
+    manifest: Mapping[str, Any],
+    events: list[dict[str, Any]],
+    raw_status: str,
+    terminal: bool,
+    evidence_nodes: int,
+) -> tuple[str, list[str]]:
+    """
+    Shared read-only certification preflight validator (D8).
+
+    Returns (eligibility, blocking_reasons) where eligibility is one of:
+    - 'eligible': preliminary preflight checks passed (PRELIMINARY_ELIGIBLE; not certified)
+    - 'ineligible': run is ineligible, accompanied by concrete blocking reasons
+    - 'pending': run execution is in-progress
+    """
+    from agentv_runtime.execution_truth import execution_truth_eligible
+
+    blocking_reasons: list[str] = []
+
+    if raw_status in {"OPEN", "RUNNING"} and not terminal:
+        return "pending", ["Run execution is currently active and has not terminated."]
+
+    if bool(
+        manifest.get("verification_package")
+        or manifest.get("vc_version")
+        or manifest.get("certificate")
+    ):
+        blocking_reasons.append("Run already has an issued verification certificate.")
+
+    if not events:
+        blocking_reasons.append("No trace events recorded for this run.")
+
+    if evidence_nodes <= 0:
+        blocking_reasons.append("Evidence graph contains 0 nodes.")
+
+    mode = (
+        manifest.get("execution_mode")
+        or run.get("execution_mode")
+        or (run.get("metadata") or {}).get("execution_mode")
+        or (run.get("context") or {}).get("execution_mode")
+    )
+    provisional = manifest.get("provisional")
+    if provisional is None:
+        provisional = run.get("provisional")
+    if provisional is None:
+        provisional = (run.get("metadata") or {}).get("provisional")
+
+    if not mode or provisional is None:
+        for ev in events:
+            ev_data = ev.get("data") if isinstance(ev.get("data"), dict) else {}
+            if not mode:
+                mode = ev.get("execution_mode") or ev_data.get("execution_mode")
+            if provisional is None:
+                provisional = ev.get("provisional") or ev_data.get("provisional")
+            if mode and provisional is not None:
+                break
+
+    clean_mode = str(mode or "unknown").strip().lower()
+    is_provisional = (
+        bool(provisional) if provisional is not None else (clean_mode in {"simulated", "unknown"})
+    )
+    if not execution_truth_eligible(clean_mode, is_provisional):
+        blocking_reasons.append(
+            f"Execution mode '{clean_mode}' (provisional={is_provisional}) "
+            "is not eligible for authoritative certification."
+        )
+
+    has_simulated = False
+    for ev in events:
+        ev_name = ev.get("event")
+        ev_data = ev.get("data") if isinstance(ev.get("data"), dict) else {}
+        if ev.get("has_simulated_tools") is True or ev_data.get("has_simulated_tools") is True:
+            has_simulated = True
+            break
+        if ev_name in {"tool_call", "tool_result"}:
+            prov = ev.get("provenance") or ev_data.get("provenance")
+            if prov in {"simulated", "mock", "synthetic"}:
+                has_simulated = True
+                break
+    if has_simulated:
+        blocking_reasons.append("Trace contains simulated tool execution events.")
+
+    has_finalization = False
+    finalization_outcome = None
+    for ev in reversed(events):
+        ev_name = ev.get("event")
+        ev_data = ev.get("data") if isinstance(ev.get("data"), dict) else {}
+        fin_payload = (
+            ev.get("finalization")
+            or ev_data.get("finalization")
+            or (ev_data if (isinstance(ev_data, dict) and "outcome" in ev_data) else None)
+            or (ev if "outcome" in ev else None)
+            or (ev_data if ev_name == "evaluator_finalization" else None)
+            or (ev if ev_name == "evaluator_finalization" else None)
+        )
+        if isinstance(fin_payload, dict) and (
+            ev_name in {"evaluator_finalization", "run_end", "end"} or "outcome" in fin_payload
+        ):
+            has_finalization = True
+            finalization_outcome = str(
+                fin_payload.get("outcome") or fin_payload.get("status") or ""
+            ).lower()
+            break
+    if not has_finalization:
+        blocking_reasons.append("Missing authoritative evaluator finalization record.")
+    elif finalization_outcome not in {"pass", "passed", "certified", "certified_pass"}:
+        blocking_reasons.append(
+            f"Finalization outcome '{finalization_outcome}' is not an authoritative pass."
+        )
+
+    if run.get("trace_integrity") in {"CORRUPTED", "TAMPERED", "INVALID"}:
+        blocking_reasons.append(
+            "Trace integrity verification failed (tampered or corrupted trace)."
+        )
+    if run.get("verification_status") in {"FAILED_VERIFICATION", "INVALID"}:
+        blocking_reasons.append("Run evidence failed cryptographic verification.")
+    if manifest.get("corrupted") is True or run.get("corrupted") is True:
+        blocking_reasons.append("Run manifest or trace is corrupted.")
+
+    if blocking_reasons:
+        return "ineligible", blocking_reasons
+    return "eligible", []
+
+
+__all__ = [
+    "CertificationService",
+    "assess_certification_readiness",
+    "evaluate_release_gate",
+    "execute_industrial_certification",
+    "issue_certification",
+    "resolve_certification_identity",
+]

@@ -22,10 +22,10 @@ console_parser.set_defaults(func=_dispatch_console)
 
 ### Handler Dispatch Namespaces
 Commands route through categorized dispatcher functions:
-- `_dispatch_evaluation`: Routes `run`, `replay`, `record`, `playground`, `quickstart`, `hitl-resume`, `gate`, `verify`, `certify`.
-- `_dispatch_scenarios`: Routes `list`, `inspect`, `mutate`, `catalog-search`, `catalog-refresh`, `spec-to-eval`, `aes`, `lint`.
-- `_dispatch_analysis`: Routes `report`, `leaderboard`, `calibrate`, `trend`, `list-metrics`, `taxonomy`.
-- `_dispatch_environment`: Routes `ci`, `registry`, `export`, `plugin`, `list-plugins`, `analyze`, `auto-translate`.
+- `_dispatch_evaluation`: Routes `evaluate`, `run`, `replay`, `record`, `playground`, `quickstart`, `hitl-resume`, `gate`, `verify`, `verify-package`, `certify`.
+- `_dispatch_scenarios`: Routes `list`, `inspect`, `mutate`, `catalog-search`, `catalog-refresh`, `spec-to-eval`, `import-drift`, `aes`, `lint`, `scenario`.
+- `_dispatch_analysis`: Routes `report`, `leaderboard`, `calibrate`, `trend`, `explain`, `failures`, `list-metrics`, `taxonomy`.
+- `_dispatch_environment`: Routes `init`, `install`, `doctor`, `cleanup-runs`, `ci`, `registry`, `export`, `plugin`, `list-plugins`, `analyze`, `auto-translate`, `contribute`.
 - `_dispatch_extension`: Routes standalone extension lifecycle commands (`publish`, `activate`, `rollback`, `unpublish`, `verify`, `repair`) with zero web server dependencies.
 - `_dispatch_console`: Routes `console` server launch and legacy `console extension` aliases.
 

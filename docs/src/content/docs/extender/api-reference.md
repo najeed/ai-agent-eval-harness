@@ -1,134 +1,145 @@
 ---
 title: Extender API Reference
-description: Authoritative reference for the AgentV Console REST API and internal core libraries.
+description: Authoritative reference for the AgentV Console REST API, runtime composition boundary, and public Python SDKs.
 ---
 
-Launch the Flask API with `agentv console` (default `http://localhost:5000`).
-Management routes use `/api`; possession of a run ID grants no access to another
-scope. See [security](/auditor/security/) for the authentication boundary.
+Launch the Flask Console API with `agentv console` (default `http://localhost:5000`).
+Management routes use `/api` (plus `/v1/*` root shims); possession of a run ID grants no access to another scope. See [security](/auditor/security/) for the authentication boundary.
 
 ## Authentication and scope
 
-`POST /api/auth/login` accepts `{"apiKey": "YOUR_KEY"}` and establishes a signed
-Flask session. Cookies are HttpOnly, SameSite=Lax and Secure in production; they
-are signed, not encrypted. Failed logins are rate-limited. Use `X-Api-Key` for
-headless access, or a bearer credential accepted by the configured auth provider.
-Protected scenario/run reads also require authentication; an anonymous Viewer
-label in the UI does not grant API permissions.
+`POST /api/auth/login` accepts `{"apiKey": "YOUR_KEY"}` and establishes a signed Flask session. Cookies are HttpOnly, SameSite=Lax, and Secure in production (`AGENTV_ENV=production`); failed logins are rate-limited (`10` failures per `60s` per IP). Use `Authorization: Bearer <token>` or `X-API-Key` / `X-AES-API-KEY` for headless access. Protected scenario/run reads require authentication; an anonymous Viewer label in the UI does not grant API permissions.
 
-The authenticated provider supplies context/authorized contexts. ScopePolicy
-resolves the active ScopeToken; routes use that scope for provider reads and
-mutations. Body/query tenant fields cannot grant ownership.
+| Method & Route | Auth / Permission | Purpose |
+| --- | --- | --- |
+| `POST /api/auth/login` | Public (rate-limited) | Establish signed session cookie. |
+| `POST /api/auth/logout` | Public | Clear active session. |
+| `GET /api/auth/me` | Session / Header / Dev loopback | Return principal, `context`, `context_version`, and `authorized_contexts`. |
+| `POST /api/auth/context` | Session | Switch `workspace_id` / `active_environment` within authorized contexts. |
+| `POST /api/auth/handoff` | Authenticated + `EXTENSIONS_RUN` | Issue 900s HS256 JWT (`aud: "agentv-plugin"`) bound to `plugin_id`. |
 
-`POST /api/auth/handoff` issues a short-lived audience/plugin-bound identity token.
-It carries normalized principal/context claims, not scenario execution state.
-SSE uses the same-origin session and Last-Event-ID; do not put credentials into
-stream URLs.
+## Scenario, target, and execution routes
 
-## Scenario and execution routes
-
-| Method and route | Request or behavior |
-| --- | --- |
-| `GET /api/scenarios` | Catalog search and filters |
-| `POST /api/scenarios` | AES scenario, or `scenario` plus `expected_revision_hash`; conflicts return 409 |
-| `POST /api/scenarios/readiness` | JSON scenario path/ID and execution configuration; returns readiness checks and `preflight_fingerprint` |
-| `POST /api/scenarios/<id>/transition` | `target_status` plus `reason` for sensitive transitions |
-| `POST /api/v1/evaluate` | `path`, execution configuration and matching preflight fingerprint where required |
-| `GET /api/runs` | Active scoped provider run listing |
-| `GET /api/v1/runs/<id>` | Provider-owned execution record and status |
-| `GET /api/v1/runs/<id>/stream` | SSE, with Last-Event-ID catch-up |
-| `POST /api/v1/runs/<id>/cancel` | Cancel an authorized active run |
-| `POST /api/v1/runs/<id>/resume` | Resume through the execution backend and approval checks |
+| Method & Route | Permission | Request or behavior |
+| --- | --- | --- |
+| `GET /api/scenarios` | `SCENARIOS_READ` | Catalog search and filters (`q`, `industry`, `difficulty`, `sort`, `limit`, `page`, `tab`, `include_fixtures`). |
+| `GET /api/scenarios/<id>` | `SCENARIOS_READ` | Fetch scenario JSON, `scenario_hash`, and `path`. |
+| `POST /api/scenarios` | `SCENARIOS_WRITE` | AES scenario, or `{scenario, expected_revision_hash}`; conflicts return `409`. |
+| `POST /api/scenarios/validate` | `SCENARIOS_READ` | Validate inline scenario body (`{valid, errors, node_errors, field_errors, warnings}`). |
+| `POST /api/scenarios/<id>/validate` | `SCENARIOS_READ` | Validate saved scenario by ID. |
+| `POST /api/scenarios/readiness` | `SCENARIOS_READ` | JSON scenario path/ID and execution configuration; returns readiness checks and `preflight_fingerprint`. |
+| `POST /api/scenarios/<id>/transition` | `SCENARIOS_WRITE` | `{target_status, reason?, expected_revision_hash?}`. |
+| `POST /api/scenarios/refresh` | `SCENARIOS_READ` | Refresh catalog index. |
+| `GET, POST, DELETE /api/v1/agent-targets*` | `SCENARIOS_READ` / `WRITE` | Manage target profiles and test connectivity (`/test`, `/<id>/test`). |
+| `POST /api/v1/evaluate` | `EVAL_TRIGGER` | `path`, execution configuration, and matching `preflight_fingerprint` where required. |
+| `GET /api/runs` | `RUNS_READ` | Active scoped provider run listing. |
+| `GET /api/v1/runs/stream-list` | `RUNS_READ` | SSE stream of run summaries. |
+| `GET /api/v1/runs/<id>` | `RUNS_READ` | Provider-owned execution record, `evidence_nodes`, `can_certify`, and blocking reasons. |
+| `GET /api/v1/runs/<id>/stream` | `RUNS_READ` | SSE with `Last-Event-ID` catch-up. |
+| `GET /api/v1/runs/<id>/report.pdf` | `RUNS_READ` | Download generated PDF run report. |
+| `GET /api/v1/runs/<id>/report-actions` | `RUNS_READ` | Resolve registered governed report actions. |
+| `POST /api/v1/runs/<id>/cancel` | `RUNS_WRITE` | Cancel an authorized active run (`{reason?}`). |
+| `POST /api/v1/runs/<id>/resume` | `HITL_RESOLVE` | Resume paused HITL run (`{approval_token, decision, reason?}`). |
 
 The lifecycle transition body uses state values, not verb aliases:
 
 ```json
+// POST /api/scenarios/<id>/transition (Request)
 {"target_status": "Published", "reason": "Reviewed the validated release"}
+
+// Response (200 OK)
+{"status": "ok", "scenario_id": "scen-01", "lifecycle_status": "Published", "content_hash": "sha3_256:..."}
 ```
 
-Legal transitions are Draft→Validated/Deprecated,
-Validated→Ready/Draft/Deprecated, Ready→Published/Deprecated, and
-Published→Deprecated. Deprecated is terminal. Publication, regression to Draft,
-and deprecation require a nonempty audit reason.
+Legal transitions are `Draft`→`Validated`/`Deprecated`, `Validated`→`Ready`/`Draft`/`Deprecated`, `Ready`→`Published`/`Deprecated`, and `Published`→`Deprecated`. `Deprecated` is terminal. Publication, regression to `Draft`, and deprecation require a nonempty audit reason.
 
-Evaluation dispatch uses `ExecutionBackend.submit(background=True)`, not a fixed
-thread implementation. Production or `EVAL_REQUIRE_PREFLIGHT=true` requires the
-matching preflight fingerprint. The normal response is HTTP 200 with `run_id`,
-`manifest_id`, scenario revision and manifest data. The provider reserves and
-tracks submission before dispatch. No filesystem or master-log fallback supplies
-evidence to these read APIs.
+## Trust, evidence, and extension routes
 
-## Trust and evidence
+| Method & Route | Permission | Behavior |
+| --- | --- | --- |
+| `POST /api/v1/certify` | `CERTIFY_WRITE` | Certify an eligible run using `AES_CERTIFICATION_IDENTITY`; rejects caller-supplied `scenario_data` with `400`. |
+| `GET /api/v1/certificates/<id>` | `RUNS_READ` | Protected complete certificate view. |
+| `GET /api/v1/certificates/<id>/public` | Public (if enabled) | Public projection, subject to actual certificate validity and `is_public` / `AGENTV_ENABLE_PUBLIC_CERTIFICATES`. |
+| `GET /api/v1/verify/<id>` | Public | Public verification view (`GET /api/verify/<id>` alias). |
+| `GET /api/v1/verify/<id>/manifest` | `RUNS_READ` | Raw execution manifest JSON. |
+| `GET /api/v1/identity/<id>/public_key` | Public | Public key resolution (`{identity_id, public_key}`). |
+| `GET, POST /api/v1/runs/<id>/verify` | `RUNS_READ` | Provider-native run verification. |
+| `GET /api/v1/evidence/packages` | `RUNS_READ` | List available verification packages. |
+| `GET /api/v1/evidence/packages/<id>` | `RUNS_READ` | Console export wrapper (`?download=true` returns an attachment). |
+| `POST /api/v1/evidence/verify` | `RUNS_READ` | Authoritative package verification with server-owned trust (`200` / `422`). |
+| `POST /api/v1/evidence/verify-diagnostic` | `RUNS_READ` | Explicit non-authoritative analysis (`200` / `422`). |
+| `POST /api/v1/extensions/{sign,publish,unpublish,verify,repair,activate,rollback}` | `CERTIFY_WRITE` | Signed micro-frontend extension lifecycle. |
+| `POST /api/v1/extensions/verify-publisher` | `RUNS_READ` | Verify an extension manifest publisher signature. |
+| `GET /api/v1/extensions/active` | Public | List active verified extension releases. |
 
-| Method and route | Behavior |
-| --- | --- |
-| `POST /api/v1/certify` | Certify an eligible run using the server-configured signer |
-| `GET /api/v1/certificates/<id>` | Protected complete certificate view |
-| `GET /api/v1/certificates/<id>/public` | Public projection, subject to actual certificate validity |
-| `GET /api/v1/verify/<id>` | Public verification view |
-| `GET /api/v1/identity/<id>/public_key` | Public key resolution |
-| `GET /api/v1/runs/<id>/verify` | Provider-native run verification |
-| `GET /api/v1/evidence/packages/<id>` | Console export wrapper; `?download=true` returns an attachment |
-| `POST /api/v1/evidence/verify` | Authoritative package verification with server-owned trust |
-| `POST /api/v1/evidence/verify-diagnostic` | Explicit non-authoritative analysis |
+```json
+// POST /api/v1/certify (Request)
+{"run_id": "run-01", "policy_ref": "nist-ai-100-1", "ttl": 90}
 
-Certification accepts `run_id`, optional `policy_ref` and `ttl` in **days**.
-Signing identity comes from `AES_CERTIFICATION_IDENTITY`; a caller identity does
-not select a private key. Status/score are derived from evidence rather than
-caller overrides. Execution completion does not automatically issue a certificate.
+// Response (200 OK)
+{
+  "status": "certified",
+  "run_id": "run-01",
+  "certificate_id": "cert-01",
+  "verdict": "PASS",
+  "algorithm": "Ed25519"
+}
+```
 
-Authoritative evidence verification requires a `package`, base64
-`raw_trace_bytes`, actual `execution_manifest` and `scenario_data`. It rejects
-caller-supplied `public_key_pem`, reconstructed `raw_trace_events` and disabling
-signature checks. Missing/invalid evidence returns an unverified response (422),
-not an authoritative success. See [verification](/auditor/verification/) for
-signature-only versus complete authority checks.
+Certification accepts `run_id`, optional `policy_ref`, `ttl` in **days**, and optional `status`/`score` parameters (authoritative truth is derived from sealed evidence, and `scenario_data` is rejected). Execution completion does not automatically issue a certificate.
 
-## Discovery and authoring
+## Analysis, authoring, system, and demo routes
 
-`GET /api/info`, `/api/nav`, `/api/v1/metrics`, `/api/v1/taxonomy`,
-`/api/v1/doctor`, and `/api/v1/explain/<run_id>` expose the corresponding scoped
-runtime views. `POST /api/v1/spec-to-eval` accepts Markdown content or an input
-path. `GET /api/v1/mutations` uses organization scope from authenticated context;
-`?org_id=` cannot select a tenant. `POST /api/v1/mutate` accepts `type` plus
-`scenario_id`, `input_path`, or `raw_json` and returns a generated variant with
-`delivery_status: "NOT_EXECUTED"`. Generation is not proof of executed faults. Seeds are integers in `[0, 2**53)`;
-wrong types/ranges return 400. Schema/lint failures return 422 before persistence,
-and selected-provider failures cannot produce success. See
-[generation and delivery](/evaluator/mutation-generation/) for options,
-response details, canonical identity and catalog-save idempotency.
+- **Analysis (`RUNS_READ`)**: `GET /api/leaderboard`, `POST /api/leaderboard/export-html`, `GET /api/failures/search?q=...`, `POST /api/triage/<run_id>`, `GET /api/compliance/<run_id>`, `GET /api/compliance/summary`, `POST /api/forensics/diff`.
+- **Authoring**: `POST /api/v1/spec-to-eval`, `POST /api/v1/auto-translate`, `GET /api/v1/mutations`, `POST /api/v1/mutate` (`delivery_status: "NOT_EXECUTED"`, integer `seed` in `[0, 2**53)`). See [generation and delivery](/evaluator/mutation-generation/).
+- **System & Diagnostics**: `GET /api/ping`, `GET /api/status`, `GET /api/nav`, `GET /api/system/ollama-status`, `GET /api/info`, `GET /api/v1/doctor`, `GET /api/v1/metrics`, `GET /api/v1/taxonomy`, `GET /api/v1/explain/<run_id>`, `GET /api/docs`, `GET /api/docs/<path:filename>`, `GET, POST /api/debugger/state`, `POST /api/cleanup-runs`.
+- **Demo (`ENABLE_DEMO=true`)**: `POST /api/demo/reset`, `GET /api/demo/loan/context`, `POST /api/demo/agent`, `POST /api/demo/evaluate`, `POST /api/demo/execute`.
+- **Root `/v1/*` Shims**: `GET /v1/doctor`, `/v1/taxonomy`, `/v1/metrics`, `/v1/certificates/<id>`, `/v1/certificates/<id>/public`, `/v1/verify/<id>`, `/v1/identity/<id>/public_key`.
 
-## Python APIs
+## Python APIs & Runtime Composition
+
+Core resolves storage, signing, approval, execution, and PQC providers through `eval_runner.runtime_services` (never via direct `eval_runner.reference` imports from domain modules):
 
 ```python
+from agentv_runtime import (
+    CanonicalScenarioIR,
+    ReadinessState,
+    ReadinessTier,
+    ScenarioDefinition,
+    StateComparison,
+    extension_api_is_compatible,
+)
 from agentv_runtime.canonical import canonical_json_dumps, canonical_json_encode
 from agentv_runtime.config import ConfigResolver
 from agentv_runtime.contracts import MutationCoordinate, MutationDescriptor
+from agentv_runtime.scope import EnterpriseTaggedScopePolicy, LocalOrSingleTenantScopePolicy
 from eval_runner.engine import run_evaluation
-from eval_runner.mutations.mutator import sequence, repeat, probability, after_event
+from eval_runner.mutations.mutator import after_event, probability, repeat, sequence
+from eval_runner.runtime_services import (
+    resolve_approval_store,
+    resolve_artifact_store,
+    resolve_authorization_backend,
+    resolve_catalog_store,
+    resolve_checkpoint_store,
+    resolve_execution_backend,
+    resolve_leaderboard_store,
+    resolve_local_pqc_client,
+    resolve_plugin_registry,
+    resolve_policy_evaluator,
+    resolve_run_store,
+    resolve_signing_backend,
+)
 
 resolved = ConfigResolver.resolve(overrides={"timeout_seconds": 180})
 payload_bytes = canonical_json_encode({"b": 1, "a": 2})
+run_store = resolve_run_store()
 ```
+
+Additional exported `agentv_runtime` diagnostics and revision types include `ConfigDiagnosticError`, `ConfigKeyDiagnostic`, `ConfigResolutionError`, `ConfigSourceContributor`, `ConfigurationRevisionRecord`, `ConfigurationRevisionState`, `DetailedResolutionResult`, `InstanceObservation`, `ScenarioVersion`, and `__extension_contract_version__`.
 
 Execution signature:
 
 ```python
-async def run_evaluation(scenario, run_id=None, attempts=1, seed=None, metadata=None, max_turns=None):
+async def run_evaluation(scenario, run_id=None, attempts=1, seed=None, metadata=None, max_turns=None, *, runner=None):
     ...
 ```
-
-Use keywords when calling it. Single-attempt execution retains the first-result
-compatibility return; multi-attempt execution returns attempt results.
-
-Compose installed mutators as `sequence(mutator_a, mutator_b)`,
-`probability(mutator_a, p=0.5)` and `after_event(mutator_b, "tool_result")`.
-`concurrent` is reserved and raises an unsupported-delivery error.
-
-Configuration precedence is defaults, files, supported environment overrides,
-then explicit `overrides`, subject to configured mandates. Environment keys are
-explicitly supported names such as `RUN_TIMEOUT_SECONDS` and `AUDIT_LEVEL`, not
-arbitrary AGENTV_/AEH_ prefixes. Use detailed resolution diagnostics to detect
-unknown keys. See [extension families](/extender/extension-families/) for complete
-storage/signing/approval contracts, and [LLM providers](/builder/providers/) for
-retry/error interfaces.

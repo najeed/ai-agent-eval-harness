@@ -5,6 +5,34 @@ description: The industrial standard for non-repudiable evaluation traces and fo
 
 The Trust Protocol (v3.0.0) provides **cryptographically tamper-evident proof of run integrity** for the AgentV Harness. It employs a "Detached Signature" architecture that separates bulky execution data from metadata certificates; immutable retention requires an external retention-enforcing ArtifactStore.
 
+### Authoritative evidence boundaries
+
+Certification finalization requires nonempty provider-owned raw trace `bytes`
+containing readable JSON objects. Parsed event dictionaries and canonical JSON
+reconstruction are diagnostic inputs only; reconstructed runs are provisional and
+uncertifiable. Missing or unreadable physical traces produce `certification_failed`
+without a finalization record.
+
+Provider reads retain the active runtime context. Finalization never retries a
+failed scoped read without its context. CLI verification and release gating share
+the REST provider-read service; ownership is checked before trace or certificate
+reads. CLI scope tags are resolved through the configured authorization policy.
+
+HTTP connector receipts establish that the harness observed a response. They do
+not establish independent source authorship, including with HTTPS, credentials,
+or a different agent origin. The current receipt contract therefore cannot
+authorize external business-state or policy claims derived from that state:
+issuance and detached verification report `IndependentSourceAuthorshipRequired`.
+Message-only claims retain their existing scope. Diagnostic receipt checks remain
+available without promoting their observations to authoritative business claims.
+
+Authoritative state-claim validation also requires actual `started_at` and
+`completed_at` execution bounds, supplied at the execution manifest's top level or
+in its metadata. Both must have timezone offsets, be ordered, and enclose each
+observation within the default 60-second permitted clock skew. `created_at` does
+not substitute for an execution start. Issuance and detached verification require
+these checks explicitly; missing bounds fail closed.
+
 
 ## 1. Forensic Architecture
 
@@ -78,7 +106,7 @@ Core v1.4 replaces legacy file-based key loaders with the **Identity Registry** 
 - **`LocalFileKeyLoader` (Default)**: Handles standard PEM files in the `.aes/keys` directory.
 - **Enterprise Extensions**: Support for custom loaders that fetch keys directly from protected vaults.
 
-### ⛓️ The Cryptographic Trace Signing Pipeline (v1.6.3)
+### ⛓️ The Cryptographic Trace Signing Pipeline (v2.0.0)
 To enable robust, customizable enterprise key routing and in-flight auditing, AgentV routes all trace signing and verification operations through a dynamic **Verifier Pipeline** inside `eval_runner/verifier.py`:
 
 1.  **`TraceVerificationInterceptor`**: An abstract interface representing custom signing and verification interceptor classes.

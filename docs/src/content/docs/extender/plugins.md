@@ -210,7 +210,7 @@ See [discovery](/evaluator/discovery/) and
 
 ---
 
-## ⛓️ Registering Custom Interceptors (v1.6.3)
+## ⛓️ Registering Custom Interceptors (v2.0.0)
 
 Plugins can dynamically hook into the **Cryptographic Trace Signing**, **Tool Sandbox Isolation**, and **Adversarial Scenario Mutation** pipelines at runtime. This allows extensions to intercept signing, audit sandbox operations, or inject custom adversarial perturbations.
 

@@ -61,77 +61,23 @@ def _extract_scenario_nodes(scenario: Mapping) -> list[dict]:
     return []
 
 
-# REMINDER: Revisit administrator-configured observation trust during the
-# deferred security-contract review. Preserve local HTTP operation and require
-# an explicit migration plan before introducing stronger source requirements.
-# Superseded policy retained for review: administrator-configured state sources
-# may share the agent origin or use HTTP. Host separation is not proof of
-# independent authorship; signed, source-bound receipts remain mandatory.
-# def authority_is_independent(url, scenario, execution_manifest=None):
-#     """An evaluated agent endpoint cannot serve as its own state authority.
-#
-#     Fails closed: when verifying external state claims, the evaluated agent
-#     endpoint must be explicitly declared and distinct from the authority origin.
-#     """
-#
-#     def origin(value):
-#         parsed = urlparse(value)
-#         return (
-#             parsed.scheme.lower(),
-#             parsed.hostname,
-#             parsed.port or (443 if parsed.scheme == "https" else 80),
-#         )
-#
-#     meta = scenario.get("metadata")
-#     meta_dict = meta if isinstance(meta, Mapping) else {}
-#     raw_agents = [meta_dict.get("agent"), scenario.get("agent")]
-#     raw_agents.extend(node.get("agent") for node in _extract_scenario_nodes(scenario))
-#     exec_manifest = execution_manifest or scenario.get("execution_manifest") or {}
-#     if hasattr(exec_manifest, "to_dict"):
-#         exec_manifest = exec_manifest.to_dict()
-#     if isinstance(exec_manifest, Mapping):
-#         raw_agents.append(exec_manifest.get("agent_config"))
-#         raw_agents.append(exec_manifest.get("agent"))
-#         rc = exec_manifest.get("runtime_config")
-#         if isinstance(rc, Mapping):
-#             raw_agents.append(rc.get("agent_config"))
-#             raw_agents.append(rc.get("agent"))
-#     meta = scenario.get("metadata") or {}
-#     if isinstance(meta, Mapping):
-#         raw_agents.append(meta.get("agent_config"))
-#     raw_agents.append(scenario.get("agent_config"))
-#
-#     declared_endpoints = []
-#     for agent in raw_agents:
-#         if isinstance(agent, Mapping):
-#             ep = agent.get("endpoint") or agent.get("url")
-#             if isinstance(ep, str) and ep.strip():
-#                 declared_endpoints.append(ep.strip())
-#         elif isinstance(agent, str) and agent.startswith(("http://", "https://")):
-#             declared_endpoints.append(agent.strip())
-#
-#     if not declared_endpoints:
-#         return False
-#
-#     auth_origin = origin(url)
-#     return all(origin(ep) != auth_origin for ep in declared_endpoints)
-
-
 def state_claim_failures(
     scenario,
     events,
     execution_manifest=None,
     run_id=None,
     *,
-    require_temporal_bounds: bool = False,
+    require_temporal_bounds: bool = True,
+    require_source_authorship: bool = True,
     permitted_clock_skew_seconds: float = DEFAULT_PERMITTED_CLOCK_SKEW_SECONDS,
 ):
     """Require signed, source-bound pre/post observations from configured authorities.
 
     Sandbox assertions remain useful diagnostics; they cannot establish an
-    external business-state claim. Configured HTTP sources are permitted; receipt
-    signatures attest harness observation, not independent source authorship.
-    Message-only verification has its own scope.
+    external business-state claim. Current connector receipts attest harness
+    observation, not independent source authorship, and cannot authorize those
+    claims. Explicit diagnostic callers can check receipt integrity alone;
+    issuance and authoritative verification always require authorship and time bounds.
     """
     if not isinstance(scenario, Mapping):
         return ["StateClaimScenarioMissing"]
@@ -230,17 +176,10 @@ def state_claim_failures(
             ):
                 failures.append(f"StateAuthorityUndeclared:{node_id}:{name}")
                 continue
-            # The former HTTPS-only and different-agent-origin gates are disabled.
-            # Configured source identity plus verified receipt integrity establishes
-            # harness-attested observations; it does not claim source authorship.
-            # if not isinstance(url, str) or urlparse(url).scheme != "https":
-            #     failures.append(f"AuthenticatedStateAuthorityUndeclared:{node_id}:{name}")
-            #     continue
-            # if not authority_is_independent(url, scenario, execution_manifest=execution_manifest):
-            #     failures.append(f"AgentCannotBeItsOwnStateAuthority:{node_id}:{name}")
-            #     continue
             expected_source = "sha3_256:" + hashlib.sha3_256(url.rstrip("/").encode()).hexdigest()
             if not carriers:
+                if require_source_authorship:
+                    failures.append(f"IndependentSourceAuthorshipRequired:{node_id}:{name}")
                 failures.append(f"IndependentStateObservationMissing:{node_id}:{source}")
             for execution_id, rows in carriers.items():
                 matching = [row for row in rows if row.get("assertion") == assertion]
@@ -264,6 +203,34 @@ def state_claim_failures(
                             )
                             if not connector_id or not isinstance(connector_id, str):
                                 raise ValueError("Missing trusted connector identity")
+                            if require_source_authorship:
+                                from eval_runner.state_authority import verify_source_attestation
+
+                                try:
+                                    verify_source_attestation(
+                                        identity.get("source_attestation"),
+                                        expected_source_id=expected_source,
+                                        expected_response_digest=str(
+                                            row.get(f"{phase}_snapshot_hash") or ""
+                                        ),
+                                        expected_authority_id=(
+                                            declaration.get("authority_id")
+                                            if isinstance(declaration, Mapping)
+                                            else None
+                                        ),
+                                        forbidden_identities={
+                                            str(connector_id),
+                                            "system_id",
+                                            "eval_kernel",
+                                        },
+                                    )
+                                except Exception:
+                                    logging.getLogger(__name__).debug(
+                                        "Source attestation verification failed", exc_info=True
+                                    )
+                                    msg = f"IndependentSourceAuthorshipRequired:{node_id}:{name}"
+                                    if msg not in failures:
+                                        failures.append(msg)
                             if not isinstance(receipt, Mapping):
                                 raise ValueError(
                                     "Missing authenticated connector retrieval receipt"
@@ -273,11 +240,6 @@ def state_claim_failures(
                                 or receipt.get("connector_id") != connector_id
                             ):
                                 raise ValueError("Connector receipt source or connector mismatch")
-                            # Source authentication is descriptive, not eligibility.
-                            # if identity.get("authenticated") is not True:
-                            #     raise ValueError("Unbound or unauthenticated source")
-                            # if receipt.get("authenticated") is not True:
-                            #     raise ValueError("Connector receipt unauthenticated")
                             if (
                                 type(identity.get("authenticated")) is not bool
                                 or type(receipt.get("authenticated")) is not bool
@@ -378,13 +340,26 @@ def state_claim_failures(
                                     enforce_bounds = True
                                     run_start_raw = explicit_start
                                     run_end_raw = explicit_end
-                                elif require_temporal_bounds:
-                                    run_start_raw = explicit_start or execution_manifest.get(
-                                        "created_at"
-                                    )
-                                    run_end_raw = explicit_end
 
                             if enforce_bounds:
+                                if not run_start_raw:
+                                    for ev in events or []:
+                                        if ev.get("event") in ("run_start", "start"):
+                                            ts_val = ev.get("_ts_iso") or ev.get("timestamp")
+                                            if ts_val:
+                                                run_start_raw = ts_val
+                                                break
+                                if not run_end_raw:
+                                    for ev in reversed(events or []):
+                                        if ev.get("event") in (
+                                            "evaluator_finalization",
+                                            "run_end",
+                                            "end",
+                                        ):
+                                            ts_val = ev.get("_ts_iso") or ev.get("timestamp")
+                                            if ts_val:
+                                                run_end_raw = ts_val
+                                                break
                                 if not run_start_raw:
                                     raise ValueError(
                                         "Execution manifest missing required started_at "

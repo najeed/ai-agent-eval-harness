@@ -140,9 +140,21 @@ async def test_handle_verify_custom_provider_success(mock_env_config, capsys):
     args = MagicMock(run_id=run_id)
     provider = LocalFileRunStore(mock_env_config / "provider-runs")
     provider.create_run(run_id, "scenario")
+    provider.save_run_manifest(run_id, {"run_id": run_id})
+    provider.append_events(run_id, [{"event": "run_start"}])
     with (
         patch("eval_runner.runtime_services.resolve_run_store", return_value=provider),
-        patch("eval_runner.verifier.TraceVerifier.verify_run", return_value={"is_valid": True}),
+        patch(
+            "eval_runner.verifier.TraceVerifier.verify_run",
+            return_value={
+                "is_valid": True,
+                "verified": True,
+                "verification_status": "VERIFIED",
+                "terminal_verdict": "CERTIFIED_PASS",
+                "certificate_authoritative": True,
+                "execution_mode": "live",
+            },
+        ),
     ):
         assert await evaluation.handle_verify(args) == 0
 
@@ -155,9 +167,20 @@ async def test_handle_gate_with_hash_success(mock_env_config):
     provider = LocalFileRunStore(mock_env_config / "provider-runs")
     provider.create_run(run_id, "scenario")
     provider.save_run_manifest(run_id, {"metadata": {"git_hash": "abc"}})
+    provider.append_events(run_id, [{"event": "run_start"}])
     with (
         patch("eval_runner.runtime_services.resolve_run_store", return_value=provider),
-        patch("eval_runner.verifier.TraceVerifier.verify_run", return_value={"is_valid": True}),
+        patch(
+            "eval_runner.verifier.TraceVerifier.verify_run",
+            return_value={
+                "is_valid": True,
+                "verified": True,
+                "verification_status": "VERIFIED",
+                "terminal_verdict": "CERTIFIED_PASS",
+                "certificate_authoritative": True,
+                "execution_mode": "live",
+            },
+        ),
     ):
         assert await evaluation.handle_gate(args) == 0
 
@@ -198,10 +221,8 @@ async def test_aes_validate_success(tmp_path, capsys):
     scenario_file.write_text("aes_version: 1.4")
     args = MagicMock(path=str(scenario_file), export=None)
 
-    mock_validator = MagicMock()
-    # Patch the validator_for call
     with (
-        patch("eval_runner.handlers.scenarios.validator_for") as mock_val_for,
+        patch("eval_runner.loader.validate_scenario_schema", return_value=[]),
         patch(
             "eval_runner.handlers.scenarios.yaml.safe_load",
             return_value={
@@ -212,7 +233,6 @@ async def test_aes_validate_success(tmp_path, capsys):
             },
         ),
     ):
-        mock_val_for.return_value = MagicMock(return_value=mock_validator)
         assert await scenarios.handle_aes_validate(args) == 0
         assert "Valid (AES v1.4)" in capsys.readouterr().out
 
@@ -321,4 +341,4 @@ async def test_catalog_refresh_success():
     args = MagicMock()
     with patch("eval_runner.catalog.ScenarioCatalog") as mock_cat_cls:
         assert await scenarios.handle_catalog_refresh(args) == 0
-        mock_cat_cls.return_value.build_index.assert_called_once()
+        mock_cat_cls.get_instance.return_value.build_index.assert_called_once()

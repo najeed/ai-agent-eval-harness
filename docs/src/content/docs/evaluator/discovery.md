@@ -1,6 +1,6 @@
 ---
 title: Authoritative Discovery Engine
-description: Understanding shim activation policies, strict relevance, and environment discovery in AgentV v1.6.0.
+description: Understanding shim activation policies, strict relevance, and environment discovery in AgentV v2.0.0.
 ---
 
 Shim activation is controlled by `ToolSandbox.get_active_simulators()` after

@@ -253,12 +253,13 @@ class ScenarioLinter:
         return duplicates
 
 
-def run_lint(path: str):
-    """CLI handler for linting."""
+def run_lint(path: str) -> bool:
+    """CLI handler for linting. Returns True iff all scanned files passed."""
     linter = ScenarioLinter()
     if Path(path).is_file():
         res = linter.lint(path)
         print(json.dumps(res, indent=2))
+        return res.get("status") != "fail"
     else:
         # Directory linting
         total = 0
@@ -273,6 +274,7 @@ def run_lint(path: str):
                 status_icon = "✅" if res["status"] == "pass" else "⚠"
                 print(f"{status_icon} {p.name}: Score {res['score']} [{res['tier']}]")
         print(f"\nLinting complete. {total} scanned, {fails} failed.")
+        return fails == 0
 
 
 if __name__ == "__main__":

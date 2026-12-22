@@ -98,6 +98,7 @@ def _register_extension_subcommands(extension_parser: argparse.ArgumentParser):
 
 
 def _dispatch_extension(args):
+    from . import config
     from .console.extension_publisher import (
         _private_key_pem_bytes,
         _public_key_pem_bytes,
@@ -109,55 +110,66 @@ def _dispatch_extension(args):
         verify_extension,
     )
 
-    if args.extension_command == "unpublish":
-        descriptor = unpublish_extension(
-            extension_id=args.extension_id, version=args.extension_version
-        )
-    elif args.extension_command == "verify":
-        descriptor = verify_extension(
-            extension_id=args.extension_id,
-            version=args.extension_version,
-            public_key_pem=_public_key_pem_bytes,
-        )
-        if not descriptor["valid"]:
-            print(json.dumps(descriptor, sort_keys=True))
-            return 1
-    elif args.extension_command == "repair":
-        descriptor = repair_extension(
-            entry=Path(args.entry),
-            extension_id=args.extension_id,
-            publisher=args.publisher,
-            version=args.extension_version,
-            public_key_pem=_public_key_pem_bytes,
-        )
-    elif args.extension_command == "activate":
-        descriptor = activate_extension(
-            extension_id=args.extension_id,
-            version=args.extension_version,
-            publisher=getattr(args, "publisher", None),
-            public_key_pem=_public_key_pem_bytes,
-        )
-    elif args.extension_command == "rollback":
-        descriptor = rollback_extension(
-            extension_id=args.extension_id,
-            version=args.extension_version,
-            publisher=getattr(args, "publisher", None),
-            public_key_pem=_public_key_pem_bytes,
-        )
-    else:
-        descriptor = publish_extension(
-            entry=Path(args.entry),
-            extension_id=args.extension_id,
-            publisher=args.publisher,
-            version=args.extension_version,
-            private_key_pem=_private_key_pem_bytes,
-            manifest_declaration=(
-                json.loads(Path(args.manifest).read_text(encoding="utf-8"))
-                if args.manifest
-                else None
-            ),
-            activate=bool(getattr(args, "activate", False)),
-        )
+    def _checked_source_entry(raw_entry: str) -> Path:
+        source_root = Path(os.getenv("AGENTV_EXTENSION_SOURCE_ROOT", config.PROJECT_ROOT)).resolve()
+        entry = Path(raw_entry).resolve()
+        if source_root not in entry.parents:
+            raise ValueError(f"entry is outside the configured extension source root: {entry}")
+        return entry
+
+    try:
+        if args.extension_command == "unpublish":
+            descriptor = unpublish_extension(
+                extension_id=args.extension_id, version=args.extension_version
+            )
+        elif args.extension_command == "verify":
+            descriptor = verify_extension(
+                extension_id=args.extension_id,
+                version=args.extension_version,
+                public_key_pem=_public_key_pem_bytes,
+            )
+            if not descriptor["valid"]:
+                print(json.dumps(descriptor, sort_keys=True))
+                return 1
+        elif args.extension_command == "repair":
+            descriptor = repair_extension(
+                entry=_checked_source_entry(args.entry),
+                extension_id=args.extension_id,
+                publisher=args.publisher,
+                version=args.extension_version,
+                public_key_pem=_public_key_pem_bytes,
+            )
+        elif args.extension_command == "activate":
+            descriptor = activate_extension(
+                extension_id=args.extension_id,
+                version=args.extension_version,
+                publisher=getattr(args, "publisher", None),
+                public_key_pem=_public_key_pem_bytes,
+            )
+        elif args.extension_command == "rollback":
+            descriptor = rollback_extension(
+                extension_id=args.extension_id,
+                version=args.extension_version,
+                publisher=getattr(args, "publisher", None),
+                public_key_pem=_public_key_pem_bytes,
+            )
+        else:
+            descriptor = publish_extension(
+                entry=_checked_source_entry(args.entry),
+                extension_id=args.extension_id,
+                publisher=args.publisher,
+                version=args.extension_version,
+                private_key_pem=_private_key_pem_bytes,
+                manifest_declaration=(
+                    json.loads(Path(args.manifest).read_text(encoding="utf-8"))
+                    if args.manifest
+                    else None
+                ),
+                activate=bool(getattr(args, "activate", False)),
+            )
+    except (OSError, ValueError) as exc:
+        print(json.dumps({"error": str(exc)}, sort_keys=True))
+        return 1
     print(json.dumps(descriptor, sort_keys=True))
     return 0
 
@@ -610,7 +622,14 @@ Usage: agentv <command> [options]
     failures_search.add_argument("query")
     failures_search.set_defaults(func=_dispatch_environment)
 
-    verify_parser = subparsers.add_parser("verify", help="Verify trace integrity")
+    verify_parser = subparsers.add_parser(
+        "verify",
+        help="Check integrity only; use gate for deployment authorization",
+        description=(
+            "Exit 0 means valid integrity, including ATTESTED_FAIL. "
+            "Use agentv gate to require an authoritative CERTIFIED_PASS."
+        ),
+    )
     verify_parser.set_defaults(func=_dispatch_evaluation)
     verify_parser.add_argument(
         "--path", "--run-id", dest="run_id", required=True, help="[SSOT] Mandatory Run ID"
@@ -687,6 +706,15 @@ Usage: agentv <command> [options]
         help="Full forensic ledger verification (defaults to True)",
     )
     _add_pqc_args(gate_parser)
+
+    for scoped_parser in (eval_parser, run_parser, verify_parser, certify_parser, gate_parser):
+        scoped_parser.add_argument(
+            "--scope",
+            action="append",
+            default=[],
+            metavar="KEY=VALUE",
+            help="Execution scope tag; repeat for tenant, workspace and other policy tags",
+        )
 
     aes_parser = subparsers.add_parser("aes", help="AES tools")
     aes_sub = aes_parser.add_subparsers(dest="aes_command")

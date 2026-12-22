@@ -4110,6 +4110,8 @@ class VerificationAuthority:
                 effective_events,
                 execution_manifest=canonical_manifest,
                 run_id=target_run_id,
+                require_temporal_bounds=True,
+                require_source_authorship=True,
             )
         )
         from .consensus import consensus_evidence_failures

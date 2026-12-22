@@ -284,7 +284,7 @@ def test_independent_http_identity_does_not_inherit_system_credentials(
     ],
 )
 @pytest.mark.parametrize("agent", [None, "http://127.0.0.1:8080/agent"])
-async def test_http_state_transition_verifies_with_public_trust_only(
+async def test_http_receipts_verify_but_cannot_establish_source_authorship(
     observation_identity, url, headers, agent
 ):
     from eval_runner.certification_truth import state_claim_failures
@@ -351,7 +351,59 @@ async def test_http_state_transition_verifies_with_public_trust_only(
         "get_private_key",
         side_effect=AssertionError("Public verification must not read issuer keys"),
     ):
-        assert state_claim_failures(scenario, events, run_id="public-state-run") == []
+        assert (
+            state_claim_failures(
+                scenario,
+                events,
+                run_id="public-state-run",
+                require_temporal_bounds=False,
+                require_source_authorship=False,
+            )
+            == []
+        )
+        assert "IndependentSourceAuthorshipRequired:review:orders" in state_claim_failures(
+            scenario,
+            events,
+            run_id="public-state-run",
+        )
+        window = {
+            "started_at": evidence[0]["pre_observation_identity"]["connector_receipt"]["timestamp"],
+            "completed_at": evidence[0]["post_observation_identity"]["connector_receipt"][
+                "timestamp"
+            ],
+        }
+        assert (
+            state_claim_failures(
+                scenario,
+                events,
+                execution_manifest=window,
+                run_id="public-state-run",
+                require_source_authorship=False,
+            )
+            == []
+        )
+        for missing_bounds in (
+            None,
+            {},
+            {"created_at": window["started_at"], "completed_at": window["completed_at"]},
+        ):
+            failures = state_claim_failures(
+                scenario,
+                events,
+                execution_manifest=missing_bounds,
+                run_id="public-state-run",
+                require_source_authorship=False,
+            )
+            assert any(f.startswith("InvalidIndependentStateEvidence:") for f in failures)
+        # A caller-controlled descriptive flag cannot manufacture source authorship.
+        for phase in ("pre", "post"):
+            evidence[0][f"{phase}_observation_identity"]["source_authored"] = True
+        assert state_claim_failures(
+            scenario,
+            events,
+            execution_manifest=window,
+            run_id="public-state-run",
+        ) == ["IndependentSourceAuthorshipRequired:review:orders"]
 
 
 @pytest.mark.asyncio

@@ -437,6 +437,96 @@ def create_authenticated_connector_receipt(
     return receipt
 
 
+def create_source_attestation(
+    *,
+    authority_id: str,
+    source_id: str,
+    response_digest: str,
+    timestamp: str | None = None,
+    signing_key: Any | None = None,
+    signing_backend: Any | None = None,
+) -> dict[str, Any]:
+    """Create an Ed25519 source-authored attestation signed by the external authority."""
+    if not isinstance(authority_id, str) or not authority_id.strip():
+        raise ValueError("Source attestation requires nonempty authority_id")
+    if not isinstance(source_id, str) or not source_id.strip():
+        raise ValueError("Source attestation requires nonempty source_id")
+    if not isinstance(response_digest, str) or not response_digest.strip():
+        raise ValueError("Source attestation requires nonempty response_digest")
+    from cryptography.hazmat.primitives.asymmetric import ed25519
+
+    from agentv_runtime.canonical import canonical_json_encode
+
+    ts = str(timestamp or datetime.now(UTC).isoformat())
+    unsigned = {
+        "profile": "agentv.source-attestation.v1",
+        "authority_id": authority_id.strip(),
+        "source_id": source_id.strip(),
+        "response_digest": response_digest.strip(),
+        "timestamp": ts,
+    }
+    payload = canonical_json_encode(unsigned)
+    if signing_backend is not None:
+        from eval_runner.observation_signing import sign_observation
+
+        sig_hex, _ = sign_observation(payload, signing_backend, authority_id)
+    else:
+        priv = signing_key
+        if priv is None:
+            from eval_runner.identity import IdentityService
+
+            priv = IdentityService.get_private_key(authority_id, auto_provision=False)
+        if not isinstance(priv, ed25519.Ed25519PrivateKey):
+            raise TypeError("Source attestation signing key must be an Ed25519PrivateKey")
+        sig_hex = priv.sign(payload).hex()
+    return {**unsigned, "algorithm": "ed25519", "signature": sig_hex}
+
+
+def verify_source_attestation(
+    attestation: Any,
+    *,
+    expected_source_id: str,
+    expected_response_digest: str,
+    expected_authority_id: str | None = None,
+    forbidden_identities: set[str] | None = None,
+) -> None:
+    """Verify an independent external authority's Ed25519 source attestation."""
+    if not isinstance(attestation, Mapping):
+        raise ValueError("Missing source-authored attestation")
+    if attestation.get("profile") != "agentv.source-attestation.v1":
+        raise ValueError("Unsupported source attestation profile")
+    if attestation.get("algorithm") != "ed25519":
+        raise ValueError("Unsupported source attestation algorithm")
+    authority_id = attestation.get("authority_id")
+    if not isinstance(authority_id, str) or not authority_id.strip():
+        raise ValueError("Source attestation missing authority_id")
+    if forbidden_identities and authority_id in forbidden_identities:
+        raise ValueError(f"Source attestation signer '{authority_id}' is not independent")
+    if expected_authority_id and authority_id != expected_authority_id:
+        raise ValueError("Source attestation authority_id mismatch")
+    if attestation.get("source_id") != expected_source_id:
+        raise ValueError("Source attestation source_id mismatch")
+    if attestation.get("response_digest") != expected_response_digest:
+        raise ValueError("Source attestation response_digest mismatch")
+    ts = attestation.get("timestamp")
+    if not isinstance(ts, str) or not ts.strip():
+        raise ValueError("Source attestation missing timestamp")
+    sig_hex = attestation.get("signature")
+    if not isinstance(sig_hex, str) or not sig_hex.strip():
+        raise ValueError("Source attestation missing signature")
+    unsigned = {
+        "profile": "agentv.source-attestation.v1",
+        "authority_id": authority_id,
+        "source_id": attestation["source_id"],
+        "response_digest": attestation["response_digest"],
+        "timestamp": ts,
+    }
+    from agentv_runtime.canonical import canonical_json_encode
+
+    pub = receipt_public_key(authority_id)
+    pub.verify(bytes.fromhex(sig_hex), canonical_json_encode(unsigned))
+
+
 def receipt_public_key(identity):
     """Read public trust only; receipt-carried keys and private material are not anchors."""
     from cryptography.hazmat.primitives import serialization
@@ -593,6 +683,7 @@ class HttpStateAuthorityConnector(StateAuthorityConnector):
         self.default_headers = default_headers or {}
         self.ssl_context = ssl_context
         self.signing_backend = signing_backend
+        self._last_source_attestation: dict[str, Any] | None = None
 
     def observation_identity(
         self,
@@ -634,13 +725,19 @@ class HttpStateAuthorityConnector(StateAuthorityConnector):
             encoding_version=enc_ver,
             signing_backend=backend,
         )
-        return {
+        identity_dict: dict[str, Any] = {
             "source_id": source_id,
             "authenticated": is_auth,
             "transport": urlparse(self.base_url).scheme,
             "connector_id": connector_id,
             "connector_receipt": receipt,
         }
+        if isinstance(self._last_source_attestation, dict) and response_digest:
+            identity_dict["source_attestation"] = dict(self._last_source_attestation)
+            identity_dict["provenance_tier"] = "INDEPENDENTLY_AUTHORITATIVE"
+        else:
+            identity_dict["provenance_tier"] = "HARNESS_ATTESTED"
+        return identity_dict
 
     async def fetch_state(
         self,
@@ -659,6 +756,7 @@ class HttpStateAuthorityConnector(StateAuthorityConnector):
 
         _validate_external_authority_url(url)
 
+        self._last_source_attestation = None
         req_headers = {**self.default_headers, **(headers or {})}
         client_timeout = aiohttp.ClientTimeout(total=timeout)
 
@@ -678,6 +776,15 @@ class HttpStateAuthorityConnector(StateAuthorityConnector):
                             f"External state authority {url} "
                             f"returned HTTP {status_code}: {err_text[:200]}"
                         )
+
+                    raw_attestation = resp.headers.get("X-AgentV-Source-Attestation")
+                    if raw_attestation:
+                        try:
+                            parsed_att = json.loads(raw_attestation)
+                            if isinstance(parsed_att, dict):
+                                self._last_source_attestation = parsed_att
+                        except (TypeError, ValueError, json.JSONDecodeError):
+                            self._last_source_attestation = None
 
                     content_length = resp.content_length
                     max_response_bytes = EvidenceBoundednessLimits.MAX_SNAPSHOT_BYTES

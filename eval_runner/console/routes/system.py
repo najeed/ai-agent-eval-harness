@@ -543,13 +543,14 @@ def cleanup_runs():
                 except Exception as ex:
                     logger.warning("Plugin cleanup hook error: %s", ex, exc_info=True)
 
+        from eval_runner.cleaner import cleanup_traces
+
         store = get_run_store()
         context = active_runtime_context()
-        count = 0
-        for run in store.list_runs(limit=10_000, context=context):
-            run_id = run.get("run_id")
-            if run_id and store.delete_run(run_id, context=context):
-                count += 1
+        payload = request.get_json(silent=True) or {}
+        days = payload.get("days") if isinstance(payload, dict) else None
+        deleted = cleanup_traces(run_store=store, days=days, force=True, context=context)
+        count = len(deleted)
         return jsonify(
             {"status": "success", "message": f"Pruned {count} historical traces.", "count": count}
         )
@@ -560,88 +561,12 @@ def cleanup_runs():
 
 def _runtime_health() -> dict[str, Any]:
     """
-    [C2] Authoritative RuntimeHealth probe (shared by /status and /doctor).
-
-    Performs REAL dependency checks — signing-key persistence, run-vault
-    writability, scenario-catalog resolvability — and derives the overall
-    status from their outcomes. Never returns an unconditional healthy.
+    [C2] Authoritative RuntimeHealth probe (shared by /status, /doctor, and CLI doctor).
     """
-    from datetime import UTC, datetime
-
-    version = config._get_project_version()
-    mode = "demo" if getattr(config, "ENABLE_DEMO", False) else "production"
-
-    dependencies: dict[str, str] = {}
-    details: list[str] = []
-
-    # Signing backend: ephemeral in-memory signer is NOT audit-grade.
-    from eval_runner.signing_readiness import check_signing_readiness
-
-    signing_state = check_signing_readiness()
-    signing_backend = "persistent" if signing_state.is_verifiable else "ephemeral"
-    if signing_state.is_verifiable:
-        dependencies["signing"] = "HEALTHY"
-    elif signing_state.signer_type == "FAILED":
-        dependencies["signing"] = "FAILED"
-        if signing_state.error_message:
-            details.append(signing_state.error_message)
-    else:
-        dependencies["signing"] = "DEGRADED"
-        if signing_state.error_message:
-            details.append(signing_state.error_message)
-
-    # Run storage is provider-owned.  Console code must not probe LocalFile
-    # internals because a production provider may be remote.
-    try:
-        from agentv_runtime.interfaces import RunStore
-
-        store = get_run_store()
-        if isinstance(store, RunStore) or callable(getattr(type(store), "health_check", None)):
-            store.health_check()
-        else:
-            store.list_runs(limit=1)
-        dependencies["run_vault"] = "HEALTHY"
-        dependencies["run_store"] = "HEALTHY"
-    except (OSError, RuntimeError, ValueError, TypeError, KeyError, AttributeError) as exc:  # noqa: BLE001
-        logger.debug(
-            "_runtime_health failed", extra={"operation": "_runtime_health"}, exc_info=True
-        )
-        dependencies["run_vault"] = "FAILED"
-        dependencies["run_store"] = "FAILED"
-        details.append(f"Run store unavailable: {exc}")
-
-    # Scenario catalog resolvable
-    try:
-        scenarios_root = Path(config.PROJECT_ROOT) / "scenarios"
-        scenarios_root.mkdir(exist_ok=True)
-        dependencies["scenario_catalog"] = "HEALTHY"
-    except OSError as exc:  # noqa: BLE001
-        logger.debug(
-            "_runtime_health failed", extra={"operation": "_runtime_health"}, exc_info=True
-        )
-        dependencies["scenario_catalog"] = "FAILED"
-        details.append(f"Scenario catalog unavailable: {exc}")
-
-    # GUI console build artifact check (Defect 7)
-    from eval_runner.console.app import UI_BUILD_DIR
-
-    gui_dist = (
-        Path(UI_BUILD_DIR)
-        if UI_BUILD_DIR
-        else Path(config.PROJECT_ROOT) / "ui" / "visual-console" / "dist"
-    )
-    gui_ok = gui_dist.is_dir() and (gui_dist / "index.html").exists()
-    is_prod = config.is_production()
-    if gui_ok:
-        dependencies["gui_console"] = "HEALTHY"
-    elif is_prod:
-        dependencies["gui_console"] = "FAILED"
-        details.append(
-            f"Production environment requires built visual-console artifact at {gui_dist}."
-        )
-
-    # Plugin registration status
     from flask import current_app
+
+    from eval_runner.console.app import UI_BUILD_DIR
+    from eval_runner.doctor import collect_runtime_health
 
     plugin_errors: list[dict[str, str]] = []
     try:
@@ -649,34 +574,11 @@ def _runtime_health() -> dict[str, Any]:
     except RuntimeError:
         pass
 
-    if plugin_errors:
-        dependencies["plugins"] = "FAILED"
-        for p_err in plugin_errors:
-            details.append(
-                f"Plugin registration failed for {p_err.get('plugin', 'unknown')}: "
-                f"{p_err.get('error', '')}"
-            )
-    else:
-        dependencies["plugins"] = "HEALTHY"
-
-    failed = [k for k, v in dependencies.items() if v == "FAILED"]
-    degraded = [k for k, v in dependencies.items() if v == "DEGRADED"]
-    if failed:
-        status = "UNREACHABLE"
-    elif degraded:
-        status = "DEGRADED"
-    else:
-        status = "HEALTHY"
-
-    return {
-        "status": status,
-        "mode": mode,
-        "version": version,
-        "last_heartbeat": datetime.now(UTC).isoformat(),
-        "dependencies": dependencies,
-        "signing_backend": signing_backend,
-        "details": details,
-    }
+    return collect_runtime_health(
+        run_store_factory=get_run_store,
+        ui_build_dir=UI_BUILD_DIR,
+        plugin_errors=plugin_errors,
+    )
 
 
 @system_bp.route("/status", methods=["GET"])

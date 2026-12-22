@@ -168,6 +168,13 @@ agentv verify-package runs/run_fintech_2026_01.agentv-package.json \
 
 The `agentv gate` command acts as a non-bypassable quality gate for deployment pipelines.
 
+The shared release check requires literal `True` for `is_valid`, `verified`, and
+`certificate_authoritative`, `CERTIFIED_PASS`, status `VERIFIED`, and mode `live`
+or `hybrid`. Missing fields fail closed. `agentv verify` is integrity-only: a valid
+`ATTESTED_FAIL` can exit `0`, prints `INTEGRITY_VALID`, and does not authorize release.
+See [authoritative evidence boundaries](./trust-protocol.md#authoritative-evidence-boundaries)
+for physical trace, source-authorship, and observation-time requirements.
+
 ```bash
 # GitHub Actions / GitLab CI Step
 agentv gate \

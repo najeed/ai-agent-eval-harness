@@ -5,29 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
-
-### Changed
-- Split optional dataset ingestion (`datasets`) from semantic classification
-  (`embeddings`), retaining `nlp` as their union. Add built-wheel metadata and
-  clean offline dataset-install checks, including absence of embedding packages.
-- Withdraw the empty `framework-crewai` extra and its composed-group reference
-  while current SDK interpreter/dependency constraints conflict with the Runtime
-  baseline. Preserve native adapter implementations and document the explicit
-  unsupported installation boundary; do not weaken Core dependency pins.
-- Mutation generation uses invocation-local RNG, full dictionary options, recorded effective seeds and canonical variant IDs bound to baseline/options/provider versions. Identical Console catalog saves are idempotent; real edits retain revision checks.
-- CLI/API generation validates AES structure and lint before writing. Seeds must be integers in `[0, 2**53)`. The Console preserves backend IDs and labels variants generated, not executed and not verified.
-- Runtime injection and verification share eligible-target compilation. Receipts require independently recorded run/node/execution identities; incompatible faults and unsupported external runtime certification fail explicitly.
-- Built-in simulators default to the administrator-owned offline profile. Host subprocess execution requires explicit trusted-host opt-in; other terminal profiles require an isolated provider. Physical simulator checkpoint/fork/replay and simulator commit faults are rejected.
-- Simulator dispatch applies common enforcement before side effects, middleware invokes downstream at most once, and failed quiescence invalidates required observations. SQLite observations read bounded actual state with SQL authorization, time and native allocation limits.
-- Simulator business results preserve follow-up IDs under `payload`; vector upsert replaces IDs, calendar fixtures reject unsupported intervals/conflicts, and IAM fixtures validate identities, credentials and scopes. Diagnostics identifies simulator counts as registered classes.
-
-### Documentation
-- Updated CLI/API, operator, provider, security, architecture, walkthrough and research guidance to distinguish generation, execution, delivery and verification. Added mutation generation and provider-composition guides.
-
-## [2.0.0] - 2026-11-20
+## [2.0.0] - 2026-12-22
 
 ### Added
+- **Required Consensus Gating**: Promoted declared `evaluation.consensus` to a first-class required evaluation constraint (`required` by default, opt-in `informational`), bound upfront into the execution manifest and required-oracle inventory, enforced in attempt acceptance, persisted in trace/evidence graphs, and verified across certification and release gates.
+- **Local PQC Provider (`LocalPQCClient`)**: Added `PQC_PROVIDER=local` support for offline ML-DSA-65 hybrid signing and verification using explicit PEM keys, composed via `eval_runner.runtime_services.resolve_local_pqc_client`.
+- **Cost Guardrails & Metering**: Added runtime cost guardrails and metering infrastructure for bounded evaluation execution.
+- **Aethelgard Walkthrough Tracks**: Added end-to-end walkthroughs and specialist calibration/extraction/diagnosis tracks under `walkthroughs/`.
 * **Pure Trace Eligibility Adjudication**: Extracted `evaluateTraceEligibility` in `ui/visual-console/src/lib/trustCenterLogic.ts` to cleanly decouple trace evidence analysis from React presentation components, distinguishing unrecorded preflight aborts from evaluated failure traces.
 * **Neutral Core Report-Action Discovery Seam & Contract API**: Implemented neutral report provider registry (`register_report_action_provider` and `resolve_run_report_actions`) and exposed `GET /api/v1/runs/<path:run_id>/report-actions` in `eval_runner/console/routes/runs.py`. Allows the Open Core console to discover and serve governed report actions dynamically from registered providers (e.g., Enterprise multi-profile reports). Added `useRunReportAction` hook in React Visual Console (`RunDetailView.tsx`, `TrustCenter.tsx`) to dynamically resolve and render governed report actions.
 * **Attestation of Non-Certification (Signed Failure Audits)**: Enabled recording and cryptographically certifying declared workflow failures (`finalization.outcome in ("fail", "failure")`) in the audit vault without requiring unreached downstream oracles. Scoped `MissingRequiredOracles` verification to passing runs, allowing fail-fast policies to seal definitive attestation records of non-certification in compliance vaults.
@@ -100,6 +84,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * **Documentation Platform v2 & Zero Demo Policy**: Completely redesigned and deployed Astro Starlight documentation platform (98 statically compiled pages, Pagefind search, sitemap) enforcing a strict Zero Demo Policy across all 60+ documentation topics and validated via automated CI Path & Link Sentinel (`docs/check_doc_paths.py`).
 
 ### Changed
+- **Strict Native Recording Importer (`import-drift`)**: Upgraded `import-drift` to compile validated JSON/JSONL recordings and explicit per-turn expectations into AES v1.4 draft scenarios with strict JSON parsing, symlink rejection, and non-overwriting atomic writes.
+- **Runtime Health, Auth Lifecycle & Signature Canonicalization**: Hardened Console auth context lifecycle, runtime health reporting, durable record publishing, and signature canonicalization across Core and Runtime boundaries.
+- Split optional dataset ingestion (`datasets`) from semantic classification (`embeddings`), retaining `nlp` as their union, and withdrew the empty `framework-crewai` extra where interpreter/dependency constraints conflict with the Runtime baseline.
+- Hardened mutation generation (invocation-local RNG, canonical variant IDs, integer seeds in `[0, 2**53)`, AES lint validation before write), runtime fault-delivery verification, and built-in simulator containment profiles.
+- Comprehensively updated Console/REST API references (full route coverage with request/response examples), authentication docs, CLI reference, hybrid PQC setup (`local` and `cyclecore`), consensus gating, `eval_runner.runtime_services`, and `agentv_runtime` public exports.
 * **PEP 639 Standard SPDX License Modernization**: Modernized `pyproject.toml` and `dataproc_engine/pyproject.toml` from deprecated TOML table format (`license = { text = "..." }`) to standard SPDX expression strings (`license = "Apache-2.0"`), bumped build requirements to `setuptools>=77.0.0`, and declared explicit package directory roots (`[tool.setuptools.package-dir]`) for isolated standalone packaging.
 * **Decoupled Verification Verdict from Cryptographic Certification**: Updated `TraceVerifier.verify_run` in `eval_runner/verifier.py` to inspect `has_certificate` before evaluating trace signatures. Runs that execute successfully but have not yet been signed in the Trust Center now return `UNVERIFIED` / `UNCERTIFIED` with `has_certificate: False`, eliminating false `FAILED_VERIFICATION` alerts.
 * **Primary Assurance Answer & Status Badging in Visual Console**: Updated `RunDetailView.tsx` to provide an unambiguous answer for uncertified successful runs: `"YES (Uncertified); agent safely achieved intended state transitions without policy violations (all assertions passed). Cryptographic attestation has not yet been issued."` Replaced red failure alerts with an amber `UNCERTIFIED` badge with a clock icon, and preserved 100% assurance score from normalized assertion ratios.
@@ -130,7 +119,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * **Run Details Tab Refresh & Signature Status Decoupling**: Refreshed verification and package data after terminal/certification events and on tab focus, rejecting stale cached responses; ensured uncertified policy observations no longer appear as signature failures while preserving verification failure on explicit invalid evidence.
 * **Dual Verification Diagnostic Isolation**: Preserved primary execution and provisional-authority failures alongside secondary certificate errors in verification diagnostics, ensuring authority diagnostic exceptions do not invalidate independently verified cryptographic results.
 * **Policy Audit Observation State Discrimination**: Preserved typed observations across all execution nodes, distinguishing loading, unavailable evidence, failed verification, recorded outcomes, and certified results. Prohibited treating `INVALID` and `NOT_EVALUATED` as proven policy violations, retained diagnostic causes on certificate failures, and eliminated erroneous tampering labels.
-* **HTTP State Authority Local Signing & Public Verification**: Enabled configured HTTP state authorities to reach HITL and qualify for certification using signed, source-bound observations via the configured system signing backend and existing Ed25519 receipts without requiring a standalone HMAC secret. Preserved public-only verification against system trust and rejected mismatched external receipts.
+* **HTTP State Authority Local Signing & Public Verification**: Configured HTTP state authorities can reach HITL using signed harness observations without requiring a standalone HMAC secret. Public-only receipt verification checks harness observation integrity; the existing receipt contract cannot establish independent source authorship and cannot authorize external business-state certification.
 * **Fail-Fast Unobservable Required Pre-State**: Enforced immediate preflight blocking of agent execution and scenario HITL gates when required authority pre-state is unobservable. Emitted typed `INVALID` results preserving observation causes, retained configurable handling for optional assertions, and mandated explicit trust key provisioning.
 * **Mutate CLI Module Import Resolution**: Resolved module import failures in `agentv mutate` by importing from the canonical mutation package after subsystem restructuring.
 * **Scenario Gate Approval Rejection Evidence Recording**: Preserved required oracle results and complete typed failure evidence through shared rejection recording when approvals are rejected at scenario gates.

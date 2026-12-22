@@ -22,9 +22,11 @@ async def handle_report(args):
         return 1
     try:
         from eval_runner.runtime_services import resolve_artifact_store, resolve_run_store
+        from eval_runner.verifier import TraceVerifier
 
         print(f"\n[Report] Generating stylized HTML for Run ID: {run_id}")
-        events = _events_for_run(run_id, run_store=resolve_run_store())
+        run_store = resolve_run_store()
+        events = _events_for_run(run_id, run_store=run_store)
         if not events:
             print(f"[ERROR] Run '{run_id}' was not found by the run provider.")
             return 1
@@ -37,10 +39,18 @@ async def handle_report(args):
             },
             "description": metadata.get("description", ""),
         }
+        verif_res = TraceVerifier.verify_run(run_id, run_store=run_store)
+        verif_status = str(verif_res.get("verification_status") or "").upper()
         output = reporter.generate_html_report(
             scenario,
             reconstruct_results_from_events(events),
-            metadata={"run_id": run_id, "evidence_source": "provider"},
+            metadata={
+                "run_id": run_id,
+                "evidence_source": "provider",
+                "verification_status": verif_status,
+                "is_certified": verif_status == "VERIFIED" and bool(verif_res.get("verified")),
+                "is_authoritative": verif_res.get("certificate_authoritative") is True,
+            },
             standalone=bool(getattr(args, "share", False)),
             artifact_store=resolve_artifact_store(),
             run_id=run_id,

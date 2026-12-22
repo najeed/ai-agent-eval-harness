@@ -1802,20 +1802,18 @@ class DefaultRunner(BaseRunner):
 
             trace_events: list[tuple[dict[str, Any], str]] = []
             trace_read_error: str | None = None
+            raw_bytes = None
             try:
                 # 1. Prefer exact raw physical trace bytes from provider if available
-                raw_bytes = None
                 if hasattr(self.run_store, "get_trace_bytes"):
                     try:
                         raw_bytes = self.run_store.get_trace_bytes(
                             effective_run_id, context=run_context
                         )
-                    except TypeError:
-                        raw_bytes = self.run_store.get_trace_bytes(effective_run_id)
                     except Exception as b_err:
                         logger.debug("Provider get_trace_bytes failed: %s", b_err, exc_info=True)
 
-                if raw_bytes:
+                if isinstance(raw_bytes, bytes) and raw_bytes:
                     for line_str in raw_bytes.decode("utf-8").splitlines():
                         if not line_str.strip():
                             continue
@@ -1823,15 +1821,10 @@ class DefaultRunner(BaseRunner):
                         if not isinstance(rec, dict):
                             raise ValueError("Physical trace record must be a JSON object")
                         trace_events.append((rec, line_str))
-                else:
-                    try:
-                        stored_events = self.run_store.get_events(
-                            effective_run_id, offset=0, limit=10_000_000, context=run_context
-                        )
-                    except TypeError:
-                        stored_events = self.run_store.get_events(
-                            effective_run_id, offset=0, limit=10_000_000
-                        )
+                elif not is_certification:
+                    stored_events = self.run_store.get_events(
+                        effective_run_id, offset=0, limit=10_000_000, context=run_context
+                    )
                     from agentv_runtime.canonical import canonical_json_dumps
 
                     trace_events = [
@@ -1854,7 +1847,10 @@ class DefaultRunner(BaseRunner):
                 )
 
             # [Item 2: P0 Physical Trace Exclusivity]
-            if is_certification and (trace_read_error is not None or not trace_events):
+            physical_trace = (
+                isinstance(raw_bytes, bytes) and bool(raw_bytes) and trace_read_error is None
+            )
+            if is_certification and not physical_trace:
                 fail_msg = (
                     f"Authoritative physical trace unreadable or missing for certification: "
                     f"{trace_read_error or 'trace stream was empty'}. "
@@ -1900,14 +1896,15 @@ class DefaultRunner(BaseRunner):
                     },
                 )
 
-            if not trace_events:
-                # DEBUG / TEST: synthetic reconstruction permitted, certificate prohibited
+            if not physical_trace:
+                # Diagnostic reconstruction is always provisional and uncertifiable.
                 from .context import _freeze_dict
 
                 meta_dict = dict(ctx.metadata) if isinstance(ctx.metadata, Mapping) else {}
                 meta_dict["uncertifiable"] = True
                 meta_dict["provisional"] = True
                 object.__setattr__(ctx, "metadata", _freeze_dict(meta_dict))
+            if not trace_events:
                 for a in collected_assertions:
                     synthetic_event = {"event": "assertion_evaluated", **a}
                     from agentv_runtime.canonical import canonical_json_dumps

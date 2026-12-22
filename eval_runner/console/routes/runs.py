@@ -16,6 +16,9 @@ from agentv_runtime.discovery import get_registered_extension, set_extension
 from agentv_runtime.manifest import resolve_artifact_scope
 from eval_runner.explainer import explain_events
 from eval_runner.metrics import MetricRegistry
+from eval_runner.services.certification import (
+    assess_certification_readiness as _assess_run_certification_readiness,
+)
 
 from ..auth_manager import (
     Permission,
@@ -237,17 +240,20 @@ def _summary_from_provider(run: dict, events: list[dict[str, Any]] | None = None
 @require_permission(Permission.RUNS_READ)
 def explain_run(run_id):
     """Roadmap: Forensic RCA as a service."""
+    from eval_runner.explainer import explain_run as _explain_run_service
+
     if not _run_is_in_active_context(run_id):
         return jsonify({"error": "Not found"}), 404
-    events = _active_run_store().get_events(
-        run_id, offset=0, limit=10_000_000, context=active_runtime_context()
-    )
-    if not events:
-        return jsonify({"error": "Trace not found"}), 404
+    store = _active_run_store()
+    context = active_runtime_context()
 
     try:
-        analysis = explain_events(events)
-
+        analysis = _explain_run_service(
+            run_id,
+            run_store=store,
+            context=context,
+            explain_fn=explain_events,
+        )
         return jsonify(
             {
                 "run_id": run_id,
@@ -256,6 +262,8 @@ def explain_run(run_id):
                 "sourced_from_master": False,
             }
         )
+    except LookupError:
+        return jsonify({"error": "Trace not found"}), 404
     except (OSError, RuntimeError, ValueError, TypeError, KeyError, AttributeError) as e:
         logger.debug("explain_run failed", extra={"operation": "explain_run"}, exc_info=True)
         return jsonify({"error": str(e)}), 500
@@ -457,138 +465,6 @@ def get_run_report_actions(run_id: str):
     ):
         return jsonify({"error": "Not found"}), 404
     return jsonify(resolve_run_report_actions(run_id, context=context))
-
-
-def _assess_run_certification_readiness(
-    run: dict[str, Any],
-    manifest: dict[str, Any],
-    events: list[dict[str, Any]],
-    raw_status: str,
-    terminal: bool,
-    evidence_nodes: int,
-) -> tuple[str, list[str]]:
-    """
-    Evaluates server-derived certification readiness.
-    Returns (eligibility, blocking_reasons) where eligibility is one of:
-    - 'eligible': all criteria for certification are satisfied
-    - 'ineligible': run is ineligible, accompanied by concrete blocking reasons
-    - 'pending': run execution is in-progress
-    """
-    from agentv_runtime.execution_truth import execution_truth_eligible
-
-    blocking_reasons: list[str] = []
-
-    # 1. Active / in-progress run lifecycle
-    if raw_status in {"OPEN", "RUNNING"} and not terminal:
-        return "pending", ["Run execution is currently active and has not terminated."]
-
-    # 2. Already certified
-    if bool(
-        manifest.get("verification_package")
-        or manifest.get("vc_version")
-        or manifest.get("certificate")
-    ):
-        blocking_reasons.append("Run already has an issued verification certificate.")
-
-    # 3. Events present
-    if not events:
-        blocking_reasons.append("No trace events recorded for this run.")
-
-    # 4. Evidence graph nodes
-    if evidence_nodes <= 0:
-        blocking_reasons.append("Evidence graph contains 0 nodes.")
-
-    # 5. Execution mode truth requirement
-    mode = (
-        manifest.get("execution_mode")
-        or run.get("execution_mode")
-        or (run.get("metadata") or {}).get("execution_mode")
-        or (run.get("context") or {}).get("execution_mode")
-    )
-    provisional = manifest.get("provisional")
-    if provisional is None:
-        provisional = run.get("provisional")
-    if provisional is None:
-        provisional = (run.get("metadata") or {}).get("provisional")
-
-    if not mode or provisional is None:
-        for ev in events:
-            ev_data = ev.get("data") if isinstance(ev.get("data"), dict) else {}
-            if not mode:
-                mode = ev.get("execution_mode") or ev_data.get("execution_mode")
-            if provisional is None:
-                provisional = ev.get("provisional") or ev_data.get("provisional")
-            if mode and provisional is not None:
-                break
-
-    clean_mode = str(mode or "unknown").strip().lower()
-    is_provisional = (
-        bool(provisional) if provisional is not None else (clean_mode in {"simulated", "unknown"})
-    )
-    if not execution_truth_eligible(clean_mode, is_provisional):
-        blocking_reasons.append(
-            f"Execution mode '{clean_mode}' (provisional={is_provisional}) "
-            "is not eligible for authoritative certification."
-        )
-
-    # 6. Simulated tool execution events
-    has_simulated = False
-    for ev in events:
-        ev_name = ev.get("event")
-        ev_data = ev.get("data") if isinstance(ev.get("data"), dict) else {}
-        if ev.get("has_simulated_tools") is True or ev_data.get("has_simulated_tools") is True:
-            has_simulated = True
-            break
-        if ev_name in {"tool_call", "tool_result"}:
-            prov = ev.get("provenance") or ev_data.get("provenance")
-            if prov in {"simulated", "mock", "synthetic"}:
-                has_simulated = True
-                break
-    if has_simulated:
-        blocking_reasons.append("Trace contains simulated tool execution events.")
-
-    # 7. Evaluator Finalization Record
-    has_finalization = False
-    finalization_outcome = None
-    for ev in reversed(events):
-        ev_name = ev.get("event")
-        ev_data = ev.get("data") if isinstance(ev.get("data"), dict) else {}
-        fin_payload = (
-            ev.get("finalization")
-            or ev_data.get("finalization")
-            or (ev_data if (isinstance(ev_data, dict) and "outcome" in ev_data) else None)
-            or (ev if "outcome" in ev else None)
-            or (ev_data if ev_name == "evaluator_finalization" else None)
-            or (ev if ev_name == "evaluator_finalization" else None)
-        )
-        if isinstance(fin_payload, dict) and (
-            ev_name in {"evaluator_finalization", "run_end", "end"} or "outcome" in fin_payload
-        ):
-            has_finalization = True
-            finalization_outcome = str(
-                fin_payload.get("outcome") or fin_payload.get("status") or ""
-            ).lower()
-            break
-    if not has_finalization:
-        blocking_reasons.append("Missing authoritative evaluator finalization record.")
-    elif finalization_outcome not in {"pass", "passed", "certified", "certified_pass"}:
-        blocking_reasons.append(
-            f"Finalization outcome '{finalization_outcome}' is not an authoritative pass."
-        )
-
-    # 8. Cryptographic Integrity / Tamper Checks (P1-01)
-    if run.get("trace_integrity") in {"CORRUPTED", "TAMPERED", "INVALID"}:
-        blocking_reasons.append(
-            "Trace integrity verification failed (tampered or corrupted trace)."
-        )
-    if run.get("verification_status") in {"FAILED_VERIFICATION", "INVALID"}:
-        blocking_reasons.append("Run evidence failed cryptographic verification.")
-    if manifest.get("corrupted") is True or run.get("corrupted") is True:
-        blocking_reasons.append("Run manifest or trace is corrupted.")
-
-    if blocking_reasons:
-        return "ineligible", blocking_reasons
-    return "eligible", []
 
 
 @run_bp.route("/v1/runs/<path:run_id>", methods=["GET"])
@@ -794,8 +670,12 @@ def resume_run(run_id):
             logger.error("Application resume dispatch failed", exc_info=True)
             return jsonify({"error": "Application resume dispatch unavailable"}), 503
 
-    from eval_runner.runtime_services import resolve_approval_store, resolve_execution_backend
-    from eval_runner.session_components.approval_manager import SessionApprovalManager
+    from eval_runner.execution_service import HitlResolutionError, resolve_and_resume_hitl
+    from eval_runner.runtime_services import (
+        resolve_approval_store,
+        resolve_execution_backend,
+        resolve_plugin_registry,
+    )
 
     data = request.json or {}
     resumption_token = data.get("resumption_token") or data.get("approval_token")
@@ -825,81 +705,36 @@ def resume_run(run_id):
             {"error": "Unauthorized: An authenticated principal is required to resolve approvals"}
         ), 401
 
-    if decision not in {"APPROVED", "REJECTED"}:
-        return jsonify({"error": "decision must be APPROVED or REJECTED"}), 400
-    if not resumption_token:
-        return jsonify({"error": "A durable approval token is required to resume a run"}), 400
-
-    store = resolve_approval_store()
-    req = store.get_request(resumption_token)
-    if not req:
-        return jsonify({"error": "Approval token was not found"}), 404
-    if req.run_id != run_id:
-        return jsonify({"error": "Approval token is not bound to this run"}), 409
-    if req.status != "PENDING":
-        return jsonify({"error": "Approval token has already been resolved"}), 409
-    if req.required_role and req.required_role not in reviewer_roles:
-        err_msg = (
-            f"Reviewer role does not satisfy the approval requirement "
-            f"(required: {req.required_role})"
-        )
-        return jsonify({"error": err_msg}), 403
-
     try:
-        # Keep all durable approval resolutions on the runtime's generic
-        # approval boundary.  This ensures the same interceptor checks apply
-        # to Console, CLI, and in-session resumption paths.
-        from agentv_runtime.scope import ScopeToken
-        from eval_runner.runtime_services import resolve_plugin_registry
-
-        run_context = active_runtime_context()
-        run_store = _active_run_store()
-        scope = active_runtime_scope() or (
-            ScopeToken.from_tags(run_context) if run_context else None
-        )
-        SessionApprovalManager(
+        outcome = resolve_and_resume_hitl(
             run_id=run_id,
-            approval_store=store,
-            plugin_manager=resolve_plugin_registry(),
-            scope=scope,
-            run_store=run_store,
-        ).resolve_durable_request(
             approval_token=resumption_token,
             decision=decision,
-            decided_by=reviewer,
-            decision_reason=reason,
+            reviewer=reviewer,
+            reason=reason,
+            approval_store=resolve_approval_store(),
+            run_store=store,
+            backend=resolve_execution_backend(),
+            plugin_manager=resolve_plugin_registry(),
+            context=context,
+            scope=active_runtime_scope(),
+            reviewer_roles=reviewer_roles,
+            allow_already_resolved=False,
+            background=True,
         )
-    except PermissionError as exc:
-        return jsonify({"error": str(exc)}), 403
-    except (KeyError, ValueError) as exc:
-        return jsonify({"error": str(exc)}), 409
-    if decision == "REJECTED":
+    except HitlResolutionError as exc:
+        return jsonify({"error": exc.message}), exc.status_code
+
+    if outcome.get("status") == "REJECTED":
         return jsonify(
             {
                 "status": "REJECTED",
                 "run_id": run_id,
                 "approval_token": resumption_token,
-                "reason": reason or "Rejected via review gate",
+                "reason": outcome.get("reason") or "Rejected via review gate",
             }
         )
-
-    backend = resolve_execution_backend()
-    try:
-        resumed = backend.resume(
-            run_id,
-            resumption_token=resumption_token,
-            background=True,
-            run_store=run_store,
-            context=run_context,
-        )
-    except (OSError, RuntimeError, ValueError, TypeError, KeyError, AttributeError) as exc:
-        logger.debug("resume_run failed", extra={"operation": "resume_run"}, exc_info=True)
-        msg = str(exc).lower()
-        if "unavailable" in msg or "missing" in msg or "not found" in msg or "checkpoint" in msg:
-            resumed = None
-        else:
-            raise
-    if resumed is None:
+    if outcome.get("status") == "NOT_FOUND":
         return (
             jsonify(
                 {
@@ -909,7 +744,7 @@ def resume_run(run_id):
             ),
             404,
         )
-    return jsonify({"status": "RUNNING", "run_id": run_id, "result": resumed})
+    return jsonify({"status": "RUNNING", "run_id": run_id, "result": outcome.get("result")})
 
 
 def _sanitize_certificate_manifest(manifest: dict[str, Any]) -> dict[str, Any]:
@@ -1234,17 +1069,21 @@ def stream_run_logs(run_id):
 @require_permission(Permission.RUNS_READ)
 def verify_run(run_id):
     """Server-Authoritative Cryptographic Verification Endpoint."""
+    from eval_runner.services.run_access import inspect_provider_run, is_safe_run_id
+
+    if not is_safe_run_id(run_id):
+        return jsonify({"error": "Valid Run ID is required"}), 400
     store = _active_run_store()
     context = active_runtime_context()
     if not _run_is_in_active_context(run_id, context=context, run_store=store):
         return jsonify({"error": "Not found"}), 404
-    from eval_runner.verifier import TraceVerifier
 
-    manifest = store.get_manifest(run_id, context=context)
-    trace_bytes = store.get_trace_bytes(run_id, context=context)
-    if not manifest or trace_bytes is None:
+    try:
+        result, manifest = inspect_provider_run(run_id, run_store=store, context=context)
+    except LookupError:
         return jsonify({"verification_status": "NOT_FOUND"}), 404
-    result = TraceVerifier.verify_run(run_id, run_store=store, context=context)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
     verified = result["is_valid"]
     verification_status = result["verification_status"]
     provenance = manifest.get("provenance_chain") or manifest.get("signatures") or []
@@ -1262,7 +1101,6 @@ def verify_run(run_id):
             **result,
             "verification_status": verification_status,
             "verdict": verification_status,
-            "provisional": verification_status == "VERIFIED_PROVISIONAL",
             # [P1-4] Preserve the verifier's independently computed dimensions.
             # Never overwrite cryptographically_valid with is_valid.
             "is_valid": verified,
@@ -1285,3 +1123,29 @@ def verify_run(run_id):
             ),
         }
     )
+
+
+@run_bp.route("/v1/runs/<path:run_id>/gate", methods=["POST"])
+@require_permission(Permission.RUNS_READ)
+def gate_run(run_id):
+    """Read-only release authorization using the same policy as the CLI gate."""
+    from eval_runner.services.certification import evaluate_release_gate
+    from eval_runner.services.run_access import inspect_provider_run
+
+    try:
+        result, manifest = inspect_provider_run(
+            run_id,
+            run_store=_active_run_store(),
+            context=active_runtime_context(),
+        )
+    except LookupError:
+        return jsonify({"error": "Run not found"}), 404
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    data = request.get_json(silent=True)
+    if data is None:
+        data = {}
+    if not isinstance(data, dict):
+        return jsonify({"error": "Gate request must be a JSON object"}), 400
+    approved, reason = evaluate_release_gate(result, manifest, expected_git_hash=data.get("hash"))
+    return jsonify({**result, "approved": approved, "reason": reason}), 200 if approved else 409

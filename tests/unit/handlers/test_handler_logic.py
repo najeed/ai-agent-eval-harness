@@ -181,7 +181,14 @@ async def test_trust_protocols_pure(mock_config):
     vc_path.write_text(json.dumps(manifest))
     with patch(
         "eval_runner.verifier.TraceVerifier.verify_run",
-        return_value={"is_valid": True, "verification_status": "VERIFIED"},
+        return_value={
+            "is_valid": True,
+            "verified": True,
+            "verification_status": "VERIFIED",
+            "terminal_verdict": "CERTIFIED_PASS",
+            "certificate_authoritative": True,
+            "execution_mode": "live",
+        },
     ):
         assert await evaluation.handle_gate(MockArgs(tmp_path, run_id=run_id, hash=None)) == 0
     with patch(
@@ -228,6 +235,7 @@ async def test_scenarios_coverage_pure(mock_config):
     scen = tmp_path / "s.json"
     scen_data = {
         "aes_version": 1.4,
+        "industry": "generic",
         "metadata": {"id": "id1", "name": "n1", "compliance_level": "Standard"},
         "workflow": {"nodes": [], "edges": []},
         "evaluation": {"metrics": []},

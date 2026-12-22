@@ -18,16 +18,23 @@ def _created_at(record: dict[str, Any]) -> datetime | None:
 
 
 def cleanup_traces(
-    *, run_store: Any, days: int = 7, force: bool = False, context: dict[str, Any] | None = None
+    *,
+    run_store: Any,
+    days: int | None = 7,
+    force: bool = False,
+    context: dict[str, Any] | None = None,
 ) -> list[str]:
-    """Delete expired provider-owned runs; callers never enumerate trace files."""
-    cutoff = datetime.now(UTC) - timedelta(days=days)
+    """Delete provider-owned runs; callers never enumerate trace files."""
+    cutoff = (datetime.now(UTC) - timedelta(days=days)) if days is not None else None
     affected: list[str] = []
     for record in run_store.list_runs(limit=100_000, context=context):
         run_id = record.get("run_id") or record.get("id")
-        created = _created_at(record)
-        if not isinstance(run_id, str) or created is None or created >= cutoff:
+        if not isinstance(run_id, str):
             continue
+        if cutoff is not None:
+            created = _created_at(record)
+            if created is None or created >= cutoff:
+                continue
         affected.append(run_id)
         if force:
             run_store.delete_run(run_id, context=context)

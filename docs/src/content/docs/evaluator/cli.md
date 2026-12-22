@@ -47,7 +47,10 @@ agentv evaluate \
 #### Options:
 - `--path` *(required)*: Path to scenario file (`.json`, `.yaml`), dataset directory, or catalog alias (e.g. `loan_risk`).
 - `--agent`: Target agent HTTP URL, socket address, or local command.
-- `--protocol`: Agent communication protocol: `http`, `local`, `socket`, `langgraph`, `crewai`, `ag2`.
+- `--protocol`: Agent communication protocol: `http`, `local`, `socket`, `sse`, `openapi`, `openai`, `claude`, `gemini`, `grok`, `ollama`, `ag2`, `crewai`, `langgraph`, `langchain`.
+- `--agent-cmd`: Local command to spawn when `--protocol local`.
+- `--agent-socket`: Socket address when `--protocol socket`.
+- `--agent-name`: Explicit agent display name recorded in run metadata.
 - `--run-id`: Unique identifier for the evaluation run. Automatically generated if omitted. For a multi-scenario batch, an explicit ID is suffixed `-0001`, `-0002`, etc., to keep each provider run unique.
 - `--attempts`: Number of Pass@K trials per scenario (default: `1`).
 - `--limit`: Maximum number of scenarios to evaluate from a dataset.
@@ -75,14 +78,17 @@ agentv run \
 
 #### Options:
 - `--path`, `--scenario` *(required)*: Path to a scenario file or a benchmark dataset URI (e.g., `gaia://datasets/gaia.jsonl`). Benchmark inputs must contain real questions and reference answers.
+- `--run-id`: Explicit run identifier.
 - `--agent`: Target agent endpoint.
-- `--protocol`: Protocol adapter (`http`, `local`, `socket`, `langgraph`, `crewai`, `ag2`, etc.).
+- `--agent-name`: Explicit agent display name recorded in run metadata.
+- `--protocol`: Protocol adapter (`http`, `local`, `socket`, `sse`, `openapi`, `openai`, `claude`, `gemini`, `grok`, `ollama`, `ag2`, `crewai`, `langgraph`, `langchain`).
 - `--attempts`: Number of evaluation trials.
 - `--seed`: Deterministic random seed.
 - `--execution-mode`: Authoritative execution mode recorded in the immutable run trace: `live` (real APIs), `hybrid` (live model + sandboxed local tools), or `simulated` (mocked environment).
 - `--output`: Custom result summary destination.
 - `--run-log-dir`: LocalFile reference-provider compatibility option; use provider configuration for non-local storage.
-- `--plugin`: Load external runtime plugins.
+- `--plugin`, `--plugins`: Load external runtime plugins.
+- `-f`, `--force`: Overwrite existing outputs without prompt.
 - `-v`, `--verbose`: Verbose execution output.
 
 ---
@@ -177,6 +183,7 @@ agentv mutate --input scenarios/baseline.json --type injection --seed 42 --outpu
 - `--type` *(required)*: Mutation strategy from the catalog (e.g. `injection`, `typo`, `ambiguity`).
 - `--seed`: Optional integer from `0` through `2**53 - 1`; the effective seed is recorded even when omitted.
 - `--output`: Destination path for the mutated scenario (default: `mutated.json`). Choose a separate filename for each retained variant.
+- `-f`, `--force`: Overwrite an existing output file if present.
 
 The backend derives `metadata.id` from baseline identity, normalized options, seed and provider versions; it is independent of the output filename. See [generation, validation and identity](/evaluator/mutation-generation/).
 
@@ -224,7 +231,11 @@ Search across local and upstream scenario registries.
 
 ```bash
 agentv catalog-search "kyc verification"
+agentv catalog-search --query "kyc verification"
 ```
+
+#### Options:
+- `query` *(positional, optional)* / `--query`: Search term against the scenario catalog.
 
 ---
 
@@ -243,6 +254,9 @@ Display a detailed structural breakdown of a scenario's intent, tasks, required 
 ```bash
 agentv inspect --path scenarios/loan_risk.json
 ```
+
+#### Options:
+- `--path`, `--scenario-path` *(required)*: Path to the scenario JSON/YAML file.
 
 ---
 
@@ -334,6 +348,12 @@ Launch an interactive CLI REPL session to communicate directly with an agent.
 agentv playground --agent http://localhost:5001/execute_task --protocol http --verbose
 ```
 
+#### Options:
+- `--agent`, `--path`: Target agent endpoint URL or path.
+- `--protocol`: Communication protocol (default: `http`).
+- `--agent-name`: Optional agent display name.
+- `-v`, `--verbose`: Verbose output.
+
 ---
 
 ### `agentv record`
@@ -342,6 +362,13 @@ Record live interactive agent sessions directly into an evaluation trace format.
 ```bash
 agentv record --agent http://localhost:5001/execute_task --protocol http
 ```
+
+#### Options:
+- `--path`, `--scenario`: Scenario or output trace path.
+- `--agent`: Target agent endpoint URL or command.
+- `--protocol`: Communication protocol.
+- `--agent-name`: Optional agent display name.
+- `-v`, `--verbose`: Verbose output.
 
 ---
 
@@ -382,7 +409,8 @@ agentv calibrate --run-id run_fintech_2026_01 --golden data/golden_labels.json -
 ```
 
 #### Options:
-- `--run-id` *(required)*: Target evaluation run identifier.
+- `--run-id`: Target evaluation run identifier (optional when providing `--path`/`--trace`).
+- `--path`, `--trace`: Path to a run trace file when calibrating directly from disk.
 - `--golden`: Path to human-annotated golden labels dataset.
 - `--plot`: Render visual calibration agreement plots.
 
@@ -408,6 +436,17 @@ agentv trend --run-log-dir runs/ --agent "FintechAgent-v2" --window 10 --exit-on
 
 ### `agentv verify`
 Cryptographically verify the integrity of a run trace, evidence ledger, and detached certificate on disk.
+
+Exit `0` means integrity validation succeeded (`is_valid is True`), including a valid
+`ATTESTED_FAIL`. Output labels this `INTEGRITY_VALID` and directs deployment callers
+to `agentv gate`. Integrity validation alone does not authorize deployment.
+
+`evaluate`, `run`, `verify`, `certify`, and `gate` accept repeatable `--scope KEY=VALUE`
+tags. CLI scope resolution uses the configured authorization policy. Deployments
+requiring tenant context reject missing or incomplete tags. Use the same tags that
+own the run, for example `--scope tenant_id=acme --scope workspace_id=qa`; policies
+may additionally require `org_id` and `active_environment`. Scope tags select the
+provider partition and do not replace provider authentication.
 
 ```bash
 agentv verify --run-id run_fintech_2026_01 --pqc
@@ -439,6 +478,13 @@ agentv verify-package runs/run_fintech_2026_01.agentv-package.json \
 - `--require-signature`: Signature validation is enabled by default; require a valid cryptographic signature anchored to the provided or registered public key.
 - `--scenario`: Path to scenario definition JSON to verify scenario binding (`scenario_id`, `scenario_version`, and canonical `scenario_hash`).
 - `--require-scenario`: Require scenario binding validation, failing closed if scenario metadata does not match.
+- `--execution-manifest`: Path to the actual `execution_manifest.json` file for authoritative verification.
+- `--diagnostic`: Explicitly choose non-authoritative diagnostic verification mode.
+
+Offline authoritative verification requires exact raw trace bytes and the actual
+execution manifest/scenario. Console export wrappers can supply embedded contract
+views, but cannot substitute for absent raw trace bytes. Prepare the referenced
+evidence/key files before running examples.
 
 ---
 
@@ -472,14 +518,26 @@ agentv certify \
 ### `agentv gate`
 CI/CD Hard Gatekeeper. Validates trace hashes, sidecar evidence ledgers, and cryptographic certificates, exiting with code `1` upon any tamper, schema divergence, or policy failure.
 
+Exit `0` requires literal `True` for `is_valid`, `verified`, and
+`certificate_authoritative`, terminal verdict `CERTIFIED_PASS`, status `VERIFIED`,
+and execution mode `live` or `hybrid`. Missing fields, diagnostic statuses, and
+negative attestations fail closed. Certification can impose additional execution
+eligibility checks before a certificate reaches this gate.
+
+The corresponding read-only REST check is `POST /api/v1/runs/{run_id}/gate` with
+optional JSON `{"hash":"expected-commit"}`. It uses the same provider-read service
+and gate policy as the CLI. An approved response is HTTP `200`; policy rejection
+is `409`, an inaccessible run is `404`, and an unsafe identifier is `400`. REST
+scope comes from the verified request context, never JSON scope fields.
+
 ```bash
 agentv gate --run-id run_fintech_2026_01 --verify-ledger --pqc
 ```
 
 #### Options:
 - `--run-id`, `--path` *(required)*: Run identifier or path to run directory.
-- `--hash`: Expected SHA3-256 trace hash for tamper detection.
-- `--verify-ledger`: Full forensic ledger verification validating all artifacts referenced in `evidence_ledger` (default: `True`; pass `--no-verify-ledger` to bypass).
+- `--hash`: Expected commit identifier, compared with the certificate manifest's `metadata.git_hash`.
+- `--verify-ledger`: Defaults to `True`. The gate uses the shared provider verifier, including verification of referenced ledger artifacts; this option does not weaken the release policy.
 - `--pqc`: Enforce Post-Quantum Cryptographic (ML-DSA Dilithium + Ed25519) signature verification.
 
 ---
@@ -520,6 +578,10 @@ Export evaluation traces and evidence into external formats (Hugging Face Datase
 ```bash
 agentv export --run-id run_fintech_2026_01 --output exports/dataset.csv
 ```
+
+#### Options:
+- `--run-id`, `--input`: Run identifier or input trace path.
+- `--output`: Destination export path.
 
 ---
 
@@ -600,15 +662,27 @@ agentv plugin unregister custom_telemetry
 
 ---
 
+### `agentv extension`
+Manage signed micro-frontend extension bundles offline without starting the Console web server (also available via legacy `agentv console extension` alias).
+
+```bash
+agentv extension publish --entry ./dist/entry.mjs --extension-id my-ext --publisher configured-publisher --extension-version 1.0.0
+agentv extension verify --extension-id my-ext --extension-version 1.0.0
+```
+
+#### Subcommands:
+- `publish`: Compute SHA3-256 SRI, sign the `RuntimeExtension` manifest, and atomically publish a release.
+- `activate`: Activate a verified published release.
+- `rollback`: Roll back to a previous verified release.
+- `unpublish`: Withdraw and quarantine a published release.
+- `verify`: Verify entry, chunk SRI hashes, manifest, and publisher trust offline.
+- `repair`: Atomically restore a retained signed release from matching candidate source bytes.
+
+---
+
 ### `agentv contribute`
 Start the interactive contributor wizard for creating new scenarios, world shims, and benchmark datasets.
 
 ```bash
 agentv contribute
 ```
-
-Offline authoritative verification requires exact raw trace bytes and the actual
-execution manifest/scenario. Console export wrappers can supply embedded contract
-views, but cannot substitute for absent raw trace bytes. `--execution-manifest`
-selects the actual manifest file; `--diagnostic` explicitly chooses non-authoritative
-analysis. Prepare the referenced evidence/key files before running examples.

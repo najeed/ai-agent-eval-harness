@@ -203,8 +203,9 @@ def test_dispatch_extension_verify_invalid(capsys):
     assert '"valid": false' in capsys.readouterr().out
 
 
-def test_dispatch_extension_repair(capsys, tmp_path):
+def test_dispatch_extension_repair(capsys, tmp_path, monkeypatch):
     _reset_cache()
+    monkeypatch.setenv("AGENTV_EXTENSION_SOURCE_ROOT", str(tmp_path))
     entry_file = tmp_path / "entry.mjs"
     entry_file.write_text("export default {};")
     args = MagicMock()
@@ -254,8 +255,9 @@ def test_dispatch_extension_rollback(capsys):
     assert "rolled_back" in capsys.readouterr().out
 
 
-def test_dispatch_extension_publish(capsys, tmp_path):
+def test_dispatch_extension_publish(capsys, tmp_path, monkeypatch):
     _reset_cache()
+    monkeypatch.setenv("AGENTV_EXTENSION_SOURCE_ROOT", str(tmp_path))
     entry_file = tmp_path / "entry.mjs"
     entry_file.write_text("export default {};")
     manifest_file = tmp_path / "manifest.json"

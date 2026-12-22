@@ -163,6 +163,118 @@ def show_registry_report():
         print(f"  ❌ Registry Diagnostic Error: {e}")
 
 
+def collect_runtime_health(
+    *,
+    run_store: object | None = None,
+    run_store_factory: object | None = None,
+    ui_build_dir: str | Path | None = None,
+    plugin_errors: list[dict[str, str]] | None = None,
+) -> dict[str, object]:
+    """
+    Authoritative RuntimeHealth probe shared by CLI `doctor` and Console
+    `/status` & `/v1/doctor`.
+    """
+    from datetime import UTC, datetime
+
+    from agentv_runtime.interfaces import RunStore
+
+    from .runtime_services import resolve_run_store
+    from .signing_readiness import check_signing_readiness
+
+    version = config._get_project_version()
+    mode = "demo" if getattr(config, "ENABLE_DEMO", False) else "production"
+
+    dependencies: dict[str, str] = {}
+    details: list[str] = []
+
+    signing_state = check_signing_readiness()
+    signing_backend = "persistent" if signing_state.is_verifiable else "ephemeral"
+    if signing_state.is_verifiable:
+        dependencies["signing"] = "HEALTHY"
+    elif signing_state.signer_type == "FAILED":
+        dependencies["signing"] = "FAILED"
+        if signing_state.error_message:
+            details.append(signing_state.error_message)
+    else:
+        dependencies["signing"] = "DEGRADED"
+        if signing_state.error_message:
+            details.append(signing_state.error_message)
+
+    try:
+        if run_store is not None:
+            store = run_store
+        elif callable(run_store_factory):
+            store = run_store_factory()
+        else:
+            store = resolve_run_store()
+        if isinstance(store, RunStore) or callable(getattr(type(store), "health_check", None)):
+            store.health_check()
+        else:
+            store.list_runs(limit=1)
+        dependencies["run_vault"] = "HEALTHY"
+        dependencies["run_store"] = "HEALTHY"
+    except (OSError, RuntimeError, ValueError, TypeError, KeyError, AttributeError) as exc:
+        logging.getLogger(__name__).debug("collect_runtime_health run_store failed", exc_info=True)
+        dependencies["run_vault"] = "FAILED"
+        dependencies["run_store"] = "FAILED"
+        details.append(f"Run store unavailable: {exc}")
+
+    try:
+        scenarios_root = Path(config.PROJECT_ROOT) / "scenarios"
+        scenarios_root.mkdir(exist_ok=True)
+        dependencies["scenario_catalog"] = "HEALTHY"
+    except OSError as exc:
+        logging.getLogger(__name__).debug(
+            "collect_runtime_health scenario_catalog failed", exc_info=True
+        )
+        dependencies["scenario_catalog"] = "FAILED"
+        details.append(f"Scenario catalog unavailable: {exc}")
+
+    gui_dist = (
+        Path(ui_build_dir)
+        if ui_build_dir
+        else Path(config.PROJECT_ROOT) / "ui" / "visual-console" / "dist"
+    )
+    gui_ok = gui_dist.is_dir() and (gui_dist / "index.html").exists()
+    if gui_ok:
+        dependencies["gui_console"] = "HEALTHY"
+    elif config.is_production():
+        dependencies["gui_console"] = "FAILED"
+        details.append(
+            f"Production environment requires built visual-console artifact at {gui_dist}."
+        )
+
+    errors = list(plugin_errors or [])
+    if errors:
+        dependencies["plugins"] = "FAILED"
+        for p_err in errors:
+            details.append(
+                f"Plugin registration failed for {p_err.get('plugin', 'unknown')}: "
+                f"{p_err.get('error', '')}"
+            )
+    else:
+        dependencies["plugins"] = "HEALTHY"
+
+    failed = [k for k, v in dependencies.items() if v == "FAILED"]
+    degraded = [k for k, v in dependencies.items() if v == "DEGRADED"]
+    if failed:
+        status = "UNREACHABLE"
+    elif degraded:
+        status = "DEGRADED"
+    else:
+        status = "HEALTHY"
+
+    return {
+        "status": status,
+        "mode": mode,
+        "version": version,
+        "last_heartbeat": datetime.now(UTC).isoformat(),
+        "dependencies": dependencies,
+        "signing_backend": signing_backend,
+        "details": details,
+    }
+
+
 async def run_doctor(show_registry: bool = False):
     """Environment validation logic."""
     print("\n[Doctor] AgentV - Environment Doctor\n")
@@ -190,6 +302,25 @@ async def run_doctor(show_registry: bool = False):
 
     # 3.1 Cryptographic Signing & Audit Posture
     check_signing_audit_posture()
+
+    # 3.2 Authoritative RuntimeHealth Probes (shared with /status and /v1/doctor)
+    try:
+        health = collect_runtime_health()
+        print(f"  --- Runtime Health ({health['status']}) ---")
+        for dep_name, dep_state in dict(health["dependencies"]).items():
+            icon = "✔" if dep_state == "HEALTHY" else ("⚠" if dep_state == "DEGRADED" else "❌")
+            print(f"  {icon} {dep_name}: {dep_state}")
+        for detail in list(health["details"]):
+            print(f"     ℹ {detail}")
+    except Exception as exc:
+        logging.getLogger(__name__).debug(
+            "collect_runtime_health failed in run_doctor", exc_info=True
+        )
+        logging.getLogger(__name__).debug(
+            "collect_runtime_health failed in run_doctor", exc_info=True
+        )
+        print(f"  ⚠ Runtime Health unavailable: {exc}")
+        health = None
 
     # 3.5 Registry Audit (New v1.3.1 Section)
     if show_registry:
@@ -221,3 +352,4 @@ async def run_doctor(show_registry: bool = False):
         print(f"  ❌ AES schema missing at {schema_path}")
 
     print("\n" + "=" * 40 + "\n")
+    return health

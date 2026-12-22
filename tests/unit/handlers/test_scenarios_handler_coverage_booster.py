@@ -50,12 +50,10 @@ async def test_handle_aes_validate_export(tmp_path):
     s2 = tmp_path / "s2.json"
     s2.write_text("{}")
 
-    with patch("eval_runner.handlers.scenarios.validator_for") as mock_v_for:
-        mock_val = MagicMock()
-        # First succeeds, second fails
-        mock_val.validate.side_effect = [None, Exception("Invalid Scenario")]
-        mock_v_for.return_value = MagicMock(return_value=mock_val)
-
+    with patch(
+        "eval_runner.loader.validate_scenario_schema",
+        side_effect=[[], ["Invalid Scenario"]],
+    ):
         await scenarios.handle_aes_validate(args)
         assert export_file.exists()
 
@@ -107,5 +105,5 @@ async def test_handler_exceptions_remaining():
         assert await scenarios.handle_spec_to_eval(MagicMock()) == 1
 
     # handle_catalog_refresh
-    with patch("eval_runner.catalog.ScenarioCatalog", side_effect=Exception("Fail")):
+    with patch("eval_runner.catalog.ScenarioCatalog.get_instance", side_effect=Exception("Fail")):
         assert await scenarios.handle_catalog_refresh(MagicMock()) == 1

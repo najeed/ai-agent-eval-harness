@@ -34,7 +34,7 @@ dependencies = [
     "httpx==0.29.0",
     "sqlalchemy==2.1.10",
     "python-dotenv==1.2.4",
-    "Authlib==1.9.12",
+    "Authlib==1.10.0",
     "Pillow==13.0.0",
     "idna==3.22",
 ]

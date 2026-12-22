@@ -32,65 +32,15 @@ def _run_store():
 
 
 def _provider_leaderboard_rows() -> list[dict]:
-    """Aggregate leaderboard rows from provider records and events only."""
-    store = _run_store()
-    context = active_runtime_context()
-    rows: list[dict] = []
-    for run in store.list_runs(limit=10_000, context=context):
-        run_id = str(run.get("run_id") or "")
-        if not run_id:
-            continue
-        if hasattr(store, "get_run") and store.get_run(run_id, context=context) is None:
-            continue
-        manifest = store.get_manifest(run_id, context=context) or {}
-        events = store.get_events(run_id, offset=0, limit=10_000_000, context=context)
-        execution_manifest = manifest.get("execution_manifest") or {}
-        agent_config = execution_manifest.get("agent_config") or {}
-        agent = (
-            run.get("agent")
-            or run.get("agent_id")
-            or manifest.get("agent_name")
-            or agent_config.get("agent_name")
-            or agent_config.get("agent_id")
-            or "unknown"
-        )
-        finalization = next(
-            (
-                (event.get("data") or {}).get("finalization", {})
-                for event in reversed(events)
-                if event.get("event") in {"run_end", "end"} and isinstance(event.get("data"), dict)
-            ),
-            {},
-        )
-        score = run.get("score")
-        if score is None:
-            score = manifest.get("score", finalization.get("score"))
-        if score is None:
-            continue
-        try:
-            pass_rate = float(score)
-        except (TypeError, ValueError):
-            continue
-        if pass_rate <= 1:
-            pass_rate *= 100
-        outcome = str(run.get("result_status") or finalization.get("outcome") or "").upper()
-        successful = 0 if outcome in {"FAIL", "FAILED", "ATTESTED_FAIL"} else 1
-        certified = bool(manifest.get("signature") or manifest.get("provenance_chain"))
-        rows.append(
-            {
-                "run_id": run_id,
-                "agent": str(agent),
-                "agent_display": f"🏅 {agent}" if certified else str(agent),
-                "pass_rate": round(pass_rate, 1),
-                "successful_tasks": successful,
-                "total_tasks": 1,
-                "tasks": f"{successful}/1",
-                "certified": certified,
-                "metrics": {},
-                "trace_file": "provider://trace",
-            }
-        )
-    return sorted(rows, key=lambda row: row["pass_rate"], reverse=True)
+    """Aggregate leaderboard rows via the canonical LeaderboardGenerator."""
+    from eval_runner.leaderboard_generator import LeaderboardGenerator
+
+    return LeaderboardGenerator.generate_data(
+        _run_store(),
+        min_pass_rate=0.0,
+        context=active_runtime_context(),
+        include_summary_fallback=True,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -175,51 +125,25 @@ def search_failures():
     page = max(1, int(request.args.get("page", 1)))
     limit = min(200, max(1, int(request.args.get("limit", 50))))
 
-    import re
+    from eval_runner.failure_corpus import search_events
 
-    # Mirror the auto-detection logic from failure_corpus.py exactly
-    regex_pattern = None
-    mode = "text"
     try:
-        if any(c in q for c in ".+*?^$()[]{}|\\"):
-            regex_pattern = re.compile(q, re.IGNORECASE)
-            mode = "regex"
-    except re.error:
-        regex_pattern = None
-        mode = "text"
-
-    matches = []
-    try:
-        for run in _run_store().list_runs(limit=10_000, context=active_runtime_context()):
-            run_id = str(run.get("run_id") or "")
-            for data in _run_store().get_events(
-                run_id, offset=0, limit=10_000_000, context=active_runtime_context()
-            ):
-                search_space = (
-                    f"{data.get('event', '')} {data.get('status', '')} "
-                    f"{data.get('triage_tag', '')} {data.get('metric', '')} "
-                    f"{str(data.get('content', ''))}"
-                )
-                found = False
-                if regex_pattern:
-                    found = bool(regex_pattern.search(search_space))
-                else:
-                    terms = q.lower().split()
-                    found = all(t in search_space.lower() for t in terms)
-
-                if found:
-                    matches.append(
-                        {
-                            "timestamp": data.get("timestamp"),
-                            "run_id": data.get("run_id"),
-                            "event": data.get("event"),
-                            "status": data.get("status"),
-                            "triage_tag": data.get("triage_tag"),
-                            "metric": data.get("metric"),
-                            "content": str(data.get("content", ""))[:500],
-                            "task_id": data.get("task_id"),
-                        }
-                    )
+        mode, raw_matches = search_events(
+            q, run_store=_run_store(), context=active_runtime_context()
+        )
+        matches = [
+            {
+                "timestamp": data.get("timestamp"),
+                "run_id": data.get("run_id"),
+                "event": data.get("event"),
+                "status": data.get("status"),
+                "triage_tag": data.get("triage_tag"),
+                "metric": data.get("metric"),
+                "content": str(data.get("content", ""))[:500],
+                "task_id": data.get("task_id"),
+            }
+            for data in raw_matches
+        ]
     except Exception as e:
         logger.error(f"[Failure Search] Failed: {e}", exc_info=True)
         return jsonify({"error": str(e)}), 500

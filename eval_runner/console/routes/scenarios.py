@@ -17,10 +17,7 @@ from flask import Blueprint, current_app, g, jsonify, request, session
 from werkzeug.exceptions import HTTPException
 
 import eval_runner
-from agentv_runtime.manifest import (
-    compute_preflight_fingerprint,
-    compute_scenario_hash,
-)
+from agentv_runtime.manifest import compute_preflight_fingerprint  # noqa: F401
 from eval_runner import config, engine, loader, spec_parser, taxonomy  # noqa: F401
 from eval_runner.catalog import ScenarioCatalog
 from eval_runner.console.scenario_store import (
@@ -28,6 +25,8 @@ from eval_runner.console.scenario_store import (
     scenario_save_path,
     write_scenario,
 )
+from eval_runner.execution_service import resolve_execution_configs, resolve_execution_request
+from eval_runner.loader import validate_scenario_structure
 from eval_runner.mutations.mutation_registry import capability as mutation_capability
 
 from ..auth_manager import Permission, active_runtime_context, require_permission
@@ -273,151 +272,6 @@ def get_canonical_scenario(scenario_id: str):
         return jsonify({"error": f"Failed to read canonical scenario: {e}"}), 500
 
 
-def validate_scenario_structure(
-    raw_data: dict[str, Any], enforce_schema: bool = False
-) -> tuple[bool, list[str]]:
-    """
-    Comprehensive AES 1.4 schema and semantic invariant validator.
-    Validates metadata, workflow node uniqueness, DAG acyclicity,
-    tool constraints, assertion definitions, state invariants,
-    and authoritative JSON Schema Draft-07 compliance.
-    """
-    errors: list[str] = []
-    if not isinstance(raw_data, dict):
-        return False, ["Scenario root must be a JSON object"]
-
-    # 1. Metadata Validation
-    meta = raw_data.get("metadata") or {}
-    scen_id = meta.get("id") or raw_data.get("id")
-    if not scen_id or not isinstance(scen_id, str):
-        errors.append("Missing required string field 'metadata.id'")
-
-    # 2. Workflow Nodes Validation
-    workflow = raw_data.get("workflow") or {}
-    nodes = workflow.get("nodes") or raw_data.get("nodes") or []
-    if not isinstance(nodes, list) or len(nodes) == 0:
-        errors.append("Workflow must contain at least one task node in 'workflow.nodes'")
-    else:
-        seen_node_ids: set[str] = set()
-        for idx, node in enumerate(nodes):
-            if not isinstance(node, dict):
-                errors.append(f"Node at index {idx} must be an object")
-                continue
-            nid = node.get("id")
-            if not nid or not isinstance(nid, str):
-                errors.append(f"Node at index {idx} missing required string 'id'")
-            elif nid in seen_node_ids:
-                errors.append(f"Duplicate node id '{nid}' in workflow")
-            else:
-                seen_node_ids.add(nid)
-
-            task_desc = (
-                node.get("task_description")
-                or node.get("prompt")
-                or node.get("description")
-                or node.get("task")
-            )
-            if not task_desc:
-                errors.append(f"Node '{nid or idx}' missing 'task_description' or prompt")
-
-            # Check tools if specified
-            tools = node.get("required_tools") or []
-            if not isinstance(tools, list):
-                errors.append(f"Node '{nid or idx}' required_tools must be a list")
-
-        # 3. Directed Acyclic Graph (DAG) Topology Validation
-        edges = workflow.get("edges") or raw_data.get("edges") or []
-        if isinstance(edges, list):
-            adj: dict[str, list[str]] = {nid: [] for nid in seen_node_ids}
-            for e_idx, edge in enumerate(edges):
-                if not isinstance(edge, dict):
-                    errors.append(f"Edge at index {e_idx} must be an object")
-                    continue
-                src = edge.get("source") or edge.get("from")
-                tgt = edge.get("target") or edge.get("to")
-                if not src or src not in seen_node_ids:
-                    errors.append(f"Edge {e_idx} references unknown source node '{src}'")
-                if not tgt or tgt not in seen_node_ids:
-                    errors.append(f"Edge {e_idx} references unknown target node '{tgt}'")
-
-                # Validate canonical edge type
-                edge_type = (
-                    edge.get("type") if edge.get("type") is not None else edge.get("edge_type")
-                )
-                if edge_type is not None:
-                    valid_types = {
-                        "sequential",
-                        "condition",
-                        "conditional",
-                        "default",
-                        "error",
-                        "timeout",
-                        "retry",
-                        "compensation",
-                        "parallel",
-                        "join",
-                    }
-                    if str(edge_type).lower() not in valid_types:
-                        errors.append(
-                            f"Edge {e_idx} has unknown type '{edge_type}' "
-                            f"(valid: {', '.join(sorted(valid_types))})"
-                        )
-
-                # Validate numeric priority
-                if "priority" in edge and edge["priority"] is not None:
-                    p = edge["priority"]
-                    is_numeric = False
-                    if isinstance(p, (int, float)) and not isinstance(p, bool):
-                        is_numeric = True
-                    elif isinstance(p, str):
-                        try:
-                            float(p)
-                            is_numeric = True
-                        except ValueError:
-                            is_numeric = False
-                    if not is_numeric:
-                        errors.append(f"Edge {e_idx} has non-numeric priority '{p}'")
-
-                if src in adj and tgt:
-                    adj[src].append(tgt)
-
-            # Cycle detection (DFS)
-            visited: dict[str, int] = {}  # 0: visiting, 1: visited
-
-            def has_cycle(curr: str) -> bool:
-                visited[curr] = 0
-                for nxt in adj.get(curr, []):
-                    if nxt in visited:
-                        if visited[nxt] == 0:
-                            return True
-                    elif has_cycle(nxt):
-                        return True
-                visited[curr] = 1
-                return False
-
-            for n in seen_node_ids:
-                if n not in visited:
-                    if has_cycle(n):
-                        errors.append("Workflow topology contains a cycle; must be a valid DAG")
-                        break
-
-    # 4. Evaluation & Assertions Invariant Check
-    eval_block = raw_data.get("evaluation") or {}
-    if eval_block and isinstance(eval_block, dict):
-        assertions = eval_block.get("assertions") or []
-        if not isinstance(assertions, list):
-            errors.append("'evaluation.assertions' must be a list if defined")
-
-    # 5. Authoritative AES Draft-07 JSON Schema Validation
-    if enforce_schema or "aes_version" in raw_data or "$schema" in raw_data:
-        from eval_runner.loader import validate_scenario_schema as validate_aes_schema
-
-        schema_errors = validate_aes_schema(raw_data)
-        errors.extend(schema_errors)
-
-    return len(errors) == 0, errors
-
-
 @scenario_bp.route("/scenarios/validate", methods=["POST"])
 @require_permission(Permission.SCENARIOS_READ)
 def validate_scenario_body():
@@ -502,87 +356,6 @@ def validate_scenario_schema(scenario_id):
     )
 
 
-def resolve_execution_configs(
-    data: dict[str, Any],
-    scen_data: dict[str, Any] | None = None,
-) -> tuple[dict[str, Any], dict[str, Any]]:
-    """
-    Authoritatively resolve execution configuration across payload and scenario defaults.
-    Single source of truth ensuring identical resolution for readiness probes
-    and execution launches.
-    """
-    meta = data.get("metadata") or {}
-    scen_meta = (scen_data.get("metadata") or {}) if isinstance(scen_data, dict) else {}
-    scen_agent_cfg = (scen_data.get("agent_config") or {}) if isinstance(scen_data, dict) else {}
-    scen_rt = scen_data.get("runtime_config") if isinstance(scen_data, dict) else None
-    scen_runtime_cfg = scen_rt or {}
-
-    raw_agent_config = data.get("agent_config") or {}
-    resolved_protocol = (
-        raw_agent_config.get("protocol")
-        or scen_agent_cfg.get("protocol")
-        or data.get("protocol")
-        or meta.get("protocol")
-        or scen_meta.get("protocol")
-        or "http_rest"
-    )
-    # The Console labels a generic REST target as ``custom_http``.  That is
-    # a UI/profile label, not a runner transport; normalize it at the
-    # execution boundary so a user-selected custom agent is actually invoked.
-    if resolved_protocol == "custom_http":
-        resolved_protocol = "http"
-
-    agent_config = {
-        "agent_name": raw_agent_config.get("agent_name")
-        or scen_agent_cfg.get("agent_name")
-        or data.get("agent_name")
-        or meta.get("agent_name")
-        or scen_meta.get("agent_name")
-        or "default_agent",
-        "protocol": resolved_protocol,
-        "endpoint": raw_agent_config.get("endpoint")
-        or raw_agent_config.get("url")
-        or scen_agent_cfg.get("endpoint")
-        or scen_agent_cfg.get("url")
-        or data.get("endpoint")
-        or meta.get("agent_url")
-        or meta.get("endpoint")
-        or scen_meta.get("endpoint")
-        or "http://localhost:8000",
-        "model": raw_agent_config.get("model")
-        or scen_agent_cfg.get("model")
-        or data.get("model")
-        or meta.get("model")
-        or scen_meta.get("model")
-        or "gpt-4o",
-        **{
-            k: v
-            for k, v in {**scen_agent_cfg, **raw_agent_config}.items()
-            if k not in ("agent_name", "protocol", "endpoint", "url", "model")
-        },
-    }
-
-    raw_runtime_config = data.get("runtime_config") or {}
-    runtime_config = {
-        "max_turns": raw_runtime_config.get("max_turns")
-        or scen_runtime_cfg.get("max_turns")
-        or data.get("max_turns")
-        or 10,
-        "signing_backend": raw_runtime_config.get("signing_backend")
-        or scen_runtime_cfg.get("signing_backend")
-        or "ed25519",
-        "policy_evaluator": raw_runtime_config.get("policy_evaluator")
-        or scen_runtime_cfg.get("policy_evaluator")
-        or "standard",
-        **{
-            k: v
-            for k, v in {**scen_runtime_cfg, **raw_runtime_config}.items()
-            if k not in ("max_turns", "signing_backend", "policy_evaluator")
-        },
-    }
-    return agent_config, runtime_config
-
-
 @scenario_bp.route("/scenarios/readiness", methods=["POST"])
 @require_permission(Permission.SCENARIOS_READ)
 def check_execution_readiness():
@@ -664,7 +437,6 @@ def check_execution_readiness():
                 }
             )
 
-    scen_meta = (scen_data.get("metadata") or {}) if scen_data else {}
     agent_config, runtime_config = resolve_execution_configs(data, scen_data)
 
     # 2. Agent Endpoint Probe
@@ -1085,46 +857,28 @@ def check_execution_readiness():
         is_verifiable = False
         overall_status = "CONFIGURED" if has_warnings else "READY"
 
-    scen_hash = compute_scenario_hash(scen_data) if scen_data else ""
     signing_type = "ed25519" if signing_state.is_verifiable else "ephemeral"
-
-    exec_mode = str(
-        data.get("execution_mode")
-        or (data.get("runtime_config") or {}).get("execution_mode")
-        or scen_meta.get("execution_mode")
-        or ""
-    )
-    canonical_scenario_id = str((scen_data or {}).get("id") or scen_meta.get("id") or scen_id)
-    pfp = compute_preflight_fingerprint(
-        scenario_id=canonical_scenario_id,
-        scen_hash=scen_hash,
-        endpoint=endpoint,
-        protocol=proto,
-        max_turns=int(runtime_config.get("max_turns", 10) or 10),
-        agent_config=agent_config,
-        runtime_config=runtime_config,
-        scenario_version=str(scen_meta.get("version", "1.0.0")),
-        tenant_id=scope["tenant_id"],
-        workspace_id=scope["workspace_id"],
+    resolved_req = resolve_execution_request(
+        data,
+        scen_data,
         scope=scope,
-        seed=data.get("seed") or scen_meta.get("seed"),
-        execution_mode=exec_mode,
-        evaluators=data.get("evaluators"),
+        identifier=str(scen_id or ""),
+        compute_pfp_fn=compute_preflight_fingerprint,
     )
 
     manifest = {
-        "scenario_id": canonical_scenario_id,
-        "scenario_version": str(scen_meta.get("version", "1.0.0")),
-        "scenario_hash": scen_hash,
+        "scenario_id": resolved_req.scenario_id,
+        "scenario_version": resolved_req.scenario_version,
+        "scenario_hash": resolved_req.scen_hash,
         "readiness_state": readiness_state,
         "readiness_tier": overall_tier,
         "is_executable": is_executable,
         "is_verifiable": is_verifiable,
-        "execution_mode": exec_mode,
-        "agent_config": agent_config,
-        "runtime_config": runtime_config,
+        "execution_mode": resolved_req.exec_mode,
+        "agent_config": resolved_req.agent_config,
+        "runtime_config": resolved_req.runtime_config,
         "signing_backend": signing_type,
-        "preflight_fingerprint": pfp,
+        "preflight_fingerprint": resolved_req.preflight_fingerprint,
         "checks": checks,
     }
 
@@ -1145,12 +899,12 @@ def check_execution_readiness():
             "state": readiness_state,
             "is_executable": is_executable,
             "is_verifiable": is_verifiable,
-            "execution_mode": exec_mode,
+            "execution_mode": resolved_req.exec_mode,
             "scenario_id": scen_id,
-            "scenario_hash": scen_hash,
+            "scenario_hash": resolved_req.scen_hash,
             "overall_status": overall_status,
             "readiness_tier": overall_tier,
-            "preflight_fingerprint": pfp,
+            "preflight_fingerprint": resolved_req.preflight_fingerprint,
             "manifest": manifest,
             "checks": checks,
         }
@@ -1421,7 +1175,6 @@ def evaluate_scenario():
     Triggers an evaluation run bound to an immutable ExecutionManifest.
     """
 
-    from agentv_runtime.manifest import ManifestBuilder
     from eval_runner.runtime_services import resolve_execution_backend
 
     data = request.json or {}
@@ -1496,41 +1249,14 @@ def evaluate_scenario():
                 403,
             )
 
-    scen_meta = scen.get("metadata") or {}
-    exec_mode = str(
-        data.get("execution_mode")
-        or (data.get("runtime_config") or {}).get("execution_mode")
-        or meta.get("execution_mode")
-        or scen_meta.get("execution_mode")
-        or ""
-    )
-    # Resolve execution parameters once into canonical variables to guarantee
-    # preflight calculation, manifest building, and backend dispatch consistency.
-    # Preserve explicit seed=0 by checking key presence rather than truthiness.
-    resolved_max_turns = int(runtime_config.get("max_turns", data.get("max_turns", 10)))
-    resolved_seed = (
-        data["seed"]
-        if "seed" in data
-        else (runtime_config.get("seed") if "seed" in runtime_config else scen_meta.get("seed"))
-    )
-    resolved_evaluators = data.get("evaluators")
-
-    expected_fingerprint = compute_preflight_fingerprint(
-        scenario_id=str(scen.get("id") or scen_meta.get("id") or identifier),
-        scen_hash=compute_scenario_hash(scen),
-        endpoint=agent_config.get("endpoint"),
-        protocol=agent_config.get("protocol"),
-        max_turns=resolved_max_turns,
-        agent_config=agent_config,
-        runtime_config=runtime_config,
-        scenario_version=str(scen_meta.get("version", "1.0.0")),
-        tenant_id=str(scope.get("tenant_id") or "default"),
-        workspace_id=str(scope.get("workspace_id") or "default"),
+    resolved_req = resolve_execution_request(
+        data,
+        scen,
         scope=scope,
-        seed=resolved_seed,
-        execution_mode=exec_mode,
-        evaluators=resolved_evaluators,
+        identifier=identifier,
+        compute_pfp_fn=compute_preflight_fingerprint,
     )
+    expected_fingerprint = resolved_req.preflight_fingerprint
 
     if provided_fingerprint:
         if provided_fingerprint != expected_fingerprint:
@@ -1603,47 +1329,14 @@ def evaluate_scenario():
         except Exception:
             logger.error("Application execution composition failed", exc_info=True)
             return jsonify({"error": "Application execution composition unavailable"}), 503
+    from eval_runner.execution_service import submit_console_evaluation
+
     composed_meta = dict(composed.get("metadata") or {})
     trusted_metadata = {
         **(data.get("metadata") if isinstance(data.get("metadata"), dict) else {}),
         **composed_meta,
         "runtime_context": dict(scope),
     }
-    manifest = ManifestBuilder.build(
-        scenario_data=scen,
-        agent_config=agent_config,
-        runtime_config=runtime_config,
-        tenant_id=str(scope.get("tenant_id") or "default"),
-        workspace_id=str(scope.get("workspace_id") or "default"),
-        scope=scope,
-        created_by=str(getattr(g, "verified_principal", {}).get("id", "system")),
-        metadata=trusted_metadata,
-        execution_mode=exec_mode,
-        preflight_fingerprint=expected_fingerprint,
-        seed=resolved_seed,
-        evaluators=resolved_evaluators,
-    )
-
-    # Materialize the accepted run in the active provider before dispatch.
-    # The index authorizes a run; the provider owns its lifecycle and trace.
-    # Dispatching before this succeeds lets a HITL pause be acknowledged with
-    # no durable record to transition.
-    run_store.reserve_submission(
-        run_id=run_id,
-        scenario_id=str(scen.get("id") or identifier),
-        agent_id=str(agent_config.get("agent_name") or "default_agent"),
-        metadata={
-            **trusted_metadata,
-            "agent_name": str(agent_config.get("agent_name") or "default_agent"),
-            "protocol": agent_config.get("protocol"),
-            "model": agent_config.get("model"),
-            "execution_mode": exec_mode,
-            "runtime_context": dict(scope),
-        },
-        context=dict(scope),
-        idempotency_key=manifest.manifest_id,
-    )
-
     backend = resolve_execution_backend()
     # The accepted-run projection and the executing runner must use the same
     # authoritative provider.  Leaving this injection out permits the backend
@@ -1654,35 +1347,18 @@ def evaluate_scenario():
         for key in ("runner", "approval_store", "checkpoint_store", "artifact_store")
         if composed.get(key) is not None
     }
-    run_store.transition_submission(run_id, "RESERVED", "DISPATCHED", context=dict(scope))
-    backend.submit(
+    manifest = submit_console_evaluation(
         run_id=run_id,
         scenario_data=scen,
-        background=True,
+        identifier=identifier,
+        resolved_req=resolved_req,
+        scope=scope,
+        created_by=str(getattr(g, "verified_principal", {}).get("id", "system")),
+        trusted_metadata=trusted_metadata,
         run_store=run_store,
-        context=scope,
-        **submit_deps,
-        # This is an internal handoff, not a caller-controlled collision
-        # override.  ``Runner.run`` validates that the provider record is an
-        # empty OPEN submission in this exact scope before accepting it.
-        provider_submission=True,
-        max_turns=resolved_max_turns,
-        metadata={
-            **trusted_metadata,
-            # The execution manifest already records this resolved target, but
-            # the runner also needs it at dispatch time.  Without these fields
-            # a console-launched run silently falls back to AGENT_API_URL and
-            # cannot evaluate the operator-selected real agent.
-            "agent": agent_config.get("endpoint"),
-            "protocol": agent_config.get("protocol"),
-            "agent_config": agent_config,
-            "execution_mode": exec_mode,
-            "execution_mode_declared": True,
-            "execution_manifest": manifest.to_dict(),
-            "runtime_context": dict(scope),
-        },
+        backend=backend,
+        submit_deps=submit_deps,
     )
-    run_store.transition_submission(run_id, "DISPATCHED", "RUNNING", context=dict(scope))
 
     return jsonify(
         {
@@ -1789,18 +1465,16 @@ def mutate_scenario():
             scenario = json.load(f)
 
     try:
-        mutated = eval_runner.mutations.mutator.mutate_scenario(scenario, mutation_spec, seed=seed)
+        import eval_runner.mutations.mutator
+        from eval_runner.mutations.generation import generate_and_validate_variant
 
-        # Automated Scenario Linting on Mutant
-        from eval_runner.linter import ScenarioLinter
-
-        linter = ScenarioLinter()
-        lint_report = linter.lint_dict(
-            mutated, name=f"{scenario_id or 'scenario'}_mutated_{mutation_type}.json"
+        mutated, lint_report = generate_and_validate_variant(
+            scenario,
+            mutation_spec,
+            seed=seed,
+            name=f"{scenario_id or 'scenario'}_mutated_{mutation_type}.json",
+            mutator_mod=eval_runner.mutations.mutator,
         )
-        from eval_runner.mutations.generation import validate_variant
-
-        lint_report = validate_variant(mutated, lint_report)
         if lint_report["status"] == "fail":
             return jsonify(
                 {
@@ -1849,39 +1523,24 @@ def mutate_scenario():
 @require_permission(Permission.SCENARIOS_WRITE)
 def spec_to_eval():
     """Roadmap: Markdown PRD/Spec to AES JSON conversion."""
-    from eval_runner import config, utils
+    from eval_runner import config
 
     data = request.json or {}
-    markdown_text = data.get("markdown")
-
-    if not markdown_text:
-        input_path = data.get("input_path")
-        if not input_path:
-            return jsonify({"error": "Missing markdown text or input_path"}), 400
-
-        # Path Traversal Guard
-        if not utils.is_path_safe(input_path, config.PROJECT_ROOT):
-            return jsonify({"error": "Access denied: input_path outside project root"}), 403
-
-        if not Path(input_path).exists():
-            return jsonify({"error": f"input_path not found: {input_path}"}), 400
-
-        with open(input_path, encoding="utf-8") as f:
-            markdown_text = f.read()
-
     try:
-        # Wrap async call for Flask compatibility
-        scenario = asyncio.run(eval_runner.spec_parser.parse_markdown_to_scenario(markdown_text))
-
-        output_path = data.get("output_path")
-        if output_path:
-            # Path Traversal Guard
-            if not utils.is_path_safe(output_path, config.PROJECT_ROOT):
-                return jsonify({"error": "Access denied: output_path outside project root"}), 403
-            eval_runner.spec_parser.save_scenario_json(scenario, Path(output_path))
-
+        scenario = asyncio.run(
+            eval_runner.spec_parser.convert_spec_to_scenario(
+                markdown_text=data.get("markdown"),
+                input_path=data.get("input_path"),
+                output_path=data.get("output_path"),
+                allowed_root=config.PROJECT_ROOT,
+            )
+        )
         return jsonify({"status": "success", "scenario": scenario})
-    except (OSError, RuntimeError, ValueError, TypeError, KeyError, AttributeError) as e:
+    except PermissionError as e:
+        return jsonify({"error": str(e)}), 403
+    except (ValueError, FileNotFoundError) as e:
+        return jsonify({"error": str(e)}), 400
+    except (OSError, RuntimeError, TypeError, KeyError, AttributeError) as e:
         logger.debug("spec_to_eval failed", extra={"operation": "spec_to_eval"}, exc_info=True)
         return jsonify({"status": "error", "message": str(e)}), 500
 
@@ -1894,25 +1553,18 @@ def auto_translate_spec():
     Calls auto_translate.translate_to_scenario.
     Avoids client-side CORS issues and keeps the prompt template on the server.
     """
-    import os
-
-    from eval_runner import config
     from eval_runner.auto_translate import translate_to_scenario
 
     data = request.get_json() or {}
     text = data.get("text", "")
-    model = data.get("model", "llama3")
+    model = data.get("model")
+    industry = data.get("industry")
 
     if not text:
         return jsonify({"error": "Missing required field: text"}), 400
 
-    endpoint = getattr(config, "OLLAMA_BASE_URL", None) or os.environ.get(
-        "OLLAMA_BASE_URL", "http://localhost:11434"
-    )
-    api_url = f"{endpoint}/api/generate"
-
     try:
-        scenario = asyncio.run(translate_to_scenario(text, model=model, api_url=api_url))
+        scenario = asyncio.run(translate_to_scenario(text, model=model, industry=industry))
         return jsonify(scenario)
     except Exception as e:
         logger.error(f"Auto-translation failed: {e}", exc_info=True)
