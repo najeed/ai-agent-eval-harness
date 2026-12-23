@@ -504,20 +504,25 @@ class SessionStateParityVerifier:
             return actual_val, property_path
         if target == "message":
             actual_val = ""
+            explicit_message = False
             for item in reversed(history or []):
                 if isinstance(item, dict) and item.get("role") in ("agent", "assistant"):
                     content = item.get("content")
                     if isinstance(content, dict):
+                        explicit_message = "message" in content
                         actual_val = (
-                            content.get("message")
-                            or content.get("content")
-                            or content.get("action")
-                            or str(content)
+                            content["message"]
+                            if explicit_message
+                            else (content.get("content") or content.get("action") or str(content))
                         )
                     elif isinstance(content, str):
                         actual_val = content
                     break
-            if not actual_val and hasattr(self.session_manager, "_extract_agent_summary"):
+            if (
+                not explicit_message
+                and not actual_val
+                and hasattr(self.session_manager, "_extract_agent_summary")
+            ):
                 try:
                     actual_val = self.session_manager._extract_agent_summary(history)
                 except Exception as exc:

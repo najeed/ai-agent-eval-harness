@@ -447,14 +447,18 @@ def resolve_and_resume_hitl(
         )
 
     if already_resolved and req.status == "REJECTED":
-        return {
-            "status": "REJECTED",
-            "run_id": run_id,
-            "approval_token": approval_token,
-            "already_resolved": True,
-            "decided_by": req.decided_by,
-            "reason": reason or "Rejected via review gate",
-        }
+        normalized_decision = "REJECTED"
+        prior = run_store.get_run(run_id, context=run_context or None) or {}
+        if str(prior.get("status", "")).upper() in {"FAILED", "ABORTED", "CANCELLED", "SEALED"}:
+            return {
+                "status": "REJECTED",
+                "run_id": run_id,
+                "approval_token": approval_token,
+                "already_resolved": True,
+                "decided_by": req.decided_by,
+            }
+    if already_resolved and req.status != normalized_decision:
+        raise HitlResolutionError("Decision conflicts with the durable approval outcome", 409)
 
     resolved_scope = scope or (ScopeToken.from_tags(run_context) if run_context else None)
     if not already_resolved:
@@ -476,36 +480,40 @@ def resolve_and_resume_hitl(
         except (KeyError, ValueError) as exc:
             raise HitlResolutionError(str(exc), 409) from exc
 
-    if normalized_decision == "REJECTED":
-        return {
-            "status": "REJECTED",
-            "run_id": run_id,
-            "approval_token": approval_token,
-            "already_resolved": False,
-            "decided_by": reviewer,
-            "reason": reason or "Rejected via review gate",
-        }
-
     if background:
+        bg_kwargs: dict[str, Any] = {
+            "resumption_token": approval_token,
+            "background": True,
+            "run_store": run_store,
+            "context": run_context,
+        }
+        if normalized_decision == "REJECTED":
+            bg_kwargs["metadata"] = {"resumption_decision": "REJECTED"}
         try:
-            resumed = backend.resume(
-                run_id,
-                resumption_token=approval_token,
-                background=True,
-                run_store=run_store,
-                context=run_context,
-            )
+            resumed = backend.resume(run_id, **bg_kwargs)
         except (OSError, RuntimeError, ValueError, TypeError, KeyError, AttributeError) as exc:
-            msg = str(exc).lower()
-            if (
-                "unavailable" in msg
-                or "missing" in msg
-                or "not found" in msg
-                or "checkpoint" in msg
-            ):
+            if normalized_decision == "REJECTED":
                 resumed = None
             else:
-                raise
+                msg = str(exc).lower()
+                if (
+                    "unavailable" in msg
+                    or "missing" in msg
+                    or "not found" in msg
+                    or "checkpoint" in msg
+                ):
+                    resumed = None
+                else:
+                    raise
+        if normalized_decision == "REJECTED":
+            return {
+                "status": "REJECTED",
+                "run_id": run_id,
+                "approval_token": approval_token,
+                "already_resolved": already_resolved,
+                "decided_by": req.decided_by,
+                "result": resumed,
+            }
         if resumed is None:
             return {"status": "NOT_FOUND", "run_id": run_id, "result": None}
         return {
@@ -522,14 +530,33 @@ def resolve_and_resume_hitl(
         "resumption_token": approval_token,
         "background": False,
     }
+    if normalized_decision == "REJECTED":
+        resume_kwargs["metadata"] = {"resumption_decision": "REJECTED"}
     if run_context:
         resume_kwargs["run_store"] = run_store
         resume_kwargs["context"] = run_context
-    resumed = backend.resume(**resume_kwargs)
+    if normalized_decision == "REJECTED":
+        try:
+            resumed = backend.resume(**resume_kwargs)
+        except (OSError, RuntimeError, ValueError, TypeError, KeyError, AttributeError):
+            return {
+                "status": "REJECTED",
+                "run_id": run_id,
+                "approval_token": approval_token,
+                "already_resolved": already_resolved,
+                "decided_by": req.decided_by,
+                "result": None,
+            }
+    else:
+        resumed = backend.resume(**resume_kwargs)
     completed_run = run_store.get_run(run_id, context=run_context or None) or {}
     terminal_status = str(completed_run.get("status") or "").upper()
     return {
-        "status": terminal_status or "COMPLETED",
+        "status": "REJECTED"
+        if normalized_decision == "REJECTED"
+        and terminal_status in {"FAILED", "ABORTED", "CANCELLED", "SEALED"}
+        else terminal_status or "COMPLETED",
+        "runtime_status": terminal_status,
         "run_id": run_id,
         "approval_token": approval_token,
         "already_resolved": already_resolved,

@@ -290,6 +290,17 @@ class FileApprovalStore(ApprovalStore):
             lambda req: consume_approval(req, {"run_id": run_id, "payload_hash": payload_hash}),
         )
 
+    def consume_rejection(self, approval_token, *, run_id, payload_hash, scope=None):
+        from eval_runner.approval_validation import consume_rejection
+
+        return self._update_authorization(
+            approval_token,
+            scope,
+            lambda request: consume_rejection(
+                request, {"run_id": run_id, "payload_hash": payload_hash}
+            ),
+        )
+
     def expire_request(self, approval_token, *, run_id, scope=None):
         from eval_runner.approval_validation import expire_approval
 
@@ -762,6 +773,17 @@ class SQLiteApprovalStore(ApprovalStore):
             approval_token,
             scope,
             lambda req: consume_approval(req, {"run_id": run_id, "payload_hash": payload_hash}),
+        )
+
+    def consume_rejection(self, approval_token, *, run_id, payload_hash, scope=None):
+        from eval_runner.approval_validation import consume_rejection
+
+        return self._update_authorization(
+            approval_token,
+            scope,
+            lambda request: consume_rejection(
+                request, {"run_id": run_id, "payload_hash": payload_hash}
+            ),
         )
 
     def expire_request(self, approval_token, *, run_id, scope=None):

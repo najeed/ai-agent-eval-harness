@@ -4063,12 +4063,17 @@ class OpenAPIAdapterPlugin(BaseEvalPlugin, BaseAdapter):
             if operation.get("description"):
                 response_meta["operation_description"] = operation.get("description")
 
-        return {
+        result = {
             "status": ("error" if status_code >= 400 or action == "error" else "success"),
             "action": action,
             "content": content,
             "metadata": response_meta,
         }
+        # A declared API field is not interchangeable with model prose selected
+        # for the generic content preview. Preserve both without rewriting either.
+        if isinstance(response_json, dict) and "message" in response_json:
+            result["message"] = response_json["message"]
+        return result
 
     @staticmethod
     def _extract_content(

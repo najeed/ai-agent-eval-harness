@@ -1399,10 +1399,13 @@ class DefaultRunner(BaseRunner):
             object.__setattr__(ctx, "scenario_data", _freeze_dict(scenario_snapshot))
             object.__setattr__(ctx, "metadata", _freeze_dict(new_meta))
 
+        self._rejection_authorization = None
+        self._resume_authorization = None
         if is_resume:
             from agentv_runtime.scope import ScopeToken
             from eval_runner.approval_validation import (
                 ApprovalValidationError,
+                authorize_rejection_invocation,
                 authorize_resume_invocation,
             )
             from eval_runner.runtime_services import (
@@ -1435,7 +1438,15 @@ class DefaultRunner(BaseRunner):
                     if self.checkpoint_store is not None
                     else resolve_checkpoint_store()
                 )
-                self._resume_authorization = authorize_resume_invocation(
+                decision = (metadata or {}).get("resumption_decision", "APPROVED")
+                if decision not in {"APPROVED", "REJECTED"}:
+                    raise ApprovalValidationError("ApprovalDecisionInvalid")
+                authorize_decision = (
+                    authorize_rejection_invocation
+                    if decision == "REJECTED"
+                    else authorize_resume_invocation
+                )
+                authorization = authorize_decision(
                     approval_store=self.approval_store,
                     checkpoint_store=self.checkpoint_store,
                     run_id=effective_run_id,
@@ -1444,6 +1455,10 @@ class DefaultRunner(BaseRunner):
                     scope=ScopeToken.from_tags(run_context) if run_context else None,
                     scenario_version_id=ExecutionIdentity.scenario_version_hash(scenario_snapshot),
                 )
+                if decision == "REJECTED":
+                    self._rejection_authorization = authorization
+                else:
+                    self._resume_authorization = authorization
             if pending_configuration_adoption is not None:
                 try:
                     observed_revision_record, consumed_config = await _configuration_io(
@@ -1565,6 +1580,35 @@ class DefaultRunner(BaseRunner):
                 span_context=ctx.span_context,
             )
             for k in range(start_attempt, attempts + 1):
+                if self._rejection_authorization is not None:
+                    rejected = self._rejection_authorization._request
+                    emit(events.CoreEvents.APPROVAL_RESOLVED, rejected.to_dict())
+                    emit(
+                        events.CoreEvents.HITL_RESUME,
+                        {
+                            "run_id": effective_run_id,
+                            "task_id": rejected.metadata["task_id"],
+                            "approval_token": rejected.approval_token,
+                            "response": "[REJECTED]",
+                            "decision": "REJECTED",
+                            "reason": rejected.decision_reason,
+                        },
+                    )
+                    all_attempt_results.append(
+                        [
+                            {
+                                "task_id": rejected.metadata["task_id"],
+                                "status": "failure",
+                                "passed": False,
+                                "message": "Human rejection; no post-gate action was executed",
+                                "oracle_results": [],
+                                "metrics": [],
+                                "turns_taken": 0,
+                                "used_tools": [],
+                            }
+                        ]
+                    )
+                    break
                 if cancellation_event and getattr(cancellation_event, "is_set", lambda: False)():
                     break
 

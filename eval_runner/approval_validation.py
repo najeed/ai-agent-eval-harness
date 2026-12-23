@@ -50,6 +50,29 @@ def consume_approval(request, binding):
     return request
 
 
+def consume_rejection(request, binding):
+    """Spend a rejected decision only for terminalization, never action execution."""
+    if request.status != "REJECTED" or request.metadata.get("revocation"):
+        raise ApprovalValidationError("ApprovalNotRejected")
+    validate_expiry(request)
+    if request.run_id != binding["run_id"]:
+        raise ApprovalValidationError("ApprovalRunMismatch")
+    if not payload_hash_matches(request.outbound_payload_hash, binding["payload_hash"]):
+        raise ApprovalValidationError("ApprovalPayloadMismatch")
+    if request.metadata.get("consumption") or request.metadata.get("rejection_consumption"):
+        raise ApprovalValidationError("ApprovalReplayBlocked")
+    request.metadata = {
+        **request.metadata,
+        "rejection_consumption": {
+            "run_id": request.run_id,
+            "payload_hash": binding["payload_hash"],
+            "consumed_at": time.time(),
+            "finalization_id": secrets.token_hex(16),
+        },
+    }
+    return request
+
+
 def expire_approval(request, run_id):
     """Shorten a live authorization's expiry while preserving its existing bindings."""
     if request.run_id != run_id:
@@ -148,7 +171,15 @@ class _InvocationResumeAuthorization:
 
 
 def _validate_resume_bindings(
-    *, approval_store, checkpoint_store, run_id, token, checkpoint, scope, scenario_version_id=None
+    *,
+    approval_store,
+    checkpoint_store,
+    run_id,
+    token,
+    checkpoint,
+    scope,
+    scenario_version_id=None,
+    expected_status="APPROVED",
 ):
     """Validate every binding before using the provider's existing atomic consume.
 
@@ -169,12 +200,12 @@ def _validate_resume_bindings(
     if (
         request is None
         or request.run_id != run_id
-        or request.status != "APPROVED"
+        or request.status != expected_status
         or request.metadata.get("revocation")
     ):
         raise ApprovalValidationError("ApprovalNotGranted")
     validate_expiry(request)
-    if "consumption" in request.metadata:
+    if "consumption" in request.metadata or "rejection_consumption" in request.metadata:
         raise ApprovalValidationError("ApprovalReplayBlocked")
     if (
         scope is not None
@@ -267,3 +298,52 @@ def authorize_resume_invocation(
     return _InvocationResumeAuthorization(
         approval_store, consumed, scope, state_hash, attempt, branch
     )
+
+
+class _InvocationRejectionAuthorization:
+    """No for_gate method: terminal rejection cannot authorize an outbound action."""
+
+    def __init__(self, request):
+        import copy
+
+        self._request = copy.deepcopy(request)
+
+
+def authorize_rejection_invocation(
+    *, approval_store, checkpoint_store, run_id, token, checkpoint, scope, scenario_version_id=None
+):
+    request, _, _, _, payload_hash = _validate_resume_bindings(
+        approval_store=approval_store,
+        checkpoint_store=checkpoint_store,
+        run_id=run_id,
+        token=token,
+        checkpoint=checkpoint,
+        scope=scope,
+        scenario_version_id=scenario_version_id,
+        expected_status="REJECTED",
+    )
+    consume = getattr(approval_store, "consume_rejection", None)
+    if not callable(consume):
+        raise ApprovalValidationError("RejectionAtomicConsumptionRequired")
+    consumed = consume(token, run_id=run_id, payload_hash=payload_hash, scope=scope)
+    if consumed is None or not (consumed.metadata.get("rejection_consumption") or {}).get(
+        "finalization_id"
+    ):
+        raise ApprovalValidationError("RejectionConsumptionReceiptMissing")
+    for field in (
+        "run_id",
+        "scope",
+        "scope_digest",
+        "checkpoint_id",
+        "outbound_payload_hash",
+        "manifest_id",
+        "action_payload",
+    ):
+        if getattr(consumed, field) != getattr(request, field):
+            raise ApprovalValidationError("ApprovalBindingChangedDuringConsumption")
+    if (
+        consumed.metadata.get("task_id") != request.metadata.get("task_id")
+        or consumed.status != "REJECTED"
+    ):
+        raise ApprovalValidationError("ApprovalTaskChangedDuringConsumption")
+    return _InvocationRejectionAuthorization(consumed)

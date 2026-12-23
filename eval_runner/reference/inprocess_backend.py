@@ -659,6 +659,8 @@ class InProcessExecutionBackend(ExecutionBackend):
         if requires_approval:
             if not resumption_token:
                 raise PermissionError("Approval-gated resumption requires a token")
+            if checkpoint is None:
+                raise PermissionError("ApprovalCheckpointRequired")
             from agentv_runtime.scope import ScopeToken
             from eval_runner.approval_validation import _validate_resume_bindings
             from eval_runner.runtime_services import resolve_approval_store
@@ -671,6 +673,17 @@ class InProcessExecutionBackend(ExecutionBackend):
             bound_context = (bound_provider[1] if bound_provider else None) or requested_context
             if bound_context and not requested_context:
                 raise PermissionError("ApprovalVerifiedScopeRequired")
+            decision_request = self._approval_store.get_request(
+                resumption_token,
+                scope=ScopeToken.from_tags(requested_context) if requested_context else None,
+            )
+            decision = getattr(decision_request, "status", None)
+            if decision not in {"APPROVED", "REJECTED"}:
+                raise PermissionError("ApprovalNotResolved")
+            requested_decision = (kwargs.get("metadata") or {}).get("resumption_decision", decision)
+            if requested_decision != decision:
+                raise PermissionError("ApprovalDecisionMismatch")
+            kwargs["metadata"] = {**(kwargs.get("metadata") or {}), "resumption_decision": decision}
             _validate_resume_bindings(
                 approval_store=self._approval_store,
                 checkpoint_store=self.checkpoint_store,
@@ -678,6 +691,7 @@ class InProcessExecutionBackend(ExecutionBackend):
                 token=resumption_token,
                 checkpoint=checkpoint,
                 scope=ScopeToken.from_tags(requested_context) if requested_context else None,
+                expected_status=decision,
             )
             if self._runner_callable:
                 raise PermissionError(

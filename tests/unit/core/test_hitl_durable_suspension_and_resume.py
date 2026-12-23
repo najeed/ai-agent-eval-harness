@@ -449,7 +449,8 @@ def test_runner_resumption_fails_closed_on_terminal_state(tmp_path: Path):
 
 
 @pytest.mark.asyncio
-async def test_cold_restart_hitl_bridge(tmp_path: Path):
+@pytest.mark.parametrize("decision", ["APPROVED", "REJECTED"])
+async def test_cold_restart_hitl_bridge(tmp_path: Path, decision):
     run_id = "run-cold-bridge-001"
     token = "tok-cold-999"
     db_path = str(tmp_path / "checkpoints.db")
@@ -521,7 +522,7 @@ async def test_cold_restart_hitl_bridge(tmp_path: Path):
             action_payload=action_payload,
             checkpoint_id="checkpoint_turn_1",
             manifest_id=manifest.manifest_id,
-            status="APPROVED",
+            status=decision,
             metadata={"org_id": "org_corp_fin", "task_id": "step_1"},
         )
     )
@@ -571,7 +572,12 @@ async def test_cold_restart_hitl_bridge(tmp_path: Path):
         result = backend.resume(run_id=run_id, resumption_token=token, background=False)
 
     assert result is not None
-    assert backend.status(run_id)["status"] == "COMPLETED"
+    assert backend.status(run_id)["status"] == ("COMPLETED" if decision == "APPROVED" else "FAILED")
+    if decision == "REJECTED":
+        trace = [json.loads(line) for line in run_store.get_trace_bytes(run_id).splitlines()]
+        assert trace[-1]["event"] == "run_end" and trace[-1]["all_pass"] is False
+        assert not any(e.get("event") == "adapter_request_observed" for e in trace)
+        assert approval_store.get_request(token).metadata.get("rejection_consumption")
 
 
 @pytest.mark.parametrize("force_recovery", [False, True])

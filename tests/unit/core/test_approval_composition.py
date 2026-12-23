@@ -358,3 +358,47 @@ def test_verified_scope_rejects_unscoped_approval_and_checkpoint_before_consumpt
     assert (
         "consumption" not in binding.approvals.get_request(binding.request.approval_token).metadata
     )
+
+
+@pytest.mark.parametrize("defect", [None, "foreign-case", "foreign-scope", "expired"])
+def test_rejected_decision_is_separate_one_time_terminal_authority(tmp_path, defect):
+    from eval_runner.approval_validation import authorize_rejection_invocation
+
+    approvals, checkpoints, state = providers(
+        tmp_path, decision="REJECTED", overrides={"expires_at": 1} if defect == "expired" else None
+    )
+    check = copy.deepcopy(state)
+    if defect == "foreign-case":
+        check["task_id"] = "other"
+    scope = (
+        ScopeToken.from_tags({**dict(SCOPE.tags), "tenant_id": "other"})
+        if defect == "foreign-scope"
+        else SCOPE
+    )
+
+    def reject():
+        return authorize_rejection_invocation(
+            approval_store=approvals,
+            checkpoint_store=checkpoints,
+            run_id="run",
+            token="same-token",
+            checkpoint=check,
+            scope=scope,
+            scenario_version_id="scenario-sha",
+        )
+
+    if defect:
+        with pytest.raises(ApprovalValidationError):
+            reject()
+        assert not approvals.get_request("same-token", scope=SCOPE).metadata.get(
+            "rejection_consumption"
+        )
+    else:
+        proof = reject()
+        assert not hasattr(proof, "for_gate")
+        assert proof._request.metadata["rejection_consumption"]["finalization_id"]
+        assert "consumption" not in proof._request.metadata
+        with pytest.raises(ApprovalValidationError):
+            reject()
+        with pytest.raises(ApprovalValidationError):
+            authorize(approvals, checkpoints, state)
