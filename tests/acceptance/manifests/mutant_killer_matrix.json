@@ -1500,6 +1500,51 @@
       "test_file": "tests/unit/core/test_approval_store.py",
       "test_name": "test_durable_expiry_rejects_invalid_authorization_without_writes"
     },
+    "eval_runner/approval_validation.py::expire_approval::81::APPROVED->PENDING": {
+      "nodeid": "tests/unit/core/test_approval_store.py::test_durable_expiry_preserves_bindings_and_cannot_be_republished[APPROVED-file]",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_durable_expiry_preserves_bindings_and_cannot_be_republished"
+    },
+    "eval_runner/approval_validation.py::expire_approval::81::PENDING->APPROVED": {
+      "nodeid": "tests/unit/core/test_approval_store.py::test_durable_expiry_preserves_bindings_and_cannot_be_republished[PENDING-file]",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_durable_expiry_preserves_bindings_and_cannot_be_republished"
+    },
+    "eval_runner/approval_validation.py::expire_approval::81::not in->in": {
+      "nodeid": "tests/unit/core/test_approval_store.py::test_durable_expiry_preserves_bindings_and_cannot_be_republished[PENDING-file]",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_durable_expiry_preserves_bindings_and_cannot_be_republished"
+    },
+    "eval_runner/approval_validation.py::expire_approval::82::or->and": {
+      "nodeid": "tests/unit/core/test_approval_store.py::test_durable_expiry_rejects_invalid_authorization_without_writes[rejected-ApprovalNotExpirable-file]",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_durable_expiry_rejects_invalid_authorization_without_writes"
+    },
+    "eval_runner/approval_validation.py::expire_approval::83::or->and": {
+      "nodeid": "tests/unit/core/test_approval_store.py::test_durable_expiry_rejects_invalid_authorization_without_writes[spent-ApprovalNotExpirable-file]",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_durable_expiry_rejects_invalid_authorization_without_writes"
+    },
+    "eval_runner/approval_validation.py::expire_approval::87::and->or": {
+      "nodeid": "tests/unit/core/test_approval_store.py::test_durable_expiry_preserves_bindings_and_cannot_be_republished[PENDING-file]",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_durable_expiry_preserves_bindings_and_cannot_be_republished"
+    },
+    "eval_runner/approval_validation.py::expire_approval::87::not in->in": {
+      "nodeid": "tests/unit/core/test_approval_store.py::test_durable_expiry_preserves_bindings_and_cannot_be_republished[PENDING-file]",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_durable_expiry_preserves_bindings_and_cannot_be_republished"
+    },
+    "eval_runner/approval_validation.py::expire_approval::87::not->": {
+      "nodeid": "tests/unit/core/test_approval_store.py::test_durable_expiry_preserves_bindings_and_cannot_be_republished[PENDING-file]",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_durable_expiry_preserves_bindings_and_cannot_be_republished"
+    },
+    "eval_runner/approval_validation.py::expire_approval::87::or->and": {
+      "nodeid": "tests/unit/core/test_approval_store.py::test_durable_expiry_rejects_invalid_authorization_without_writes[invalid-ApprovalExpiryInvalid-file]",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_durable_expiry_rejects_invalid_authorization_without_writes"
+    },
     "eval_runner/approval_validation.py::payload_hash_matches::25::not->": {
       "nodeid": "tests/unit/core/test_approval_store.py::test_approval_consumption_validates_every_authorization_binding[spent-ApprovalReplayBlocked-file]",
       "test_file": "tests/unit/core/test_approval_store.py",
@@ -3930,6 +3975,31 @@
       "test_file": "tests/unit/core/test_approval_store.py",
       "test_name": "test_approved_request_uses_approved_default_audit_reason"
     },
+    "eval_runner/reference/approval_store.py::_transition_request::680::APPROVED->PENDING": {
+      "nodeid": "tests/unit/core/test_approval_store.py::test_expiry_and_decision_serialize_across_provider_instances[sqlite]",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_expiry_and_decision_serialize_across_provider_instances"
+    },
+    "eval_runner/reference/approval_store.py::_transition_request::680::REJECTED->APPROVED": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_real_approval_faults_persist_transitions_and_bound_receipts[approval_race-sqlite]",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_real_approval_faults_persist_transitions_and_bound_receipts"
+    },
+    "eval_runner/reference/approval_store.py::_transition_request::680::not in->in": {
+      "nodeid": "tests/unit/core/test_approval_store.py::test_expiry_and_decision_serialize_across_provider_instances[sqlite]",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_expiry_and_decision_serialize_across_provider_instances"
+    },
+    "eval_runner/reference/approval_store.py::_transition_request::688::==->!=": {
+      "nodeid": "tests/unit/core/test_approval_store.py::TestSQLiteApprovalStore::test_rejected_request_uses_rejected_default_audit_reason",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_rejected_request_uses_rejected_default_audit_reason"
+    },
+    "eval_runner/reference/approval_store.py::_transition_request::688::APPROVED->PENDING": {
+      "nodeid": "tests/unit/core/test_approval_store.py::TestSQLiteApprovalStore::test_approved_request_uses_approved_default_audit_reason",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_approved_request_uses_approved_default_audit_reason"
+    },
     "eval_runner/reference/approval_store.py::_transition_request::697::not->": {
       "nodeid": "tests/unit/core/test_approval_store.py::test_expiry_and_decision_serialize_across_provider_instances[sqlite]",
       "test_file": "tests/unit/core/test_approval_store.py",
@@ -3955,6 +4025,16 @@
       "test_file": "tests/unit/core/test_approval_store.py",
       "test_name": "test_system_scope_can_resolve_legacy_unscoped_request"
     },
+    "eval_runner/reference/approval_store.py::_transition_request::708::not->": {
+      "nodeid": "tests/unit/core/test_approval_store.py::test_expiry_and_decision_serialize_across_provider_instances[sqlite]",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_expiry_and_decision_serialize_across_provider_instances"
+    },
+    "eval_runner/reference/approval_store.py::_transition_request::712::is not->is": {
+      "nodeid": "tests/unit/core/test_approval_store.py::test_expiry_and_decision_serialize_across_provider_instances[sqlite]",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_expiry_and_decision_serialize_across_provider_instances"
+    },
     "eval_runner/reference/approval_store.py::_transition_request::713::APPROVED->PENDING": {
       "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_real_approval_faults_persist_transitions_and_bound_receipts[approval_revocation-sqlite]",
       "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
@@ -3965,10 +4045,25 @@
       "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
       "test_name": "test_real_approval_faults_persist_transitions_and_bound_receipts"
     },
+    "eval_runner/reference/approval_store.py::_transition_request::713::and->or": {
+      "nodeid": "tests/unit/core/test_approval_store.py::test_system_scope_can_resolve_legacy_unscoped_request[SQLiteApprovalStore]",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_system_scope_can_resolve_legacy_unscoped_request"
+    },
     "eval_runner/reference/approval_store.py::_transition_request::713::not in->in": {
       "nodeid": "tests/unit/core/test_approval_store.py::test_expiry_and_decision_serialize_across_provider_instances[sqlite]",
       "test_file": "tests/unit/core/test_approval_store.py",
       "test_name": "test_expiry_and_decision_serialize_across_provider_instances"
+    },
+    "eval_runner/reference/approval_store.py::_transition_request::713::not->": {
+      "nodeid": "tests/unit/core/test_approval_store.py::test_system_scope_can_resolve_legacy_unscoped_request[SQLiteApprovalStore]",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_system_scope_can_resolve_legacy_unscoped_request"
+    },
+    "eval_runner/reference/approval_store.py::_transition_request::718::not->": {
+      "nodeid": "tests/unit/core/test_approval_store.py::test_system_scope_can_resolve_legacy_unscoped_request[SQLiteApprovalStore]",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_system_scope_can_resolve_legacy_unscoped_request"
     },
     "eval_runner/reference/approval_store.py::_transition_request::719::==->!=": {
       "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_real_approval_faults_persist_transitions_and_bound_receipts[approval_stale-sqlite]",
@@ -3990,12 +4085,57 @@
       "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
       "test_name": "test_real_approval_faults_persist_transitions_and_bound_receipts"
     },
+    "eval_runner/reference/approval_store.py::_transition_request::724::APPROVED->PENDING": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_real_approval_faults_persist_transitions_and_bound_receipts[approval_revocation-sqlite]",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_real_approval_faults_persist_transitions_and_bound_receipts"
+    },
+    "eval_runner/reference/approval_store.py::_transition_request::724::PENDING->APPROVED": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_real_approval_faults_persist_transitions_and_bound_receipts[approval_stale-sqlite]",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_real_approval_faults_persist_transitions_and_bound_receipts"
+    },
+    "eval_runner/reference/approval_store.py::_transition_request::724::not in->in": {
+      "nodeid": "tests/unit/core/test_approval_store.py::test_expiry_and_decision_serialize_across_provider_instances[sqlite]",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_expiry_and_decision_serialize_across_provider_instances"
+    },
+    "eval_runner/reference/approval_store.py::_transition_request::730::==->!=": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_real_approval_faults_persist_transitions_and_bound_receipts[approval_stale-sqlite]",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_real_approval_faults_persist_transitions_and_bound_receipts"
+    },
+    "eval_runner/reference/approval_store.py::_transition_request::730::APPROVED->PENDING": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_real_approval_faults_persist_transitions_and_bound_receipts[approval_stale-sqlite]",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_real_approval_faults_persist_transitions_and_bound_receipts"
+    },
+    "eval_runner/reference/approval_store.py::_transition_request::730::and->or": {
+      "nodeid": "tests/unit/core/test_approval_store.py::test_expiry_guard_is_shared_by_decision_and_action_consumption[sqlite]",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_expiry_guard_is_shared_by_decision_and_action_consumption"
+    },
+    "eval_runner/reference/approval_store.py::_transition_request::730::not->": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_real_approval_faults_persist_transitions_and_bound_receipts[approval_stale-sqlite]",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_real_approval_faults_persist_transitions_and_bound_receipts"
+    },
     "eval_runner/reference/approval_store.py::_transition_request::745::!=->==": {
       "nodeid": "tests/unit/core/test_approval_store.py::test_system_scope_can_resolve_legacy_unscoped_request[SQLiteApprovalStore]",
       "test_file": "tests/unit/core/test_approval_store.py",
       "test_name": "test_system_scope_can_resolve_legacy_unscoped_request"
     },
     "eval_runner/reference/approval_store.py::_transition_request::754::not->": {
+      "nodeid": "tests/unit/core/test_approval_store.py::test_system_scope_can_resolve_legacy_unscoped_request[SQLiteApprovalStore]",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_system_scope_can_resolve_legacy_unscoped_request"
+    },
+    "eval_runner/reference/approval_store.py::_transition_request::756::!=->==": {
+      "nodeid": "tests/unit/core/test_approval_store.py::test_system_scope_can_resolve_legacy_unscoped_request[SQLiteApprovalStore]",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_system_scope_can_resolve_legacy_unscoped_request"
+    },
+    "eval_runner/reference/approval_store.py::_transition_request::765::not->": {
       "nodeid": "tests/unit/core/test_approval_store.py::test_system_scope_can_resolve_legacy_unscoped_request[SQLiteApprovalStore]",
       "test_file": "tests/unit/core/test_approval_store.py",
       "test_name": "test_system_scope_can_resolve_legacy_unscoped_request"
@@ -4010,6 +4150,16 @@
       "test_file": "tests/unit/core/test_approval_store.py",
       "test_name": "test_durable_expiry_preserves_bindings_and_cannot_be_republished"
     },
+    "eval_runner/reference/approval_store.py::_update_authorization::314::not->": {
+      "nodeid": "tests/unit/core/test_approval_store.py::test_durable_expiry_preserves_bindings_and_cannot_be_republished[PENDING-file]",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_durable_expiry_preserves_bindings_and_cannot_be_republished"
+    },
+    "eval_runner/reference/approval_store.py::_update_authorization::320::not->": {
+      "nodeid": "tests/unit/core/test_approval_store.py::test_durable_expiry_preserves_bindings_and_cannot_be_republished[PENDING-file]",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_durable_expiry_preserves_bindings_and_cannot_be_republished"
+    },
     "eval_runner/reference/approval_store.py::_update_authorization::788::is->is not": {
       "nodeid": "tests/unit/core/test_approval_store.py::test_durable_expiry_preserves_bindings_and_cannot_be_republished[PENDING-sqlite]",
       "test_file": "tests/unit/core/test_approval_store.py",
@@ -4020,12 +4170,32 @@
       "test_file": "tests/unit/core/test_approval_store.py",
       "test_name": "test_durable_expiry_preserves_bindings_and_cannot_be_republished"
     },
+    "eval_runner/reference/approval_store.py::_update_authorization::810::is->is not": {
+      "nodeid": "tests/unit/core/test_approval_store.py::test_durable_expiry_preserves_bindings_and_cannot_be_republished[PENDING-sqlite]",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_durable_expiry_preserves_bindings_and_cannot_be_republished"
+    },
+    "eval_runner/reference/approval_store.py::_update_authorization::813::not->": {
+      "nodeid": "tests/unit/core/test_approval_store.py::test_durable_expiry_preserves_bindings_and_cannot_be_republished[PENDING-sqlite]",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_durable_expiry_preserves_bindings_and_cannot_be_republished"
+    },
     "eval_runner/reference/approval_store.py::create_request::509::and->or": {
       "nodeid": "tests/unit/core/test_approval_store.py::test_approval_consumption_validates_every_authorization_binding[pending-ApprovalNotGranted-sqlite]",
       "test_file": "tests/unit/core/test_approval_store.py",
       "test_name": "test_approval_consumption_validates_every_authorization_binding"
     },
     "eval_runner/reference/approval_store.py::create_request::510::or->and": {
+      "nodeid": "tests/unit/core/test_approval_store.py::test_sqlite_approval_store_degraded_and_stream_branches",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_sqlite_approval_store_degraded_and_stream_branches"
+    },
+    "eval_runner/reference/approval_store.py::create_request::520::and->or": {
+      "nodeid": "tests/unit/core/test_approval_store.py::test_sqlite_approval_store_degraded_and_stream_branches",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_sqlite_approval_store_degraded_and_stream_branches"
+    },
+    "eval_runner/reference/approval_store.py::create_request::521::or->and": {
       "nodeid": "tests/unit/core/test_approval_store.py::test_sqlite_approval_store_degraded_and_stream_branches",
       "test_file": "tests/unit/core/test_approval_store.py",
       "test_name": "test_sqlite_approval_store_degraded_and_stream_branches"
@@ -4055,7 +4225,32 @@
       "test_file": "tests/unit/core/test_approval_store.py",
       "test_name": "test_delete_request_reports_token_deletion_when_run_record_is_missing"
     },
+    "eval_runner/reference/approval_store.py::delete_request::365::not->": {
+      "nodeid": "tests/unit/core/test_approval_store.py::TestFileApprovalStore::test_delete_request_reports_and_removes_both_durable_records",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_delete_request_reports_and_removes_both_durable_records"
+    },
+    "eval_runner/reference/approval_store.py::delete_request::366::False->True": {
+      "nodeid": "tests/unit/core/test_approval_store.py::TestFileApprovalStore::test_empty_keys_and_edge_cases",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_empty_keys_and_edge_cases"
+    },
+    "eval_runner/reference/approval_store.py::delete_request::368::False->True": {
+      "nodeid": "tests/unit/core/test_approval_store.py::TestFileApprovalStore::test_delete_request_unlink_exceptions",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_delete_request_unlink_exceptions"
+    },
     "eval_runner/reference/approval_store.py::delete_request::370::True->False": {
+      "nodeid": "tests/unit/core/test_approval_store.py::TestFileApprovalStore::test_delete_request_reports_and_removes_both_durable_records",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_delete_request_reports_and_removes_both_durable_records"
+    },
+    "eval_runner/reference/approval_store.py::delete_request::373::True->False": {
+      "nodeid": "tests/unit/core/test_approval_store.py::TestFileApprovalStore::test_delete_request_reports_token_deletion_when_run_record_is_missing",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_delete_request_reports_token_deletion_when_run_record_is_missing"
+    },
+    "eval_runner/reference/approval_store.py::delete_request::381::True->False": {
       "nodeid": "tests/unit/core/test_approval_store.py::TestFileApprovalStore::test_delete_request_reports_and_removes_both_durable_records",
       "test_file": "tests/unit/core/test_approval_store.py",
       "test_name": "test_delete_request_reports_and_removes_both_durable_records"
@@ -4066,6 +4261,16 @@
       "test_name": "test_sqlite_approval_store_degraded_and_stream_branches"
     },
     "eval_runner/reference/approval_store.py::delete_request::841::False->True": {
+      "nodeid": "tests/unit/core/test_approval_store.py::TestSQLiteApprovalStore::test_empty_keys_and_edge_cases",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_empty_keys_and_edge_cases"
+    },
+    "eval_runner/reference/approval_store.py::delete_request::862::not->": {
+      "nodeid": "tests/unit/core/test_approval_store.py::test_sqlite_approval_store_degraded_and_stream_branches",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_sqlite_approval_store_degraded_and_stream_branches"
+    },
+    "eval_runner/reference/approval_store.py::delete_request::863::False->True": {
       "nodeid": "tests/unit/core/test_approval_store.py::TestSQLiteApprovalStore::test_empty_keys_and_edge_cases",
       "test_file": "tests/unit/core/test_approval_store.py",
       "test_name": "test_empty_keys_and_edge_cases"
@@ -4095,7 +4300,17 @@
       "test_file": "tests/unit/core/test_approval_store.py",
       "test_name": "test_expiry_guard_is_shared_by_decision_and_action_consumption"
     },
+    "eval_runner/reference/approval_store.py::get_request::582::not->": {
+      "nodeid": "tests/unit/core/test_approval_store.py::test_expiry_guard_is_shared_by_decision_and_action_consumption[sqlite]",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_expiry_guard_is_shared_by_decision_and_action_consumption"
+    },
     "eval_runner/reference/approval_store.py::get_request::587::not->": {
+      "nodeid": "tests/unit/core/test_approval_store.py::test_expiry_guard_is_shared_by_decision_and_action_consumption[sqlite]",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_expiry_guard_is_shared_by_decision_and_action_consumption"
+    },
+    "eval_runner/reference/approval_store.py::get_request::598::not->": {
       "nodeid": "tests/unit/core/test_approval_store.py::test_expiry_guard_is_shared_by_decision_and_action_consumption[sqlite]",
       "test_file": "tests/unit/core/test_approval_store.py",
       "test_name": "test_expiry_guard_is_shared_by_decision_and_action_consumption"
@@ -4115,7 +4330,17 @@
       "test_file": "tests/unit/core/test_approval_store.py",
       "test_name": "test_sqlite_approval_store_degraded_and_stream_branches"
     },
+    "eval_runner/reference/approval_store.py::get_request_by_run_id::610::not->": {
+      "nodeid": "tests/unit/core/test_approval_store.py::TestSQLiteApprovalStore::test_lifecycle",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_lifecycle"
+    },
     "eval_runner/reference/approval_store.py::list_pending::325::is not->is": {
+      "nodeid": "tests/unit/core/test_approval_store.py::test_file_approval_store_extra_branches",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_file_approval_store_extra_branches"
+    },
+    "eval_runner/reference/approval_store.py::list_pending::336::is not->is": {
       "nodeid": "tests/unit/core/test_approval_store.py::test_file_approval_store_extra_branches",
       "test_file": "tests/unit/core/test_approval_store.py",
       "test_name": "test_file_approval_store_extra_branches"
@@ -4150,6 +4375,36 @@
       "test_file": "tests/unit/core/test_approval_store.py",
       "test_name": "test_lifecycle"
     },
+    "eval_runner/reference/approval_store.py::list_pending::349::is not->is": {
+      "nodeid": "tests/unit/core/test_approval_store.py::TestFileApprovalStore::test_fallback_scan_when_token_file_missing_and_corruptions",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_fallback_scan_when_token_file_missing_and_corruptions"
+    },
+    "eval_runner/reference/approval_store.py::list_pending::356::==->!=": {
+      "nodeid": "tests/unit/core/test_approval_store.py::TestFileApprovalStore::test_lifecycle",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_lifecycle"
+    },
+    "eval_runner/reference/approval_store.py::list_pending::356::PENDING->APPROVED": {
+      "nodeid": "tests/unit/core/test_approval_store.py::TestFileApprovalStore::test_lifecycle",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_lifecycle"
+    },
+    "eval_runner/reference/approval_store.py::list_pending::357::==->!=": {
+      "nodeid": "tests/unit/core/test_approval_store.py::TestFileApprovalStore::test_lifecycle",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_lifecycle"
+    },
+    "eval_runner/reference/approval_store.py::list_pending::357::is->is not": {
+      "nodeid": "tests/unit/core/test_approval_store.py::TestFileApprovalStore::test_lifecycle",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_lifecycle"
+    },
+    "eval_runner/reference/approval_store.py::list_pending::357::or->and": {
+      "nodeid": "tests/unit/core/test_approval_store.py::TestFileApprovalStore::test_lifecycle",
+      "test_file": "tests/unit/core/test_approval_store.py",
+      "test_name": "test_lifecycle"
+    },
     "eval_runner/reference/approval_store.py::revoke_request::186::REJECTED->APPROVED": {
       "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_real_approval_faults_persist_transitions_and_bound_receipts[approval_revocation-file]",
       "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
@@ -4166,6 +4421,16 @@
       "test_name": "test_real_approval_faults_persist_transitions_and_bound_receipts"
     },
     "eval_runner/reference/approval_store.py::revoke_request::639::True->False": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_real_approval_faults_persist_transitions_and_bound_receipts[approval_revocation-sqlite]",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_real_approval_faults_persist_transitions_and_bound_receipts"
+    },
+    "eval_runner/reference/approval_store.py::revoke_request::646::REJECTED->APPROVED": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_real_approval_faults_persist_transitions_and_bound_receipts[approval_revocation-sqlite]",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_real_approval_faults_persist_transitions_and_bound_receipts"
+    },
+    "eval_runner/reference/approval_store.py::revoke_request::650::True->False": {
       "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_real_approval_faults_persist_transitions_and_bound_receipts[approval_revocation-sqlite]",
       "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
       "test_name": "test_real_approval_faults_persist_transitions_and_bound_receipts"
@@ -6381,7 +6646,7 @@
       "test_name": "test_policy_evidence_target_is_a_nonempty_string_before_dispatch"
     },
     "eval_runner/session_components/state_parity.py::_resolve_target::454::not->": {
-      "nodeid": "tests/unit/core/test_ci_mutation_boundary_contracts.py::test_policy_evidence_target_is_a_nonempty_string_before_dispatch[]",
+      "nodeid": "tests/unit/core/test_ci_mutation_boundary_contracts.py::test_policy_evidence_target_is_a_nonempty_string_before_dispatch[42]",
       "test_file": "tests/unit/core/test_ci_mutation_boundary_contracts.py",
       "test_name": "test_policy_evidence_target_is_a_nonempty_string_before_dispatch"
     },
@@ -6480,6 +6745,26 @@
       "test_file": "tests/unit/core/test_ci_mutation_boundary_contracts.py",
       "test_name": "test_explicit_agent_message_does_not_invoke_summary_fallback"
     },
+    "eval_runner/session_components/state_parity.py::_resolve_target::522::not->": {
+      "nodeid": "tests/unit/core/test_ci_mutation_boundary_contracts.py::test_explicit_agent_message_does_not_invoke_summary_fallback",
+      "test_file": "tests/unit/core/test_ci_mutation_boundary_contracts.py",
+      "test_name": "test_explicit_agent_message_does_not_invoke_summary_fallback"
+    },
+    "eval_runner/session_components/state_parity.py::_resolve_target::523::and->or": {
+      "nodeid": "tests/unit/core/test_ci_mutation_boundary_contracts.py::test_explicit_agent_message_does_not_invoke_summary_fallback",
+      "test_file": "tests/unit/core/test_ci_mutation_boundary_contracts.py",
+      "test_name": "test_explicit_agent_message_does_not_invoke_summary_fallback"
+    },
+    "eval_runner/session_components/state_parity.py::_resolve_target::523::not->": {
+      "nodeid": "tests/unit/core/test_ci_mutation_boundary_contracts.py::test_explicit_agent_message_does_not_invoke_summary_fallback",
+      "test_file": "tests/unit/core/test_ci_mutation_boundary_contracts.py",
+      "test_name": "test_explicit_agent_message_does_not_invoke_summary_fallback"
+    },
+    "eval_runner/session_components/state_parity.py::_resolve_target::524::and->or": {
+      "nodeid": "tests/unit/core/test_ci_mutation_boundary_contracts.py::test_explicit_agent_message_does_not_invoke_summary_fallback",
+      "test_file": "tests/unit/core/test_ci_mutation_boundary_contracts.py",
+      "test_name": "test_explicit_agent_message_does_not_invoke_summary_fallback"
+    },
     "eval_runner/session_components/state_parity.py::_resolve_target::528::and->or": {
       "nodeid": "tests/unit/core/test_ci_mutation_boundary_contracts.py::test_state_acquisition_rejects_missing_projection_before_dispatch",
       "test_file": "tests/unit/core/test_ci_mutation_boundary_contracts.py",
@@ -6515,10 +6800,20 @@
       "test_file": "tests/unit/core/test_ci_mutation_boundary_contracts.py",
       "test_name": "test_policy_evidence_target_is_a_nonempty_string_before_dispatch"
     },
-    "eval_runner/session_components/state_parity.py::_resolve_target::533::not->": {
-      "nodeid": "tests/unit/core/test_ci_mutation_boundary_contracts.py::test_policy_evidence_target_is_a_nonempty_string_before_dispatch[state]",
+    "eval_runner/session_components/state_parity.py::_resolve_target::533::and->or": {
+      "nodeid": "tests/unit/core/test_ci_mutation_boundary_contracts.py::test_state_acquisition_rejects_missing_projection_before_dispatch",
       "test_file": "tests/unit/core/test_ci_mutation_boundary_contracts.py",
-      "test_name": "test_policy_evidence_target_is_a_nonempty_string_before_dispatch"
+      "test_name": "test_state_acquisition_rejects_missing_projection_before_dispatch"
+    },
+    "eval_runner/session_components/state_parity.py::_resolve_target::533::not->": {
+      "nodeid": "tests/unit/core/test_ci_mutation_boundary_contracts.py::test_bounded_state_acquisition_preserves_valid_dictionary_result",
+      "test_file": "tests/unit/core/test_ci_mutation_boundary_contracts.py",
+      "test_name": "test_bounded_state_acquisition_preserves_valid_dictionary_result"
+    },
+    "eval_runner/session_components/state_parity.py::_resolve_target::536::and->or": {
+      "nodeid": "tests/unit/core/test_ci_mutation_boundary_contracts.py::test_state_acquisition_requires_a_coroutine_getter",
+      "test_file": "tests/unit/core/test_ci_mutation_boundary_contracts.py",
+      "test_name": "test_state_acquisition_requires_a_coroutine_getter"
     },
     "eval_runner/session_components/state_parity.py::_resolve_target::536::not->": {
       "nodeid": "tests/unit/core/test_ci_mutation_boundary_contracts.py::test_policy_evidence_target_is_a_nonempty_string_before_dispatch[state]",
@@ -6526,6 +6821,11 @@
       "test_name": "test_policy_evidence_target_is_a_nonempty_string_before_dispatch"
     },
     "eval_runner/session_components/state_parity.py::_resolve_target::537::not->": {
+      "nodeid": "tests/unit/core/test_ci_mutation_boundary_contracts.py::test_policy_evidence_target_is_a_nonempty_string_before_dispatch[state]",
+      "test_file": "tests/unit/core/test_ci_mutation_boundary_contracts.py",
+      "test_name": "test_policy_evidence_target_is_a_nonempty_string_before_dispatch"
+    },
+    "eval_runner/session_components/state_parity.py::_resolve_target::541::not->": {
       "nodeid": "tests/unit/core/test_ci_mutation_boundary_contracts.py::test_policy_evidence_target_is_a_nonempty_string_before_dispatch[state]",
       "test_file": "tests/unit/core/test_ci_mutation_boundary_contracts.py",
       "test_name": "test_policy_evidence_target_is_a_nonempty_string_before_dispatch"
@@ -11729,7 +12029,7 @@
       "test_name": "test_certificate_integrity_accepts_declared_scenario_hash_locations"
     }
   },
-  "total_mutants": 2216,
+  "total_mutants": 2276,
   "total_scopes": 129,
   "version": 1
 }

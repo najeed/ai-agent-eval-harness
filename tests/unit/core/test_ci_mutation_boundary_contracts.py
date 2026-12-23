@@ -470,6 +470,24 @@ async def test_explicit_agent_message_does_not_invoke_summary_fallback():
     assert observed == "agent result"
     summary.assert_not_called()
 
+    observed_empty_explicit, _ = await verifier._resolve_target(
+        {"target": "message"},
+        None,
+        [{"role": "agent", "content": {"message": ""}}],
+        {},
+    )
+    assert observed_empty_explicit == ""
+    summary.assert_not_called()
+
+    observed_empty_implicit, _ = await verifier._resolve_target(
+        {"target": "message"},
+        None,
+        [{"role": "agent", "content": ""}],
+        {},
+    )
+    assert observed_empty_implicit == "unrelated fallback"
+    summary.assert_called_once()
+
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("defect", [None, "response_digest", "phase"])

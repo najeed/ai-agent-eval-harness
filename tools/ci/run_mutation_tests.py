@@ -829,6 +829,8 @@ CRITICAL_MUTATION_TARGETS: tuple[CriticalMutationTarget, ...] = (
                 "test_revoked_approval_cannot_resume_execution",
                 "test_approval_decision_race_serializes_independent_provider_instances",
                 "test_resolve_errors",
+                "test_rejected_request_uses_rejected_default_audit_reason",
+                "test_approved_request_uses_approved_default_audit_reason",
                 "test_cross_scope_isolation_read_and_resolve",
                 "test_system_scope_can_resolve_legacy_unscoped_request",
             ),
