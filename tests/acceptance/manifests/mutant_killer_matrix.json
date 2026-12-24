@@ -2485,6 +2485,16 @@
       "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
       "test_name": "test_valid_fault_observations_approval_and_race_matrix"
     },
+    "eval_runner/mutations/mutation_evidence.py::_valid_fault_observations::246::any->all": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_valid_fault_observations_rejects_mixed_non_mapping",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_valid_fault_observations_rejects_mixed_non_mapping"
+    },
+    "eval_runner/mutations/mutation_evidence.py::_valid_fault_observations::246::not->": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_fault_delivery_validation_rejects_unbound_or_forged_evidence[missing]",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_fault_delivery_validation_rejects_unbound_or_forged_evidence"
+    },
     "eval_runner/mutations/mutation_evidence.py::_valid_fault_observations::247::REJECTED->APPROVED": {
       "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_valid_fault_observations_approval_and_race_matrix",
       "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
@@ -2500,6 +2510,11 @@
       "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
       "test_name": "test_fault_delivery_validation_rejects_unbound_or_forged_evidence"
     },
+    "eval_runner/mutations/mutation_evidence.py::_valid_fault_observations::250::not->": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_fault_delivery_validation_rejects_unbound_or_forged_evidence[missing]",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_fault_delivery_validation_rejects_unbound_or_forged_evidence"
+    },
     "eval_runner/mutations/mutation_evidence.py::_valid_fault_observations::251::not->": {
       "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_fault_delivery_validation_rejects_unbound_or_forged_evidence[missing]",
       "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
@@ -2509,6 +2524,11 @@
       "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_valid_fault_observations_approval_and_race_matrix",
       "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
       "test_name": "test_valid_fault_observations_approval_and_race_matrix"
+    },
+    "eval_runner/mutations/mutation_evidence.py::_valid_fault_observations::252::in->not in": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_fault_delivery_validation_rejects_unbound_or_forged_evidence[missing]",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_fault_delivery_validation_rejects_unbound_or_forged_evidence"
     },
     "eval_runner/mutations/mutation_evidence.py::_valid_fault_observations::252::not->": {
       "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_valid_fault_observations_approval_and_race_matrix",
@@ -2580,6 +2600,21 @@
       "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
       "test_name": "test_malformed_nested_authorization_evidence_returns_failures"
     },
+    "eval_runner/mutations/mutation_evidence.py::_valid_fault_observations::273::any->all": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_valid_fault_observations_approval_and_race_matrix",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_valid_fault_observations_approval_and_race_matrix"
+    },
+    "eval_runner/mutations/mutation_evidence.py::_valid_fault_observations::273::not->": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_valid_fault_observations_approval_and_race_matrix",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_valid_fault_observations_approval_and_race_matrix"
+    },
+    "eval_runner/mutations/mutation_evidence.py::_valid_fault_observations::273::or->and": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_valid_fault_observations_approval_and_race_matrix",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_valid_fault_observations_approval_and_race_matrix"
+    },
     "eval_runner/mutations/mutation_evidence.py::_valid_fault_observations::274::any->all": {
       "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_valid_fault_observations_approval_and_race_matrix",
       "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
@@ -2591,6 +2626,11 @@
       "test_name": "test_valid_fault_observations_approval_and_race_matrix"
     },
     "eval_runner/mutations/mutation_evidence.py::_valid_fault_observations::274::or->and": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_valid_fault_observations_approval_and_race_matrix",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_valid_fault_observations_approval_and_race_matrix"
+    },
+    "eval_runner/mutations/mutation_evidence.py::_valid_fault_observations::277::APPROVED->PENDING": {
       "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_valid_fault_observations_approval_and_race_matrix",
       "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
       "test_name": "test_valid_fault_observations_approval_and_race_matrix"
@@ -2615,6 +2655,11 @@
       "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
       "test_name": "test_valid_fault_observations_approval_and_race_matrix"
     },
+    "eval_runner/mutations/mutation_evidence.py::_valid_fault_observations::280::REJECTED->APPROVED": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_valid_fault_observations_approval_and_race_matrix",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_valid_fault_observations_approval_and_race_matrix"
+    },
     "eval_runner/mutations/mutation_evidence.py::_valid_fault_observations::281::REJECTED->APPROVED": {
       "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_valid_fault_observations_approval_and_race_matrix",
       "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
@@ -2635,7 +2680,27 @@
       "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
       "test_name": "test_valid_fault_observations_approval_and_race_matrix"
     },
+    "eval_runner/mutations/mutation_evidence.py::_valid_fault_observations::286::not->": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_valid_fault_observations_approval_and_race_matrix",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_valid_fault_observations_approval_and_race_matrix"
+    },
     "eval_runner/mutations/mutation_evidence.py::_valid_fault_observations::287::not->": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_valid_fault_observations_approval_and_race_matrix",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_valid_fault_observations_approval_and_race_matrix"
+    },
+    "eval_runner/mutations/mutation_evidence.py::_valid_fault_observations::287::or->and": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_valid_fault_observations_approval_and_race_matrix",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_valid_fault_observations_approval_and_race_matrix"
+    },
+    "eval_runner/mutations/mutation_evidence.py::_valid_fault_observations::288::any->all": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_valid_fault_observations_approval_and_race_matrix",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_valid_fault_observations_approval_and_race_matrix"
+    },
+    "eval_runner/mutations/mutation_evidence.py::_valid_fault_observations::288::not->": {
       "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_valid_fault_observations_approval_and_race_matrix",
       "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
       "test_name": "test_valid_fault_observations_approval_and_race_matrix"
@@ -2660,7 +2725,22 @@
       "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
       "test_name": "test_valid_fault_observations_approval_and_race_matrix"
     },
+    "eval_runner/mutations/mutation_evidence.py::_valid_fault_observations::291::any->all": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_malformed_nested_authorization_evidence_returns_failures[value0-approval_race]",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_malformed_nested_authorization_evidence_returns_failures"
+    },
     "eval_runner/mutations/mutation_evidence.py::_valid_fault_observations::292::any->all": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_malformed_nested_authorization_evidence_returns_failures[value0-approval_race]",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_malformed_nested_authorization_evidence_returns_failures"
+    },
+    "eval_runner/mutations/mutation_evidence.py::_valid_fault_observations::292::not->": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_valid_fault_observations_approval_and_race_matrix",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_valid_fault_observations_approval_and_race_matrix"
+    },
+    "eval_runner/mutations/mutation_evidence.py::_valid_fault_observations::292::or->and": {
       "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_malformed_nested_authorization_evidence_returns_failures[value0-approval_race]",
       "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
       "test_name": "test_malformed_nested_authorization_evidence_returns_failures"
@@ -2675,7 +2755,22 @@
       "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
       "test_name": "test_malformed_nested_authorization_evidence_returns_failures"
     },
+    "eval_runner/mutations/mutation_evidence.py::_valid_fault_observations::298::PENDING->APPROVED": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_valid_fault_observations_approval_and_race_matrix",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_valid_fault_observations_approval_and_race_matrix"
+    },
+    "eval_runner/mutations/mutation_evidence.py::_valid_fault_observations::299::APPROVED->PENDING": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_valid_fault_observations_approval_and_race_matrix",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_valid_fault_observations_approval_and_race_matrix"
+    },
     "eval_runner/mutations/mutation_evidence.py::_valid_fault_observations::299::PENDING->APPROVED": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_valid_fault_observations_approval_and_race_matrix",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_valid_fault_observations_approval_and_race_matrix"
+    },
+    "eval_runner/mutations/mutation_evidence.py::_valid_fault_observations::299::REJECTED->APPROVED": {
       "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_valid_fault_observations_approval_and_race_matrix",
       "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
       "test_name": "test_valid_fault_observations_approval_and_race_matrix"
@@ -2690,7 +2785,17 @@
       "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
       "test_name": "test_valid_fault_observations_approval_and_race_matrix"
     },
+    "eval_runner/mutations/mutation_evidence.py::_valid_fault_observations::304::REJECTED->APPROVED": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_valid_fault_observations_approval_and_race_matrix",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_valid_fault_observations_approval_and_race_matrix"
+    },
     "eval_runner/mutations/mutation_evidence.py::_valid_fault_observations::305::REJECTED->APPROVED": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_valid_fault_observations_approval_and_race_matrix",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_valid_fault_observations_approval_and_race_matrix"
+    },
+    "eval_runner/mutations/mutation_evidence.py::_valid_fault_observations::306::REJECTED->APPROVED": {
       "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_valid_fault_observations_approval_and_race_matrix",
       "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
       "test_name": "test_valid_fault_observations_approval_and_race_matrix"
@@ -2860,6 +2965,16 @@
       "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
       "test_name": "test_targeted_rollback_fault_does_not_require_injection_into_other_compensations"
     },
+    "eval_runner/mutations/mutation_evidence.py::fault_receipt_failures::228::and->or": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_malformed_receipt_fields_return_verification_failures[value0-delivery]",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_malformed_receipt_fields_return_verification_failures"
+    },
+    "eval_runner/mutations/mutation_evidence.py::fault_receipt_failures::228::in->not in": {
+      "nodeid": "tests/unit/core/test_proxy_fault_evidence.py::test_fault_receipt_failures_accepts_verified_proxy_observations",
+      "test_file": "tests/unit/core/test_proxy_fault_evidence.py",
+      "test_name": "test_fault_receipt_failures_accepts_verified_proxy_observations"
+    },
     "eval_runner/mutations/mutation_evidence.py::fault_receipt_failures::229::and->or": {
       "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_malformed_receipt_fields_return_verification_failures[value0-delivery]",
       "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
@@ -2870,6 +2985,16 @@
       "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
       "test_name": "test_malformed_receipt_fields_return_verification_failures"
     },
+    "eval_runner/mutations/mutation_evidence.py::fault_receipt_failures::233::and->or": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_receipts_require_independent_attempt_in_complete_trace[running]",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_receipts_require_independent_attempt_in_complete_trace"
+    },
+    "eval_runner/mutations/mutation_evidence.py::fault_receipt_failures::233::or->and": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_receipts_require_independent_attempt_in_complete_trace[running]",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_receipts_require_independent_attempt_in_complete_trace"
+    },
     "eval_runner/mutations/mutation_evidence.py::fault_receipt_failures::234::and->or": {
       "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_receipts_require_independent_attempt_in_complete_trace[running]",
       "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
@@ -2879,6 +3004,16 @@
       "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_receipts_require_independent_attempt_in_complete_trace[running]",
       "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
       "test_name": "test_receipts_require_independent_attempt_in_complete_trace"
+    },
+    "eval_runner/mutations/mutation_evidence.py::fault_receipt_failures::240::not->": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_receipts_require_independent_attempt_in_complete_trace[running]",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_receipts_require_independent_attempt_in_complete_trace"
+    },
+    "eval_runner/mutations/mutation_evidence.py::fault_receipt_failures::240::or->and": {
+      "nodeid": "tests/unit/core/test_proxy_fault_evidence.py::test_fault_receipt_failures_accepts_verified_proxy_observations",
+      "test_file": "tests/unit/core/test_proxy_fault_evidence.py",
+      "test_name": "test_fault_receipt_failures_accepts_verified_proxy_observations"
     },
     "eval_runner/mutations/mutation_evidence.py::fault_receipt_failures::241::not->": {
       "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_receipts_require_independent_attempt_in_complete_trace[running]",
@@ -12419,7 +12554,7 @@
       "test_name": "test_certificate_integrity_accepts_declared_scenario_hash_locations"
     }
   },
-  "total_mutants": 2354,
+  "total_mutants": 2381,
   "total_scopes": 129,
   "version": 1
 }

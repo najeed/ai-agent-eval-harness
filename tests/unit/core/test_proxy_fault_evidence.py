@@ -170,6 +170,21 @@ def test_fault_receipt_failures_accepts_verified_proxy_observations():
     assert "TamperedProxyFaultEvidence" in failures
     assert "MutationDeliveryEvidenceMissing:indirect_tool_injection:n1" in failures
 
+    non_boundary = build_proxy_fault_observation(
+        "run-proxy-cert",
+        "approval_stale",
+        "get_payer_policy",
+        "n1",
+        {"stale": True},
+        event_id="ev-cert-non-boundary",
+    )
+    non_boundary_failures = fault_receipt_failures(
+        [events[0], non_boundary],
+        {("approval_stale", "n1")},
+        run_id="run-proxy-cert",
+    )
+    assert "MutationDeliveryEvidenceMissing:approval_stale:n1" in non_boundary_failures
+
 
 def test_compile_proxy_fault_plan_scopes_write_and_side_effect_tools():
     from eval_runner.mutations.mutation_registry import compile_proxy_fault_plan

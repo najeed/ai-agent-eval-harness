@@ -217,11 +217,10 @@ def fault_receipt_failures(events, required_faults=(), *, run_id=None):
             failures.extend(proxy_failures)
         else:
             for record in proxy_records:
-                raw_fault = (record.get("evidence") or {}).get("fault")
-                if isinstance(raw_fault, str) and raw_fault:
-                    canon = canonical_fault(raw_fault) or raw_fault
-                    proxy_delivered.add(canon)
-                    proxy_delivered.add(raw_fault)
+                raw_fault = record["evidence"]["fault"]
+                canon = canonical_fault(raw_fault) or raw_fault
+                proxy_delivered.add(canon)
+                proxy_delivered.add(raw_fault)
     else:
         from eval_runner.mutations.mutation_registry import TOOL_BOUNDARY_FAULTS
     for requirement in required_faults:
