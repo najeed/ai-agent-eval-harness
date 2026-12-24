@@ -383,6 +383,7 @@ class CertificationService:
         context: Mapping[str, Any] | None = None,
         _certification_lock: PerRunCertificationLock | None = None,
         requester: Mapping[str, str] | None = None,
+        proxy_observations: list[dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
         """Atomically sign and seal provider-owned run evidence."""
         del artifact_store, status, score
@@ -911,7 +912,7 @@ class CertificationService:
             metadata["certification_requester"] = dict(requester)
         state_failures = state_claim_failures(
             effective_scenario,
-            events,
+            [*events, *(proxy_observations or [])],
             execution_manifest=execution_manifest_dict,
             run_id=run_id,
             require_temporal_bounds=True,

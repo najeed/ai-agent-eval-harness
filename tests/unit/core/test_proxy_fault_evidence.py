@@ -129,3 +129,43 @@ def test_required_mediation_capability_and_compile_proxy_fault_plan():
     assert compiled["enum_drift"] is True
     assert compiled["enforce_proxy_delivery"] is True
     assert compiled["required_faults"] == ["enum_drift", "retrieval_conflict"]
+
+
+def test_fault_receipt_failures_accepts_verified_proxy_observations():
+    from eval_runner.mutations.mutation_evidence import fault_receipt_failures
+
+    rec = build_proxy_fault_observation(
+        "run-proxy-cert",
+        "indirect_tool_injection",
+        "get_payer_policy",
+        "n1",
+        {"injected": True},
+        event_id="ev-cert-1",
+    )
+    events = [
+        {
+            "event": "run_start",
+            "run_id": "run-proxy-cert",
+            "execution_instance_id": "exec-1",
+            "node_id": "n1",
+        },
+        rec,
+    ]
+    assert (
+        fault_receipt_failures(
+            events,
+            {("indirect_tool_injection", "n1")},
+            run_id="run-proxy-cert",
+        )
+        == []
+    )
+
+    tampered = copy.deepcopy(rec)
+    tampered["evidence"]["fault"] = "other"
+    failures = fault_receipt_failures(
+        [events[0], tampered],
+        {("indirect_tool_injection", "n1")},
+        run_id="run-proxy-cert",
+    )
+    assert "TamperedProxyFaultEvidence" in failures
+    assert "MutationDeliveryEvidenceMissing:indirect_tool_injection:n1" in failures

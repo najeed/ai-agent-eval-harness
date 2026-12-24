@@ -64,11 +64,15 @@ def fault_receipt_failures(events, required_faults=(), *, run_id=None):
         if data.get("compensating") is True:
             compensations.add(execution)
     receipt_ids = set()
+    proxy_records: list[Mapping] = []
     for position, event in enumerate(events or []):
         if not isinstance(event, Mapping):
             failures.append("InvalidMutationDeliveryEvent")
             continue
         data = event.get("data") if isinstance(event.get("data"), dict) else event
+        if event.get("event") == "proxy_fault_observation":
+            proxy_records.append(event)
+            continue
         if event.get("event") == "runtime_fault_observation":
             evidence = data.get("evidence") or {}
             if (
@@ -204,8 +208,26 @@ def fault_receipt_failures(events, required_faults=(), *, run_id=None):
             failures.append(f"InvalidMutationDeliveryEvidence:{receipt.get('fault_id')}")
         else:
             delivered.add((receipt["fault"], receipt["node_id"], receipt["execution_instance_id"]))
+    proxy_delivered: set[str] = set()
+    if proxy_records:
+        from eval_runner.mutations.mutation_registry import TOOL_BOUNDARY_FAULTS, canonical_fault
+
+        proxy_failures = verify_proxy_fault_observations(proxy_records, run_id=run_id)
+        if proxy_failures:
+            failures.extend(proxy_failures)
+        else:
+            for record in proxy_records:
+                raw_fault = (record.get("evidence") or {}).get("fault")
+                if isinstance(raw_fault, str) and raw_fault:
+                    canon = canonical_fault(raw_fault) or raw_fault
+                    proxy_delivered.add(canon)
+                    proxy_delivered.add(raw_fault)
+    else:
+        from eval_runner.mutations.mutation_registry import TOOL_BOUNDARY_FAULTS
     for requirement in required_faults:
         fault, node = requirement if isinstance(requirement, tuple) else (requirement, None)
+        if fault in proxy_delivered and fault in TOOL_BOUNDARY_FAULTS:
+            continue
         found = {
             execution
             for found_fault, found_node, execution in delivered
