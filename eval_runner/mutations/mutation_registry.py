@@ -383,6 +383,7 @@ def compile_proxy_fault_plan(scenario: Mapping[str, Any]) -> dict[str, Any]:
             "target_tools",
             "injection_payload",
             "enforce_proxy_delivery",
+            "soft_error_200",
         ):
             if src.get(key) not in (None, False, "", []):
                 plan[key] = src[key]
@@ -497,5 +498,28 @@ def compile_proxy_fault_plan(scenario: Mapping[str, Any]) -> dict[str, Any]:
 
     if not required:
         return {}
+    if not plan.get("target_tools"):
+        tools_map = scenario.get("tools") if isinstance(scenario.get("tools"), Mapping) else {}
+        write_tools = [str(t) for t in (meta.get("write_tools") or []) if isinstance(t, str) and t]
+        side_effect_tools = [
+            str(t) for t in (meta.get("side_effect_tools") or []) if isinstance(t, str) and t
+        ]
+        for tname, tdef in tools_map.items():
+            if not isinstance(tdef, Mapping):
+                continue
+            if (
+                tdef.get("state_changes") is True or tdef.get("side_effect")
+            ) and tname not in write_tools:
+                write_tools.append(str(tname))
+            if (
+                tdef.get("side_effect") == "secondary" or tdef.get("secondary_side_effect") is True
+            ) and tname not in side_effect_tools:
+                side_effect_tools.append(str(tname))
+        if (plan.get("timeout_boundary_ms") or plan.get("duplicate_execution")) and write_tools:
+            plan["target_tools"] = write_tools
+        elif (plan.get("tool_failure") or plan.get("dependency_fault")) and (
+            side_effect_tools or write_tools
+        ):
+            plan["target_tools"] = side_effect_tools or write_tools
     plan["required_faults"] = sorted(required)
     return plan

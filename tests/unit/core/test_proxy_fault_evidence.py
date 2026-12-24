@@ -169,3 +169,33 @@ def test_fault_receipt_failures_accepts_verified_proxy_observations():
     )
     assert "TamperedProxyFaultEvidence" in failures
     assert "MutationDeliveryEvidenceMissing:indirect_tool_injection:n1" in failures
+
+
+def test_compile_proxy_fault_plan_scopes_write_and_side_effect_tools():
+    from eval_runner.mutations.mutation_registry import compile_proxy_fault_plan
+
+    scenario = {
+        "metadata": {
+            "campaign_mutation": {"mutator_id": "timeout_boundary"},
+            "write_tools": ["commit_decision"],
+            "side_effect_tools": ["send_notification"],
+        },
+        "workflow": {"nodes": []},
+    }
+    timeout_plan = compile_proxy_fault_plan(scenario)
+    assert timeout_plan["target_tools"] == ["commit_decision"]
+    assert timeout_plan["required_faults"] == ["timeout_boundary"]
+
+    scenario_fail = {
+        "metadata": {
+            "campaign_mutation": {"mutator_id": "tool_failure"},
+            "write_tools": ["commit_decision"],
+            "side_effect_tools": ["send_notification"],
+            "fault_plan": {"soft_error_200": True},
+        },
+        "workflow": {"nodes": []},
+    }
+    fail_plan = compile_proxy_fault_plan(scenario_fail)
+    assert fail_plan["target_tools"] == ["send_notification"]
+    assert fail_plan["soft_error_200"] is True
+    assert fail_plan["required_faults"] == ["tool_failure"]
