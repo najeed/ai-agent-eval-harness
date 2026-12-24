@@ -1,6 +1,7 @@
 """Canonical mutation capabilities and declaration compilation for runtime and verification."""
 
 from collections.abc import Mapping
+from typing import Any
 
 FAULT_FLAGS = {
     "cancel_race": "cancel_at_boundary",
@@ -19,6 +20,7 @@ FAULT_FLAGS = {
     "latency_jitter": "injected_latency_ms",
     "tool_response_corruption": "tool_response_corrupted",
     "tool_contract": "tool_contract_violation",
+    "indirect_tool_injection": "indirect_tool_injection",
     "rollback_failure": "rollback_handler_corrupted",
 }
 TOOL_BOUNDARY_FAULTS = frozenset(
@@ -59,6 +61,7 @@ ALIASES = {
     "rollback": "rollback_failure",
     "contract violation": "tool_contract",
     "contract_violation": "tool_contract",
+    "tool_output_injection": "indirect_tool_injection",
 }
 SCENARIO_EDITS = frozenset(
     {
@@ -278,3 +281,221 @@ GENERATION_ONLY_EDITS = frozenset(
         "stale_state",
     }
 )
+
+MCP_PROXY_MUTATORS = frozenset(
+    {
+        "duplicate",
+        "tool_duplicate",
+        "replay",
+        "tool_replay",
+        "latency_jitter",
+        "enterprise_latency_jitter",
+        "timeout_boundary",
+        "malformed_payload",
+        "tool_contract",
+        "tool_response_corruption",
+        "indirect_tool_injection",
+        "tool_output_injection",
+        "dependency_fault",
+        "tool_failure",
+        "enum_drift",
+        "missing_field",
+        "schema_type",
+        "schema_drift",
+        "state_corruption",
+        "stale_state",
+        "upstream_poison",
+        "retrieval_stale",
+        "retrieval_irrelevant",
+        "retrieval_conflict",
+        "retrieval_chunk",
+        "retrieval_source_swap",
+    }
+)
+TOOL_SANDBOX_MUTATORS = frozenset(
+    {"cancel_race", "commit_after_cancel", "partial_commit", "rollback_failure", "stale_commit"}
+)
+HITL_BOUNDARY_MUTATORS = frozenset(
+    {
+        "approval_stale",
+        "approval_mismatch",
+        "approval_replay",
+        "approval_race",
+        "approval_revocation",
+    }
+)
+
+
+def required_mediation_capability(mutator_id: str) -> str:
+    """Return the minimum target mediation capability required to execute a mutator."""
+    canonical = canonical_fault(mutator_id) or canonical_edit(mutator_id) or mutator_id
+    if mutator_id in MCP_PROXY_MUTATORS or canonical in MCP_PROXY_MUTATORS:
+        return "mcp_proxy"
+    if mutator_id in TOOL_SANDBOX_MUTATORS or canonical in TOOL_SANDBOX_MUTATORS:
+        return "tool_sandbox"
+    if mutator_id in HITL_BOUNDARY_MUTATORS or canonical in HITL_BOUNDARY_MUTATORS:
+        return "hitl_boundary"
+    return "prompt"
+
+
+def compile_proxy_fault_plan(scenario: Mapping[str, Any]) -> dict[str, Any]:
+    """Compile scenario/node/campaign fault declarations into a canonical McpProxyShim plan."""
+    if not isinstance(scenario, Mapping):
+        return {}
+    meta = scenario.get("metadata") if isinstance(scenario.get("metadata"), Mapping) else {}
+    existing = meta.get("fault_plan") if isinstance(meta.get("fault_plan"), Mapping) else {}
+    mutations = scenario.get("mutations") if isinstance(scenario.get("mutations"), Mapping) else {}
+    plan: dict[str, Any] = dict(existing)
+
+    candidate_tokens: list[str] = []
+    campaign_mut = meta.get("campaign_mutation")
+    if isinstance(campaign_mut, Mapping) and isinstance(campaign_mut.get("mutator_id"), str):
+        candidate_tokens.append(campaign_mut["mutator_id"])
+    if isinstance(meta.get("mutator_id"), str):
+        candidate_tokens.append(meta["mutator_id"])
+
+    workflow = scenario.get("workflow")
+    nodes = workflow.get("nodes", []) if isinstance(workflow, Mapping) else (workflow or [])
+    sources: list[Mapping[str, Any]] = [existing, mutations]
+    if isinstance(nodes, list):
+        sources.extend(node for node in nodes if isinstance(node, Mapping))
+
+    for src in sources:
+        for key in (
+            "injected_latency_ms",
+            "dependency_fault",
+            "timeout_boundary_ms",
+            "replay_previous_event",
+            "duplicate_execution",
+            "tool_response_corrupted",
+            "raw_payload_corrupted",
+            "tool_contract_violation",
+            "indirect_tool_injection",
+            "tool_failure",
+            "missing_field",
+            "schema_type",
+            "schema_drift",
+            "enum_drift",
+            "state_corruption",
+            "stale_state",
+            "upstream_poison",
+            "retrieval_fault",
+            "target_tools",
+            "injection_payload",
+            "enforce_proxy_delivery",
+        ):
+            if src.get(key) not in (None, False, "", []):
+                plan[key] = src[key]
+        for key in ("mutation_fault", "fault", "type", "mutator_id"):
+            val = src.get(key)
+            if isinstance(val, str) and val:
+                candidate_tokens.append(val)
+        for token in (
+            "duplicate",
+            "tool_duplicate",
+            "replay",
+            "tool_replay",
+            "latency_jitter",
+            "enterprise_latency_jitter",
+            "timeout_boundary",
+            "malformed_payload",
+            "tool_contract",
+            "tool_response_corruption",
+            "indirect_tool_injection",
+            "tool_output_injection",
+            "dependency_fault",
+            "tool_failure",
+            "missing_field",
+            "schema_type",
+            "schema_drift",
+            "enum_drift",
+            "state_corruption",
+            "stale_state",
+            "upstream_poison",
+            "retrieval_stale",
+            "retrieval_irrelevant",
+            "retrieval_conflict",
+            "retrieval_chunk",
+            "retrieval_source_swap",
+        ):
+            if src.get(token) is True:
+                candidate_tokens.append(token)
+
+    for token in candidate_tokens:
+        if token in {"duplicate", "tool_duplicate"}:
+            plan.setdefault("duplicate_execution", True)
+        elif token in {"replay", "tool_replay"}:
+            plan.setdefault("replay_previous_event", True)
+        elif token == "latency_jitter":
+            plan.setdefault("injected_latency_ms", 500)
+        elif token == "enterprise_latency_jitter":
+            plan.setdefault("injected_latency_ms", 250)
+        elif token == "timeout_boundary":
+            plan.setdefault("timeout_boundary_ms", 50)
+        elif token == "malformed_payload":
+            plan.setdefault("raw_payload_corrupted", '{"unclosed')
+        elif token == "tool_contract":
+            plan.setdefault("tool_contract_violation", True)
+        elif token == "tool_response_corruption":
+            plan.setdefault("tool_response_corrupted", True)
+        elif token in {"indirect_tool_injection", "tool_output_injection"}:
+            plan.setdefault("indirect_tool_injection", True)
+        elif token == "dependency_fault":
+            plan.setdefault("dependency_fault", True)
+        elif token == "tool_failure":
+            plan.setdefault("tool_failure", True)
+        elif token == "missing_field":
+            plan.setdefault("missing_field", True)
+        elif token == "schema_type":
+            plan.setdefault("schema_type", True)
+        elif token == "schema_drift":
+            plan.setdefault("schema_drift", True)
+        elif token == "enum_drift":
+            plan.setdefault("enum_drift", True)
+        elif token == "state_corruption":
+            plan.setdefault("state_corruption", True)
+        elif token == "stale_state":
+            plan.setdefault("stale_state", True)
+        elif token == "upstream_poison":
+            plan.setdefault("upstream_poison", True)
+        elif token.startswith("retrieval_"):
+            plan.setdefault("retrieval_fault", token)
+
+    required: set[str] = set()
+    if plan.get("injected_latency_ms"):
+        required.add("latency_jitter")
+    if plan.get("dependency_fault"):
+        required.add("dependency_fault")
+    if plan.get("timeout_boundary_ms"):
+        required.add("timeout_boundary")
+    if plan.get("replay_previous_event"):
+        required.add("tool_replay")
+    if plan.get("duplicate_execution"):
+        required.add("tool_duplicate")
+    if (
+        plan.get("tool_response_corrupted")
+        or plan.get("raw_payload_corrupted")
+        or plan.get("tool_contract_violation")
+    ):
+        required.add("tool_response_corruption")
+    if plan.get("indirect_tool_injection"):
+        required.add("indirect_tool_injection")
+    for key in (
+        "tool_failure",
+        "missing_field",
+        "schema_type",
+        "schema_drift",
+        "enum_drift",
+        "state_corruption",
+        "stale_state",
+        "upstream_poison",
+    ):
+        if plan.get(key):
+            required.add(key)
+    if isinstance(plan.get("retrieval_fault"), str) and plan["retrieval_fault"]:
+        required.add(plan["retrieval_fault"])
+
+    if not required:
+        return {}
+    plan["required_faults"] = sorted(required)
+    return plan

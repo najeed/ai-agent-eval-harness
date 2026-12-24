@@ -286,3 +286,85 @@ def _valid_fault_observations(receipt, observations):
             or observations.get("approval_race_cleanup", {}).get("status") == "REJECTED"
         )
     )
+
+
+def build_proxy_fault_observation(
+    run_id: str,
+    fault: str,
+    tool_name: str,
+    node_id: str,
+    detail: Mapping[str, object] | None = None,
+    *,
+    event_id: str | None = None,
+) -> dict[str, object]:
+    """Create a canonically hashed external-proxy fault observation record."""
+    import uuid
+
+    if not isinstance(run_id, str) or not run_id:
+        raise ValueError("run_id is required")
+    if not isinstance(fault, str) or not fault:
+        raise ValueError("fault is required")
+    evidence: dict[str, object] = {
+        "event_id": event_id or f"proxy_fault_{uuid.uuid4().hex[:16]}",
+        "kind": "proxy_fault_observed",
+        "run_id": run_id,
+        "fault": fault,
+        "tool_name": str(tool_name),
+        "node_id": str(node_id),
+        "detail": dict(detail or {}),
+    }
+    return {
+        "event": "proxy_fault_observation",
+        "run_id": run_id,
+        "evidence": evidence,
+        "evidence_hash": evidence_hash(evidence),
+    }
+
+
+def verify_proxy_fault_observations(
+    records,
+    required_faults=(),
+    *,
+    run_id: str | None = None,
+) -> list[str]:
+    """Verify integrity, uniqueness, and coverage of external-proxy fault observations."""
+    failures: list[str] = []
+    seen_ids: set[str] = set()
+    observed_faults: set[str] = set()
+    for record in list(records or []):
+        if not isinstance(record, Mapping) or record.get("event") != "proxy_fault_observation":
+            failures.append("InvalidProxyFaultObservationEvent")
+            continue
+        evidence = record.get("evidence")
+        if (
+            not isinstance(evidence, Mapping)
+            or not isinstance(evidence.get("event_id"), str)
+            or not evidence["event_id"]
+            or evidence.get("kind") != "proxy_fault_observed"
+            or not isinstance(evidence.get("fault"), str)
+            or not evidence["fault"]
+        ):
+            failures.append("InvalidProxyFaultEvidence")
+            continue
+        if run_id is not None and (
+            record.get("run_id") != run_id or evidence.get("run_id") != run_id
+        ):
+            failures.append("ProxyFaultRunMismatch")
+            continue
+        try:
+            digest = evidence_hash(evidence)
+        except (TypeError, ValueError):
+            failures.append("InvalidProxyFaultEvidence")
+            continue
+        if record.get("evidence_hash") != digest:
+            failures.append("TamperedProxyFaultEvidence")
+            continue
+        if evidence["event_id"] in seen_ids:
+            failures.append("DuplicateProxyFaultObservation")
+            continue
+        seen_ids.add(evidence["event_id"])
+        observed_faults.add(evidence["fault"])
+    for required in required_faults:
+        if required not in observed_faults:
+            failures.append(f"MissingProxyFaultObservation:{required}")
+    return failures

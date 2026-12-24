@@ -2910,6 +2910,16 @@
       "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
       "test_name": "test_all_core_aliases_have_explicit_capabilities"
     },
+    "eval_runner/mutations/mutation_registry.py::canonical_edit::121::not->": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_all_core_aliases_have_explicit_capabilities",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_all_core_aliases_have_explicit_capabilities"
+    },
+    "eval_runner/mutations/mutation_registry.py::canonical_edit::123::in->not in": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_all_core_aliases_have_explicit_capabilities",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_all_core_aliases_have_explicit_capabilities"
+    },
     "eval_runner/mutations/mutation_registry.py::canonical_fault::118::not->": {
       "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_all_core_aliases_have_explicit_capabilities",
       "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
@@ -2926,6 +2936,16 @@
       "test_name": "test_all_core_aliases_have_explicit_capabilities"
     },
     "eval_runner/mutations/mutation_registry.py::canonical_fault::126::in->not in": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_all_core_aliases_have_explicit_capabilities",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_all_core_aliases_have_explicit_capabilities"
+    },
+    "eval_runner/mutations/mutation_registry.py::canonical_fault::127::not->": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_all_core_aliases_have_explicit_capabilities",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_all_core_aliases_have_explicit_capabilities"
+    },
+    "eval_runner/mutations/mutation_registry.py::canonical_fault::129::in->not in": {
       "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_all_core_aliases_have_explicit_capabilities",
       "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
       "test_name": "test_all_core_aliases_have_explicit_capabilities"
@@ -2960,7 +2980,42 @@
       "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
       "test_name": "test_mutation_compiler_rejects_incompatible_boundaries_and_preserves_targets"
     },
+    "eval_runner/mutations/mutation_registry.py::compile_fault_plan::205::all->any": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_mutation_compiler_rejects_incompatible_boundaries_and_preserves_targets",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_mutation_compiler_rejects_incompatible_boundaries_and_preserves_targets"
+    },
+    "eval_runner/mutations/mutation_registry.py::compile_fault_plan::205::and->or": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_mutation_compiler_rejects_incompatible_boundaries_and_preserves_targets",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_mutation_compiler_rejects_incompatible_boundaries_and_preserves_targets"
+    },
+    "eval_runner/mutations/mutation_registry.py::compile_fault_plan::205::in->not in": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_mutation_compiler_rejects_incompatible_boundaries_and_preserves_targets",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_mutation_compiler_rejects_incompatible_boundaries_and_preserves_targets"
+    },
+    "eval_runner/mutations/mutation_registry.py::compile_fault_plan::206::and->or": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_mutation_compiler_rejects_incompatible_boundaries_and_preserves_targets",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_mutation_compiler_rejects_incompatible_boundaries_and_preserves_targets"
+    },
+    "eval_runner/mutations/mutation_registry.py::compile_fault_plan::206::any->all": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_mutation_compiler_rejects_incompatible_boundaries_and_preserves_targets",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_mutation_compiler_rejects_incompatible_boundaries_and_preserves_targets"
+    },
+    "eval_runner/mutations/mutation_registry.py::compile_fault_plan::206::not->": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_mutation_compiler_rejects_incompatible_boundaries_and_preserves_targets",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_mutation_compiler_rejects_incompatible_boundaries_and_preserves_targets"
+    },
     "eval_runner/mutations/mutation_registry.py::compile_fault_plan::210::or->and": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_mutation_compiler_rejects_incompatible_boundaries_and_preserves_targets",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_mutation_compiler_rejects_incompatible_boundaries_and_preserves_targets"
+    },
+    "eval_runner/mutations/mutation_registry.py::compile_fault_plan::213::or->and": {
       "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_mutation_compiler_rejects_incompatible_boundaries_and_preserves_targets",
       "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
       "test_name": "test_mutation_compiler_rejects_incompatible_boundaries_and_preserves_targets"
@@ -2976,6 +3031,21 @@
       "test_name": "test_mutation_compiler_rejects_incompatible_boundaries_and_preserves_targets"
     },
     "eval_runner/mutations/mutation_registry.py::compile_fault_plan::224::not->": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_mutation_compiler_rejects_incompatible_boundaries_and_preserves_targets",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_mutation_compiler_rejects_incompatible_boundaries_and_preserves_targets"
+    },
+    "eval_runner/mutations/mutation_registry.py::compile_fault_plan::227::and->or": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_mutation_compiler_rejects_incompatible_boundaries_and_preserves_targets",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_mutation_compiler_rejects_incompatible_boundaries_and_preserves_targets"
+    },
+    "eval_runner/mutations/mutation_registry.py::compile_fault_plan::227::any->all": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_mutation_compiler_rejects_incompatible_boundaries_and_preserves_targets",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_mutation_compiler_rejects_incompatible_boundaries_and_preserves_targets"
+    },
+    "eval_runner/mutations/mutation_registry.py::compile_fault_plan::227::not->": {
       "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_mutation_compiler_rejects_incompatible_boundaries_and_preserves_targets",
       "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
       "test_name": "test_mutation_compiler_rejects_incompatible_boundaries_and_preserves_targets"
@@ -3030,7 +3100,22 @@
       "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
       "test_name": "test_targeted_rollback_fault_does_not_require_injection_into_other_compensations"
     },
+    "eval_runner/mutations/mutation_registry.py::required_deliveries::237::and->or": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_mutation_compiler_rejects_incompatible_boundaries_and_preserves_targets",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_mutation_compiler_rejects_incompatible_boundaries_and_preserves_targets"
+    },
+    "eval_runner/mutations/mutation_registry.py::required_deliveries::237::in->not in": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_targeted_rollback_fault_does_not_require_injection_into_other_compensations",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_targeted_rollback_fault_does_not_require_injection_into_other_compensations"
+    },
     "eval_runner/mutations/mutation_registry.py::required_deliveries::240::and->or": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_all_core_aliases_have_explicit_capabilities",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_all_core_aliases_have_explicit_capabilities"
+    },
+    "eval_runner/mutations/mutation_registry.py::required_deliveries::243::and->or": {
       "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_all_core_aliases_have_explicit_capabilities",
       "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
       "test_name": "test_all_core_aliases_have_explicit_capabilities"
@@ -3046,6 +3131,21 @@
       "test_name": "test_unknown_extension_fault_cannot_drop_its_evidence_requirement"
     },
     "eval_runner/mutations/mutation_registry.py::required_deliveries::244::or->and": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_unknown_extension_fault_cannot_drop_its_evidence_requirement[False]",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_unknown_extension_fault_cannot_drop_its_evidence_requirement"
+    },
+    "eval_runner/mutations/mutation_registry.py::required_deliveries::247::any->all": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_unknown_extension_fault_cannot_drop_its_evidence_requirement[False]",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_unknown_extension_fault_cannot_drop_its_evidence_requirement"
+    },
+    "eval_runner/mutations/mutation_registry.py::required_deliveries::247::not->": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_unknown_extension_fault_cannot_drop_its_evidence_requirement[False]",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_unknown_extension_fault_cannot_drop_its_evidence_requirement"
+    },
+    "eval_runner/mutations/mutation_registry.py::required_deliveries::247::or->and": {
       "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_unknown_extension_fault_cannot_drop_its_evidence_requirement[False]",
       "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
       "test_name": "test_unknown_extension_fault_cannot_drop_its_evidence_requirement"
@@ -3066,6 +3166,11 @@
       "test_name": "test_mutation_compiler_rejects_incompatible_boundaries_and_preserves_targets"
     },
     "eval_runner/mutations/mutation_registry.py::runtime_plan::173::not in->in": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_no_timeout_or_parse_failure_does_not_claim_fault_delivery[flags1-malformed_payload]",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_no_timeout_or_parse_failure_does_not_claim_fault_delivery"
+    },
+    "eval_runner/mutations/mutation_registry.py::runtime_plan::176::not in->in": {
       "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_no_timeout_or_parse_failure_does_not_claim_fault_delivery[flags1-malformed_payload]",
       "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
       "test_name": "test_no_timeout_or_parse_failure_does_not_claim_fault_delivery"
@@ -3110,10 +3215,30 @@
       "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
       "test_name": "test_mutation_compiler_rejects_incompatible_boundaries_and_preserves_targets"
     },
+    "eval_runner/mutations/mutation_registry.py::selected_faults::148::and->or": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_runtime_and_certification_compile_the_same_approval_fault[declaration0]",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_runtime_and_certification_compile_the_same_approval_fault"
+    },
+    "eval_runner/mutations/mutation_registry.py::selected_faults::148::in->not in": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_runtime_and_certification_compile_the_same_approval_fault[declaration0]",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_runtime_and_certification_compile_the_same_approval_fault"
+    },
+    "eval_runner/mutations/mutation_registry.py::selected_faults::149::or->and": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_empty_malformed_payload_requires_a_bound_delivery_receipt[False]",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_empty_malformed_payload_requires_a_bound_delivery_receipt"
+    },
     "eval_runner/mutations/mutation_registry.py::selected_faults::150::and->or": {
       "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_runtime_and_certification_compile_the_same_approval_fault[declaration0]",
       "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
       "test_name": "test_runtime_and_certification_compile_the_same_approval_fault"
+    },
+    "eval_runner/mutations/mutation_registry.py::selected_faults::150::or->and": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_mutation_compiler_rejects_incompatible_boundaries_and_preserves_targets",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_mutation_compiler_rejects_incompatible_boundaries_and_preserves_targets"
     },
     "eval_runner/mutations/mutation_registry.py::selected_faults::151::and->or": {
       "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_runtime_and_certification_compile_the_same_approval_fault[declaration0]",
@@ -3136,6 +3261,21 @@
       "test_name": "test_runtime_and_certification_compile_the_same_approval_fault"
     },
     "eval_runner/mutations/mutation_registry.py::selected_faults::158::and->or": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_runtime_and_certification_compile_the_same_approval_fault[declaration0]",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_runtime_and_certification_compile_the_same_approval_fault"
+    },
+    "eval_runner/mutations/mutation_registry.py::selected_faults::159::and->or": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_runtime_and_certification_compile_the_same_approval_fault[declaration0]",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_runtime_and_certification_compile_the_same_approval_fault"
+    },
+    "eval_runner/mutations/mutation_registry.py::selected_faults::160::and->or": {
+      "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_runtime_and_certification_compile_the_same_approval_fault[declaration0]",
+      "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
+      "test_name": "test_runtime_and_certification_compile_the_same_approval_fault"
+    },
+    "eval_runner/mutations/mutation_registry.py::selected_faults::161::and->or": {
       "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_runtime_and_certification_compile_the_same_approval_fault[declaration0]",
       "test_file": "tests/unit/core/test_runtime_mutation_plugin.py",
       "test_name": "test_runtime_and_certification_compile_the_same_approval_fault"
@@ -6646,7 +6786,7 @@
       "test_name": "test_policy_evidence_target_is_a_nonempty_string_before_dispatch"
     },
     "eval_runner/session_components/state_parity.py::_resolve_target::454::not->": {
-      "nodeid": "tests/unit/core/test_ci_mutation_boundary_contracts.py::test_policy_evidence_target_is_a_nonempty_string_before_dispatch[42]",
+      "nodeid": "tests/unit/core/test_ci_mutation_boundary_contracts.py::test_policy_evidence_target_is_a_nonempty_string_before_dispatch[]",
       "test_file": "tests/unit/core/test_ci_mutation_boundary_contracts.py",
       "test_name": "test_policy_evidence_target_is_a_nonempty_string_before_dispatch"
     },
@@ -7106,7 +7246,7 @@
       "test_name": "test_policy_denial_without_detailed_violations_still_blocks_the_write"
     },
     "eval_runner/tool_sandbox.py::_execute_core::531::in->not in": {
-      "nodeid": "tests/unit/core/test_sandbox_policy_commit_contract.py::test_policy_denial_without_detailed_violations_still_blocks_the_write[violations2]",
+      "nodeid": "tests/unit/core/test_sandbox_policy_commit_contract.py::test_policy_denial_without_detailed_violations_still_blocks_the_write[violations1]",
       "test_file": "tests/unit/core/test_sandbox_policy_commit_contract.py",
       "test_name": "test_policy_denial_without_detailed_violations_still_blocks_the_write"
     },
@@ -8891,9 +9031,9 @@
       "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
     },
     "eval_runner/verifier.py::verify_certification_artifact::4096::and->or": {
-      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
-      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
-      "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_coverage_booster",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_certification_artifact_coverage_booster"
     },
     "eval_runner/verifier.py::verify_certification_artifact::4096::not->": {
       "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
@@ -9111,7 +9251,7 @@
       "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
     },
     "eval_runner/verifier.py::verify_package::3019::and->or": {
-      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package-altered-False]",
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package-matching-True]",
       "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
       "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
     },
@@ -9816,7 +9956,7 @@
       "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
     },
     "eval_runner/verifier.py::verify_package_artifacts::2313::and->or": {
-      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-altered-False]",
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
       "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
       "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
     },
@@ -12029,7 +12169,7 @@
       "test_name": "test_certificate_integrity_accepts_declared_scenario_hash_locations"
     }
   },
-  "total_mutants": 2276,
+  "total_mutants": 2304,
   "total_scopes": 129,
   "version": 1
 }

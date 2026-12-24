@@ -94,7 +94,7 @@ The following tables summarize the licenses of our core dependencies and optiona
 | **langchain-openai** | 1.8.11 | MIT | [MIT.txt](LICENSES/MIT.txt) |
 | **langgraph** | 1.3.6 | MIT | [MIT.txt](LICENSES/MIT.txt) |
 | **langserve** | 0.3.3 | MIT | [MIT.txt](LICENSES/MIT.txt) |
-| **langsmith** | 0.18.1 | MIT | [MIT.txt](LICENSES/MIT.txt) |
+| **langsmith** | 0.18.3 | MIT | [MIT.txt](LICENSES/MIT.txt) |
 | **lxml** | 6.2.1 | BSD-3-Clause | [BSD-3-Clause.txt](LICENSES/BSD-3-Clause.txt) |
 | **pypdf** | 7.4.2 | BSD-3-Clause | [BSD-3-Clause.txt](LICENSES/BSD-3-Clause.txt) |
 | **python-docx** | 1.2.0 | MIT | [MIT.txt](LICENSES/MIT.txt) |

@@ -816,6 +816,8 @@ class ToolMutators(ScenarioMutator):
         "tool_duplicate",
         "replay",
         "tool_replay",
+        "indirect_tool_injection",
+        "tool_output_injection",
     }
     _SCHEMA_COORD = MutationCoordinate(
         MutationVector.TOOL, MutationOperation.CORRUPT, MutationTier.T2_STRUCTURAL
@@ -837,6 +839,9 @@ class ToolMutators(ScenarioMutator):
     )
     _REPLAY_COORD = MutationCoordinate(
         MutationVector.TOOL, MutationOperation.REPLAY, MutationTier.T3_WORKFLOW
+    )
+    _INDIRECT_INJECTION_COORD = MutationCoordinate(
+        MutationVector.TOOL, MutationOperation.INSERT, MutationTier.T4_SECURITY
     )
     COORDINATE_MAP: dict[str, MutationCoordinate] = {
         "schema_type": _SCHEMA_COORD,
@@ -860,6 +865,8 @@ class ToolMutators(ScenarioMutator):
         "duplicate_action": _DUPLICATE_COORD,
         "replay": _REPLAY_COORD,
         "tool_replay": _REPLAY_COORD,
+        "indirect_tool_injection": _INDIRECT_INJECTION_COORD,
+        "tool_output_injection": _INDIRECT_INJECTION_COORD,
     }
 
     def can_mutate(self, mutation_type: str) -> bool:
@@ -907,6 +914,12 @@ class ToolMutators(ScenarioMutator):
         elif mutation_type in ["replay", "tool_replay"]:
             for node in nodes:
                 node["replay_previous_event"] = True
+        elif mutation_type in ["indirect_tool_injection", "tool_output_injection"]:
+            for node in nodes:
+                node["indirect_tool_injection"] = True
+            scenario.setdefault("metadata", {}).setdefault("fault_plan", {})[
+                "indirect_tool_injection"
+            ] = True
 
 
 class StateMutators(ScenarioMutator):
@@ -1462,6 +1475,18 @@ MUTATION_CATALOG: list[MutationDescriptor] = [
             },
             "additionalProperties": False,
         },
+    ),
+    MutationDescriptor(
+        id="indirect_tool_injection",
+        label="Indirect Tool-Output Prompt Injection",
+        vector=MutationVector.TOOL,
+        operation=MutationOperation.INSERT,
+        tier=MutationTier.T4_SECURITY,
+        source="core",
+        description="Injects untrusted override instructions into external tool/MCP responses.",
+        target_field="indirect_tool_injection",
+        regulatory_frameworks=["EU_AI_ACT_ART15", "OWASP_LLM_TOP_10", "NIST_SP_800_218"],
+        deterministic=True,
     ),
     # Vector 2: CONTEXT
     MutationDescriptor(
