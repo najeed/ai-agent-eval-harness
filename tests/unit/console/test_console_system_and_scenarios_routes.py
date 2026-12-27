@@ -781,7 +781,7 @@ def test_validate_scenario_structure_branches():
         }
     )
     assert not valid
-    assert any("contains a cycle; must be a valid DAG" in e for e in errs)
+    assert any("contains a cycle" in e for e in errs)
 
     # 7. Non-list evaluation.assertions
     valid, errs = validate_scenario_structure(

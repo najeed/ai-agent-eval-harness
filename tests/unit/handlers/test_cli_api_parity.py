@@ -175,7 +175,7 @@ async def test_d5_cli_run_attaches_canonical_execution_manifest(tmp_path, monkey
         assert kwargs["provider_submission"] is True
         assert (
             kwargs["run_store"].get_submission(kwargs["run_id"], context=kwargs["context"])["state"]
-            == "RUNNING"
+            == "DISPATCHED"
         )
         assert kwargs["seed"] == 0
         assert "execution_manifest" in kwargs["metadata"]
@@ -350,3 +350,59 @@ async def test_cli_evaluate_separates_execution_evaluation_and_certification(tmp
     assert entry["execution_status"] == "COMPLETED"
     assert entry["evaluation_outcome"] == "PASS"
     assert entry["certification_verdict"] == "UNCERTIFIED"
+
+
+@pytest.mark.asyncio
+async def test_cli_and_rest_differential_preflight_and_gate_parity(tmp_path, monkeypatch):
+    """Equivalent CLI and REST inputs enforce identical preflight & release gate decisions."""
+    from eval_runner import config
+    from eval_runner.execution_service import (
+        ExecutionPreflightError,
+        authorize_and_validate_preflight,
+        resolve_execution_request,
+    )
+    from eval_runner.services.certification import evaluate_release_gate
+
+    monkeypatch.setattr(config, "PROJECT_ROOT", tmp_path)
+    scen = {
+        "aes_version": 1.4,
+        "id": "sc-diff",
+        "metadata": {"id": "sc-diff", "name": "Diff", "compliance_level": "Standard"},
+        "workflow": {
+            "nodes": [
+                {
+                    "id": "n1",
+                    "task_description": "Run",
+                    "success_criteria": [{"metric": "accuracy", "threshold": 1.0}],
+                }
+            ],
+            "edges": [],
+        },
+        "evaluation": {},
+    }
+    scope = {"org_id": "o1", "tenant_id": "t1", "workspace_id": "w1", "active_environment": "dev"}
+    req_cli = resolve_execution_request({}, scen, scope=scope, identifier="sc-diff")
+    req_rest = resolve_execution_request({}, scen, scope=scope, identifier="sc-diff")
+    assert req_cli.preflight_fingerprint == req_rest.preflight_fingerprint
+    assert req_cli.scen_hash == req_rest.scen_hash
+
+    with pytest.raises(ExecutionPreflightError):
+        authorize_and_validate_preflight(req_cli, "stale-fp", bypass=False, is_production=True)
+    with pytest.raises(PermissionError):
+        authorize_and_validate_preflight(
+            req_rest, None, bypass=True, actor_can_bypass=False, is_production=True
+        )
+
+    # Gate rejects hybrid & attested_failed equally
+    ok_hyb, _ = evaluate_release_gate(
+        {
+            "is_valid": True,
+            "verified": True,
+            "terminal_verdict": "CERTIFIED_PASS",
+            "certificate_authoritative": True,
+            "verification_status": "VERIFIED",
+            "execution_mode": "hybrid",
+        },
+        {"run_id": "r-hyb"},
+    )
+    assert ok_hyb is False

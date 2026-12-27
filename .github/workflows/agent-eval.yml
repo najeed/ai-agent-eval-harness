@@ -83,8 +83,8 @@ jobs:
 
       - name: Run Sample-Agent Scenario Evaluation
         run: |
-          agentv evaluate --path scenarios/healthcare_refill_complex.aes.json --attempts 3
-          agentv evaluate --path scenarios/golden/golden_runtime_1_4.json --attempts 3
+          agentv evaluate --path scenarios/healthcare_refill_complex.aes.json --attempts 3 --agent http://127.0.0.1:5001/execute_task
+          agentv evaluate --path scenarios/golden/golden_runtime_1_4.json --attempts 3 --agent http://127.0.0.1:5001/execute_task
 
       - name: Stop Sample Agent Server
         if: always() && env.AGENT_PID != ''

@@ -17,6 +17,7 @@ from typing import Any
 from jsonschema import ValidationError
 
 from . import config
+from .execution_ir import EdgeType, PlanValidationError, normalize_edge_type, workflow_cycle_errors
 from .trace_utils import load_events
 from .utils import normalize_uri
 
@@ -193,7 +194,7 @@ def validate_scenario_structure(
 ) -> tuple[bool, list[str]]:
     """
     Canonical AES 1.4 schema and semantic invariant validator shared by CLI and Console API.
-    Validates metadata, workflow node uniqueness, DAG acyclicity,
+    Validates metadata, workflow node uniqueness, bounded cycles,
     edge types/priorities, evaluation invariants, and optional/forced JSON Schema Draft-07.
     """
     if profile not in VALID_VALIDATION_PROFILES:
@@ -221,7 +222,7 @@ def validate_scenario_structure(
     if not isinstance(nodes, list) or not nodes:
         errors.append("Workflow must contain at least one task node in 'workflow.nodes'")
     elif nodes:
-        seen_node_ids: set[str] = set()
+        visitation_budgets: dict[str, Any] = {}
         for idx, node in enumerate(nodes):
             if not isinstance(node, dict):
                 errors.append(f"Node at index {idx} must be an object")
@@ -229,10 +230,10 @@ def validate_scenario_structure(
             nid = node.get("id")
             if not nid or not isinstance(nid, str):
                 errors.append(f"Node at index {idx} missing required string 'id'")
-            elif nid in seen_node_ids:
+            elif nid in visitation_budgets:
                 errors.append(f"Duplicate node id '{nid}' in workflow")
             else:
-                seen_node_ids.add(nid)
+                visitation_budgets[nid] = node.get("max_visitations")
 
             task_desc = (
                 node.get("task_description")
@@ -249,38 +250,24 @@ def validate_scenario_structure(
 
         edges = workflow.get("edges") or raw_data.get("edges") or []
         if isinstance(edges, list):
-            adj: dict[str, list[str]] = {nid: [] for nid in seen_node_ids}
-            valid_types = {
-                "sequential",
-                "condition",
-                "conditional",
-                "default",
-                "error",
-                "timeout",
-                "retry",
-                "compensation",
-                "parallel",
-                "join",
-            }
+            adj: dict[str, list[str]] = {nid: [] for nid in visitation_budgets}
             for e_idx, edge in enumerate(edges):
                 if not isinstance(edge, dict):
                     errors.append(f"Edge at index {e_idx} must be an object")
                     continue
                 src = edge.get("source") or edge.get("from")
                 tgt = edge.get("target") or edge.get("to")
-                if not isinstance(src, str) or src not in seen_node_ids:
+                if not isinstance(src, str) or src not in visitation_budgets:
                     errors.append(f"Edge {e_idx} references unknown source node '{src}'")
-                if not isinstance(tgt, str) or tgt not in seen_node_ids:
+                if not isinstance(tgt, str) or tgt not in visitation_budgets:
                     errors.append(f"Edge {e_idx} references unknown target node '{tgt}'")
 
-                edge_type = (
-                    edge.get("type") if edge.get("type") is not None else edge.get("edge_type")
-                )
-                if edge_type is not None and str(edge_type).lower() not in valid_types:
-                    errors.append(
-                        f"Edge {e_idx} has unknown type '{edge_type}' "
-                        f"(valid: {', '.join(sorted(valid_types))})"
-                    )
+                declared_type = edge.get("type") or edge.get("edge_type")
+                try:
+                    edge_type = normalize_edge_type(declared_type)
+                except PlanValidationError:
+                    errors.append(f"Edge {e_idx} has unknown type '{declared_type}'")
+                    continue
 
                 if "priority" in edge and edge["priority"] is not None:
                     p = edge["priority"]
@@ -296,26 +283,16 @@ def validate_scenario_structure(
                     if not is_numeric:
                         errors.append(f"Edge {e_idx} has non-numeric priority '{p}'")
 
-                if isinstance(src, str) and src in adj and isinstance(tgt, str) and tgt:
+                if (
+                    edge_type is not EdgeType.COMPENSATION
+                    and isinstance(src, str)
+                    and src in adj
+                    and isinstance(tgt, str)
+                    and tgt in adj
+                ):
                     adj[src].append(tgt)
 
-            visited: dict[str, int] = {}
-
-            def has_cycle(curr: str) -> bool:
-                visited[curr] = 0
-                for nxt in adj.get(curr, []):
-                    if nxt in visited:
-                        if visited[nxt] == 0:
-                            return True
-                    elif has_cycle(nxt):
-                        return True
-                visited[curr] = 1
-                return False
-
-            for n in seen_node_ids:
-                if n not in visited and has_cycle(n):
-                    errors.append("Workflow topology contains a cycle; must be a valid DAG")
-                    break
+            errors.extend(workflow_cycle_errors(adj, visitation_budgets))
 
     eval_block = raw_data.get("evaluation") or {}
     if eval_block and isinstance(eval_block, dict):

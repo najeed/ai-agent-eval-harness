@@ -697,8 +697,10 @@ class DefaultRunner(BaseRunner):
         )
         env_fp = f"sha3_256:{hashlib.sha3_256(env_raw.encode('utf-8')).hexdigest()}"
 
+        from agentv_runtime.execution_truth import execution_truth_eligible
+
         is_certification = bool(
-            execution_mode in ("live", "hybrid")
+            execution_truth_eligible(execution_mode, provisional=False)
             and execution_mode_declared
             and not (metadata or {}).get("provisional")
             and not scenario.get("provisional")

@@ -92,8 +92,12 @@ class RunSummaryService:
                 data.get("provisional") or metadata.get("provisional") or event.get("provisional")
             )
             break
+        from agentv_runtime.execution_truth import execution_truth_eligible
+
         mode_text = str(mode or "unknown")
-        return mode_text, bool(provisional or mode_text.lower() not in {"live", "hybrid"})
+        return mode_text, bool(
+            provisional or not execution_truth_eligible(mode_text, provisional=False)
+        )
 
     @classmethod
     def get_authoritative_verdict(

@@ -143,14 +143,7 @@
             "parallelism": 4
         }
     },
-    "enabled_shims": [
-        "api",
-        "database",
-        "knowledge_base",
-        "support_desk",
-        "stripe",
-        "terminal"
-    ],
+    "enabled_shims": [],
     "failure_policy": "compensate_then_fail",
     "tools": {
         "state_read": {

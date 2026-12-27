@@ -5,6 +5,8 @@ import json
 import logging
 import os
 import re
+import shlex
+import shutil
 import socket
 import urllib.error
 import urllib.parse
@@ -27,9 +29,9 @@ from eval_runner.console.scenario_store import (
 )
 from eval_runner.execution_service import (
     ExecutionPreflightError,
+    authorize_and_validate_preflight,
     resolve_execution_configs,
     resolve_execution_request,
-    validate_execution_preflight,
 )
 from eval_runner.loader import VALID_VALIDATION_PROFILES, validate_scenario_structure
 from eval_runner.mutations.mutation_registry import capability as mutation_capability
@@ -489,9 +491,12 @@ def check_execution_readiness():
         if proto_base in ("stdio", "in_process", "local"):
             agent_check.update(
                 {
-                    "status": "PASSED",
-                    "tier": "EXECUTABLE",
-                    "message": f"Agent protocol '{proto}' uses local in-process execution.",
+                    "status": "WARNING",
+                    "tier": "CONFIGURED",
+                    "message": (
+                        f"Agent protocol '{proto}' uses local execution "
+                        "and is unverified by a preflight probe."
+                    ),
                 }
             )
         else:
@@ -503,13 +508,37 @@ def check_execution_readiness():
                 }
             )
     elif proto_base in ("stdio", "in_process", "local"):
-        agent_check.update(
-            {
-                "status": "PASSED",
-                "tier": "EXECUTABLE",
-                "message": f"Agent protocol '{proto}' uses local in-process execution.",
-            }
-        )
+        if proto_base == "in_process":
+            agent_check.update(
+                {
+                    "status": "WARNING",
+                    "tier": "CONFIGURED",
+                    "message": (
+                        f"Agent protocol '{proto}' uses in-process execution "
+                        "and is unverified by a preflight probe."
+                    ),
+                }
+            )
+        else:
+            raw_ep = str(endpoint).strip()
+            parts = shlex.split(raw_ep, posix=os.name != "nt") if raw_ep else []
+            exe = parts[0] if parts else ""
+            if exe and (shutil.which(exe) or Path(exe).exists()):
+                agent_check.update(
+                    {
+                        "status": "PASSED",
+                        "tier": "EXECUTABLE",
+                        "message": f"Local/stdio executable '{exe}' resolved on host.",
+                    }
+                )
+            else:
+                agent_check.update(
+                    {
+                        "status": "FAILED",
+                        "tier": "CONFIGURED",
+                        "message": f"Configured local/stdio executable '{exe}' not found.",
+                    }
+                )
     elif proto_base in (
         "gemini",
         "google",
@@ -818,11 +847,21 @@ def check_execution_readiness():
     scenario_ok = any(
         c.get("name") == "Scenario Specification" and c.get("status") == "PASSED" for c in checks
     )
+    from agentv_runtime.contracts import (
+        CertificationEligibility,
+        ExecutionReadiness,
+        SigningReadiness,
+    )
+
     # Agent endpoint is executable if strictly PASSED, or if an unprobed
-    # custom protocol has an endpoint configured
+    # local/custom protocol is configured without probe failure
     agent_status = agent_check.get("status")
     agent_ok = (agent_status == "PASSED") or (
-        agent_status == "WARNING" and proto_base not in _http_probed_protocols and bool(endpoint)
+        agent_status == "WARNING"
+        and (
+            (proto_base not in _http_probed_protocols and bool(endpoint))
+            or proto_base in ("stdio", "in_process", "local")
+        )
     )
     sim_ok = any(
         c.get("name") == "Simulator Environment" and c.get("status") == "PASSED" for c in checks
@@ -844,39 +883,41 @@ def check_execution_readiness():
             == "VERIFIED"
         )
 
+    execution_readiness = (
+        ExecutionReadiness.READY_TO_EXECUTE if can_execute else ExecutionReadiness.BLOCKED
+    )
+    signing_mode = str(getattr(signing_state, "mode", "") or "").lower()
+    if has_trusted_signer:
+        signing_readiness = SigningReadiness.TRUSTED
+    elif signing_mode in ("unavailable", "failed", "disabled"):
+        signing_readiness = SigningReadiness.UNAVAILABLE
+    else:
+        signing_readiness = SigningReadiness.PROVISIONAL
+
+    if not (isinstance(run_id, str) and run_id):
+        certification_eligibility = CertificationEligibility.NOT_EVALUATED
+    elif post_run_evidence_complete and has_trusted_signer:
+        certification_eligibility = CertificationEligibility.CERTIFIABLE
+    else:
+        certification_eligibility = CertificationEligibility.INELIGIBLE
+
     if not can_execute:
         readiness_state = ReadinessState.BLOCKED
         ready = False
         is_executable = False
         is_verifiable = False
         overall_status = "FAILED"
-    elif has_trusted_signer and not has_warnings and post_run_evidence_complete:
+    elif certification_eligibility == CertificationEligibility.CERTIFIABLE and not has_warnings:
         readiness_state = ReadinessState.CERTIFIABLE
         ready = True
         is_executable = True
         is_verifiable = True
         overall_status = "CERTIFIABLE"
-    elif has_trusted_signer and not any(
-        c.get("name")
-        in (
-            "Scenario Specification",
-            "Agent Endpoint",
-            "Simulator Environment",
-            "Cryptographic Sealer",
-        )
-        and c.get("status") != "PASSED"
-        for c in checks
-    ):
-        readiness_state = ReadinessState.READY_TO_CERTIFY
-        ready = True
-        is_executable = True
-        is_verifiable = True
-        overall_status = "READY"
     else:
         readiness_state = ReadinessState.READY_TO_EXECUTE
         ready = True
         is_executable = True
-        is_verifiable = False
+        is_verifiable = bool(has_trusted_signer and post_run_evidence_complete)
         overall_status = "CONFIGURED" if has_warnings else "READY"
 
     signing_type = "ed25519" if signing_state.is_verifiable else "ephemeral"
@@ -896,6 +937,9 @@ def check_execution_readiness():
         "scenario_version": resolved_req.scenario_version,
         "scenario_hash": resolved_req.scen_hash,
         "readiness_state": readiness_state,
+        "execution_readiness": execution_readiness,
+        "signing_readiness": signing_readiness,
+        "certification_eligibility": certification_eligibility,
         "readiness_tier": overall_tier,
         "is_executable": is_executable,
         "is_verifiable": is_verifiable,
@@ -922,6 +966,9 @@ def check_execution_readiness():
             "ready": ready,
             "readiness_state": readiness_state,
             "state": readiness_state,
+            "execution_readiness": execution_readiness,
+            "signing_readiness": signing_readiness,
+            "certification_eligibility": certification_eligibility,
             "is_executable": is_executable,
             "is_verifiable": is_verifiable,
             "execution_mode": resolved_req.exec_mode,
@@ -1288,24 +1335,13 @@ def evaluate_scenario():
     )
 
     is_prod = config.is_production()
-
+    actor_can_bypass = False
     if force_launch and is_prod:
         from eval_runner.console.auth_manager import Permission, get_auth_provider
 
         provider = get_auth_provider()
         user = session.get("user")
-        if not user or not provider.has_permission(user, Permission.SYSTEM_CONFIG):
-            return (
-                jsonify(
-                    {
-                        "error": (
-                            "Forbidden: force_launch is prohibited in production without "
-                            "system administration privileges."
-                        )
-                    }
-                ),
-                403,
-            )
+        actor_can_bypass = bool(user and provider.has_permission(user, Permission.SYSTEM_CONFIG))
 
     try:
         resolved_req = resolve_execution_request(
@@ -1318,7 +1354,15 @@ def evaluate_scenario():
     except ValueError as exc:
         return jsonify({"error": str(exc), "message": str(exc)}), 400
     try:
-        validate_execution_preflight(resolved_req, provided_fingerprint, bypass=force_launch)
+        authorize_and_validate_preflight(
+            resolved_req,
+            provided_fingerprint,
+            bypass=force_launch,
+            actor_can_bypass=actor_can_bypass,
+            is_production=is_prod,
+        )
+    except PermissionError as exc:
+        return jsonify({"error": str(exc)}), 403
     except ExecutionPreflightError as exc:
         return jsonify(
             {

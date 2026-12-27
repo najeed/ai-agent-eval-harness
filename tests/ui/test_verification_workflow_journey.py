@@ -476,10 +476,9 @@ def test_verification_workflow_journey_playwright(journey_console_server):
                 )
             # notify and its branch are planned-only in this fixture.  Their
             # absence proves the Executed layer is not a dimmed scenario DAG.
-            page.get_by_test_id("rf__node-notify").wait_for(
-                state="hidden", timeout=JOURNEY_UI_TIMEOUT_MS
+            expect(page.get_by_test_id("rf__node-notify")).to_have_count(
+                0, timeout=JOURNEY_UI_TIMEOUT_MS
             )
-            assert not page.get_by_test_id("rf__node-notify").is_visible()
             expect(page.locator(".react-flow__edge")).to_have_count(
                 2, timeout=JOURNEY_UI_TIMEOUT_MS
             )
@@ -637,7 +636,7 @@ def test_live_pass_certificate_verification_journey(journey_console_server):
             f"http://127.0.0.1:{agent_port}/agent"
         )
         page.get_by_role("button", name="Run preflight").click()
-        page.get_by_test_id("preflight-verifiable-badge").wait_for(
+        page.get_by_test_id("preflight-trusted-signer-badge").wait_for(
             state="visible", timeout=JOURNEY_UI_TIMEOUT_MS
         )
         page.get_by_role("button", name="Launch evaluation").click()

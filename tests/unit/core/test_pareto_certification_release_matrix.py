@@ -815,6 +815,7 @@ def test_evidence_root_mismatch_fails_closed(matrix_env):
         evaluator_config_hash="sha3_256:0000000000000000000000000000000000000000000000000000000000000000",
         required_oracle_ids=[],
         evidence_root_hash="sha3_256:0000000000000000000000000000000000000000000000000000000000000000",
+        terminal_seq=len(events),
         outcome="pass",
         score=1.0,
     )

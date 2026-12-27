@@ -72,19 +72,46 @@ class ReadinessTier:
 
 class ReadinessState:
     """
-    Explicit execution readiness states:
+    Post-composition / post-run readiness states:
     BLOCKED -> not executable
     READY_TO_EXECUTE -> executable
-    READY_TO_CERTIFY -> executable + trusted signer + all required dependencies
-    CERTIFIABLE -> post-run evidence complete
+    CERTIFIABLE -> post-run evidence authoritatively verified
     """
 
     BLOCKED = "BLOCKED"
     READY_TO_EXECUTE = "READY_TO_EXECUTE"
-    READY_TO_CERTIFY = "READY_TO_CERTIFY"
     CERTIFIABLE = "CERTIFIABLE"
 
-    ALL = {BLOCKED, READY_TO_EXECUTE, READY_TO_CERTIFY, CERTIFIABLE}
+    ALL = {BLOCKED, READY_TO_EXECUTE, CERTIFIABLE}
+
+
+class ExecutionReadiness:
+    """Orthogonal preflight execution readiness dimension."""
+
+    BLOCKED = "BLOCKED"
+    READY_TO_EXECUTE = "READY_TO_EXECUTE"
+
+    ALL = {BLOCKED, READY_TO_EXECUTE}
+
+
+class SigningReadiness:
+    """Orthogonal cryptographic signing readiness dimension."""
+
+    TRUSTED = "TRUSTED"
+    PROVISIONAL = "PROVISIONAL"
+    UNAVAILABLE = "UNAVAILABLE"
+
+    ALL = {TRUSTED, PROVISIONAL, UNAVAILABLE}
+
+
+class CertificationEligibility:
+    """Orthogonal post-execution certification eligibility dimension."""
+
+    NOT_EVALUATED = "NOT_EVALUATED"
+    INELIGIBLE = "INELIGIBLE"
+    CERTIFIABLE = "CERTIFIABLE"
+
+    ALL = {NOT_EVALUATED, INELIGIBLE, CERTIFIABLE}
 
 
 class ExecutionMode:
@@ -211,14 +238,17 @@ class VerificationResult:
     def attestation_grade(self) -> str:
         """
         Distinguish Executable / Verifiable / Cryptographically Attested.
-        A run is only 'attested' when verdict is VERIFIED, execution mode is live/hybrid,
+        A run is only 'attested' when verdict is VERIFIED, execution mode is strictly live,
         signatures are cryptographically verified, and evidence is complete.
         """
+        from agentv_runtime.execution_truth import execution_truth_eligible
+
         if self.verdict != Verdict.VERIFIED:
             return "not_applicable"
+        is_live = execution_truth_eligible(self.execution_mode, provisional=False)
         if not self.signature_verified or not self.evidence_complete:
-            return "verifiable" if self.execution_mode in ("live", "hybrid") else "simulated"
-        return "attested" if self.execution_mode in ("live", "hybrid") else "verifiable"
+            return "verifiable" if is_live else "simulated"
+        return "attested" if is_live else "verifiable"
 
     def to_dict(self) -> dict[str, Any]:
         data = asdict(self)

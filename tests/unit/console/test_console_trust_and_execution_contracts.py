@@ -305,7 +305,9 @@ def test_check_execution_readiness(ent_client, monkeypatch):
         assert data["ready"] is True
         assert data["manifest"] is not None
         assert data["manifest"]["scenario_id"] == "test_scen_1"
-        assert data["state"] in ("READY_TO_EXECUTE", "READY_TO_CERTIFY")
+        assert data["state"] == "READY_TO_EXECUTE"
+        assert data["execution_readiness"] == "READY_TO_EXECUTE"
+        assert data["certification_eligibility"] == "NOT_EVALUATED"
 
     # 2. Failed scenario resolution
     payload_fail = {

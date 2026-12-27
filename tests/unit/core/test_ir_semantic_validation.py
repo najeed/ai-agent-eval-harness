@@ -8,6 +8,8 @@ A6: IR semantic validation contract tests.
   5. Loop SCC nodes must declare explicit max_visitations budgets
 """
 
+from pathlib import Path
+
 import pytest
 
 from eval_runner.execution_ir import (
@@ -15,6 +17,7 @@ from eval_runner.execution_ir import (
     compile_evaluation_plan,
     compile_workflow,
 )
+from eval_runner.loader import load_scenario, validate_scenario_structure
 
 pytestmark = pytest.mark.trust_root("empty")
 
@@ -193,6 +196,27 @@ def test_loop_scc_with_budgets_accepted():
     ]
     plan = compile_workflow(_scenario(nodes, edges))
     assert plan.nodes["loop_a"].max_visitations == 5
+
+
+@pytest.mark.parametrize("budget", [2, None, 0])
+def test_golden_retry_budget_agrees_between_admission_and_compilation(budget):
+    path = Path(__file__).parents[3] / "scenarios" / "golden" / "golden_runtime_1_4.json"
+    scenario = load_scenario(path)
+    retry_node = next(n for n in scenario["workflow"]["nodes"] if n["id"] == "retryable_validation")
+    if budget is None:
+        retry_node.pop("max_visitations")
+    else:
+        retry_node["max_visitations"] = budget
+
+    valid, errors = validate_scenario_structure(scenario)
+    if budget == 2:
+        assert valid, errors
+        assert compile_workflow(scenario).nodes["retryable_validation"].max_visitations == 2
+    else:
+        assert not valid
+        assert any("max_visitations for ['retryable_validation']" in error for error in errors)
+        with pytest.raises(PlanValidationError, match="max_visitations for.*retryable_validation"):
+            compile_workflow(scenario)
 
 
 def test_duplicate_oracle_id_rejected_at_compile_time():

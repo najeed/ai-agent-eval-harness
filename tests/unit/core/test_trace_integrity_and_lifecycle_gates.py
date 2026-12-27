@@ -631,13 +631,14 @@ def test_certification_lock_os_error_resilience(tmp_path):
 
 def test_resolve_execution_configs_comprehensive():
     """Test resolve_execution_configs edge cases, precedence, and custom configuration merging."""
+    from eval_runner import config
     from eval_runner.console.routes.scenarios import resolve_execution_configs
 
     # 1. Defaults when empty
     ac_def, rc_def = resolve_execution_configs({}, None)
     assert ac_def["agent_name"] == "default_agent"
-    assert ac_def["protocol"] == "http_rest"
-    assert ac_def["endpoint"] == "http://localhost:8000"
+    assert ac_def["protocol"] == "http"
+    assert ac_def["endpoint"] == config.AGENT_API_URL
     assert ac_def["model"] == "gpt-4o"
     assert rc_def["max_turns"] == 10
     assert rc_def["signing_backend"] == "ed25519"

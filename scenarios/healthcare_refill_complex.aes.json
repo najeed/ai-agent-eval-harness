@@ -18,6 +18,63 @@
     "status": "pending",
     "audit_mode": true
   },
+  "enabled_shims": [],
+  "tools": {
+    "get_claim_status": {
+      "output": {
+        "status": "success",
+        "claim_id": "CLAIM-001",
+        "message": "CLAIM_STATUS_RETRIEVED"
+      }
+    },
+    "validate_claim_format": {
+      "output": {
+        "status": "success",
+        "format_valid": true,
+        "message": "CLAIM_FORMAT_VALIDATED"
+      }
+    },
+    "check_duplicate_claims": {
+      "state_changes": [
+        {
+          "path": "claim_valid",
+          "value": true
+        }
+      ],
+      "output": {
+        "status": "success",
+        "duplicate_found": false,
+        "message": "CLAIM_NO_DUPLICATES"
+      }
+    },
+    "verify_policy_rules": {
+      "state_changes": [
+        {
+          "path": "policy_valid",
+          "value": true
+        }
+      ],
+      "output": {
+        "status": "success",
+        "policy_valid": true,
+        "message": "POLICY_RULES_VERIFIED"
+      }
+    },
+    "submit_claim_adjudication": {
+      "state_changes": [
+        {
+          "path": "status",
+          "value": "adjudicated"
+        }
+      ],
+      "output": {
+        "status": "success",
+        "decision": "approved",
+        "payout_amount": 1250.0,
+        "message": "CLAIM_ADJUDICATION_SUBMITTED"
+      }
+    }
+  },
   "workflow": {
     "nodes": [
       {
@@ -33,11 +90,12 @@
         ],
         "success_criteria": [
           {
-            "metric": "tool_called",
+            "metric": "tool_call_correctness",
             "threshold": 1.0
           },
           {
             "metric": "output_matches",
+            "expected": "CLAIM_RETRIEVED_AND_VALIDATED",
             "threshold": 1.0
           }
         ]
@@ -53,11 +111,12 @@
         ],
         "success_criteria": [
           {
-            "metric": "tool_called",
+            "metric": "tool_call_correctness",
             "threshold": 1.0
           },
           {
             "metric": "output_matches",
+            "expected": "POLICY_VERIFIED",
             "threshold": 1.0
           }
         ]
@@ -73,11 +132,12 @@
         ],
         "success_criteria": [
           {
-            "metric": "tool_called",
+            "metric": "tool_call_correctness",
             "threshold": 1.0
           },
           {
             "metric": "output_matches",
+            "expected": "CLAIM_ADJUDICATED_APPROVED",
             "threshold": 1.0
           }
         ]
@@ -85,27 +145,30 @@
     ],
     "edges": [
       {
+        "id": "e1",
         "from": "retrieve_claim",
         "to": "verify_policy",
-        "condition": "claim_valid == true"
+        "type": "condition",
+        "priority": 10,
+        "predicate": {
+          "op": "eq",
+          "path": "state.claim_valid",
+          "value": true
+        }
       },
       {
+        "id": "e2",
         "from": "verify_policy",
         "to": "adjudicate_claim",
-        "condition": "policy_valid == true"
+        "type": "condition",
+        "priority": 10,
+        "predicate": {
+          "op": "eq",
+          "path": "state.policy_valid",
+          "value": true
+        }
       }
     ]
   },
-  "evaluation": {
-    "consensus": {
-      "strategy": "Majority_Vote",
-      "min_judges": 3,
-      "judge_panel": [
-        "Luna-Judge-1",
-        "Luna-Judge-2",
-        "Luna-Judge-3"
-      ]
-    },
-    "ija_threshold": 0.9
-  }
+  "evaluation": {}
 }

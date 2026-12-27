@@ -48,8 +48,12 @@ def test_release_gate_rejects_incomplete_or_non_authoritative_fields(field, valu
 def test_release_gate_manifest_mode_and_commit_binding(mode):
     result = dict(passing_result(), execution_mode=mode)
     manifest = {"metadata": {"git_hash": "commit"}}
-    assert evaluate_release_gate(result, manifest)[0] is True
-    assert evaluate_release_gate(result, manifest, expected_git_hash="commit")[0] is True
+    if mode == "live":
+        assert evaluate_release_gate(result, manifest)[0] is True
+        assert evaluate_release_gate(result, manifest, expected_git_hash="commit")[0] is True
+    else:
+        assert evaluate_release_gate(result, manifest)[0] is False
+        assert evaluate_release_gate(result, manifest, expected_git_hash="commit")[0] is False
     assert evaluate_release_gate(result, manifest, expected_git_hash="other")[0] is False
     assert evaluate_release_gate(result, {})[0] is False
     assert evaluate_release_gate(result, None)[0] is False

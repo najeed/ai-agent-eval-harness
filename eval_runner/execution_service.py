@@ -18,8 +18,13 @@ def resolve_execution_configs(
     Single source of truth ensuring identical resolution for readiness probes
     and execution launches.
     """
+    from eval_runner import config
+
     meta = data.get("metadata") or {}
     scen_meta = (scen_data.get("metadata") or {}) if isinstance(scen_data, dict) else {}
+    declared_agent = scen_meta.get("agent")
+    if not isinstance(declared_agent, dict):
+        declared_agent = {}
     scen_agent_cfg = (scen_data.get("agent_config") or {}) if isinstance(scen_data, dict) else {}
     scen_rt = scen_data.get("runtime_config") if isinstance(scen_data, dict) else None
     scen_runtime_cfg = scen_rt or {}
@@ -31,9 +36,10 @@ def resolve_execution_configs(
         or data.get("protocol")
         or meta.get("protocol")
         or scen_meta.get("protocol")
-        or "http_rest"
+        or declared_agent.get("protocol")
+        or "http"
     )
-    if resolved_protocol == "custom_http":
+    if resolved_protocol in ("custom_http", "http_rest"):
         resolved_protocol = "http"
 
     agent_config = {
@@ -52,7 +58,8 @@ def resolve_execution_configs(
         or meta.get("agent_url")
         or meta.get("endpoint")
         or scen_meta.get("endpoint")
-        or "http://localhost:8000",
+        or declared_agent.get("endpoint")
+        or config.AGENT_API_URL,
         "model": raw_agent_config.get("model")
         or scen_agent_cfg.get("model")
         or data.get("model")
@@ -258,6 +265,26 @@ def validate_execution_preflight(
         raise ExecutionPreflightError("PreflightRequired", "Missing preflight fingerprint")
 
 
+def authorize_and_validate_preflight(
+    request: ResolvedExecutionRequest,
+    provided: str | None,
+    *,
+    bypass: bool = False,
+    actor_can_bypass: bool = False,
+    is_production: bool | None = None,
+) -> None:
+    """Enforce one centralized preflight and bypass authorization policy across CLI and REST."""
+    from eval_runner import config
+
+    prod = config.is_production() if is_production is None else bool(is_production)
+    if bypass and prod and not actor_can_bypass:
+        raise PermissionError(
+            "Forbidden: force_launch is prohibited in production without "
+            "system administration privileges."
+        )
+    validate_execution_preflight(request, provided, bypass=bypass)
+
+
 def submit_evaluation(
     *,
     run_id: str,
@@ -302,13 +329,13 @@ def submit_evaluation(
             "model": resolved_req.agent_config.get("model"),
             "execution_mode": resolved_req.exec_mode,
             "runtime_context": scope_dict,
+            "owner_pid": os.getpid(),
         },
         context=scope_dict,
         idempotency_key=manifest.manifest_id,
     )
-    run_store.transition_submission(run_id, "RESERVED", "DISPATCHED", context=scope_dict)
-    run_store.transition_submission(run_id, "DISPATCHED", "RUNNING", context=scope_dict)
     try:
+        run_store.transition_submission(run_id, "RESERVED", "DISPATCHED", context=scope_dict)
         result = backend.submit(
             run_id=run_id,
             scenario_data=scenario_data,
@@ -324,8 +351,10 @@ def submit_evaluation(
         )
     except Exception:
         submission = run_store.get_submission(run_id, context=scope_dict)
-        if submission and submission["state"] == "RUNNING":
-            run_store.transition_submission(run_id, "RUNNING", "FAILED", context=scope_dict)
+        if submission and submission["state"] in ("RESERVED", "DISPATCHED", "RUNNING"):
+            run_store.transition_submission(
+                run_id, submission["state"], "FAILED", context=scope_dict
+            )
         raise
     return manifest, result
 
@@ -398,7 +427,12 @@ async def submit_cli_evaluation(
     resolved_req = resolve_execution_request(
         req_payload, scen_dict, scope=scope, identifier=scen_id
     )
-    validate_execution_preflight(resolved_req, clean_args.get("preflight_fingerprint"))
+    authorize_and_validate_preflight(
+        resolved_req,
+        clean_args.get("preflight_fingerprint"),
+        bypass=bool(clean_args.get("force_launch")),
+        actor_can_bypass=bool(clean_args.get("actor_can_bypass", False)),
+    )
     manifest_metadata = {
         **safe_rt_meta,
         "args": safe_args,

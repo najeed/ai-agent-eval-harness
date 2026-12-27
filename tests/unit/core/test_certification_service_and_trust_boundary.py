@@ -2309,8 +2309,8 @@ def test_execute_industrial_certification_post_finalization_noise(provider):
 def test_execute_industrial_certification_terminal_seq_zero(provider):
     run_id = "run-terminal-seq-zero"
     scenario = _seed_run(provider, run_id, terminal_seq=0)
-    res = execute_industrial_certification(run_id, run_store=provider, scenario_data=scenario)
-    assert res["certified"] is True
+    with pytest.raises(ValueError, match="TerminalSequenceMismatch"):
+        execute_industrial_certification(run_id, run_store=provider, scenario_data=scenario)
 
 
 def test_execute_industrial_certification_scenario_in_event_root(provider):

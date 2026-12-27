@@ -159,13 +159,17 @@ Emitted to declare topological transitions between steps:
 | **Tier 1 (Technical)** | `execution_status` | `QUEUED`, `RUNNING`, `PAUSED_FOR_APPROVAL`, `EXECUTION_COMPLETED`, `EXECUTION_FAILED`, `STALLED` | Technical execution lifecycle of the runner and sandbox. |
 | **Tier 2 (Governed)** | `verification_decision` | `VERIFIED`, `NOT_VERIFIED`, `POLICY_BREACH`, `UNVERIFIED` | Mathematical & cryptographic policy adjudication outcome. |
 
-### Four-State Fail-Closed Readiness (`ReadinessState`)
-Before initiating execution or issuing a cryptographic certificate, the engine adjudicates readiness across four fail-closed states:
+### Orthogonal Readiness Dimensions & `ReadinessState`
+Before initiating execution or issuing a cryptographic certificate, readiness is reported across three orthogonal dimensions:
 
-1. **`BLOCKED`**: The agent endpoint is unreachable, unauthenticated, or the scenario graph is structurally malformed. All execution attempts immediately fail closed.
-2. **`READY_TO_EXECUTE`**: Target configuration, environment shims, and scenario DAG are verified; ready for initial execution loop.
-3. **`READY_TO_CERTIFY`**: Execution completed successfully with valid append-only `run.jsonl` traces; ready for cryptographic verification pass.
-4. **`CERTIFIABLE`**: All required oracles, behavioral assertions, and hash bindings have passed, permitting irreversible detached signature application.
+- **`execution_readiness`**: `BLOCKED` | `READY_TO_EXECUTE`
+- **`signing_readiness`**: `TRUSTED` | `PROVISIONAL` | `UNAVAILABLE`
+- **`certification_eligibility`**: `NOT_EVALUATED` | `INELIGIBLE` | `CERTIFIABLE`
+
+`ReadinessState` maps to:
+1. **`BLOCKED`**: The agent endpoint is unreachable/missing, unauthenticated, or the scenario graph is structurally malformed. Execution fails closed.
+2. **`READY_TO_EXECUTE`**: Target configuration, environment shims, and scenario DAG are verified; ready for execution.
+3. **`CERTIFIABLE`**: Post-run evidence, required oracles, and hash bindings have been authoritatively verified with a trusted signer, permitting irreversible detached signature application.
 
 ScopeToken commits normalized provider-owned scope tags in `scope_digest`.
 AuthPrincipal entitlements and ScopePolicy resolve that scope before launch;

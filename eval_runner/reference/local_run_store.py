@@ -1606,3 +1606,43 @@ class LocalFileRunStore(RunStore):
 
         rmtree_resilient(run_vault)
         return True
+
+    def reconcile_orphaned_submissions(self, context: dict[str, Any] | None = None) -> list[str]:
+        """Transition orphaned non-terminal submissions from dead owner PIDs to FAILED."""
+        if not self.log_dir.exists():
+            return []
+        reconciled: list[str] = []
+        for entry in self.log_dir.iterdir():
+            if not entry.is_dir():
+                continue
+            record = self._read_json(self._record_path(entry))
+            if not isinstance(record, dict):
+                continue
+            if context and not self._allows_context(record, context):
+                continue
+            submission = record.get("submission")
+            if not isinstance(submission, dict):
+                continue
+            state = submission.get("state")
+            if state not in ("RESERVED", "DISPATCHED", "RUNNING"):
+                continue
+            owner_pid = (submission.get("metadata") or {}).get("owner_pid")
+            if not isinstance(owner_pid, int) or _process_is_alive(owner_pid):
+                continue
+            with self._mutation_lock(entry):
+                latest = self._read_json(self._record_path(entry)) or {}
+                sub = latest.get("submission")
+                if isinstance(sub, dict) and sub.get("state") in (
+                    "RESERVED",
+                    "DISPATCHED",
+                    "RUNNING",
+                ):
+                    sub["state"] = "FAILED"
+                    sub["reconciled_orphan"] = True
+                    sub["updated_at"] = datetime.now().astimezone().isoformat()
+                    latest["submission"] = sub
+                    latest["status"] = "FAILED"
+                    latest["lifecycle"] = "FAILED"
+                    self._write_json(self._record_path(entry), latest)
+                    reconciled.append(str(latest.get("run_id") or entry.name))
+        return reconciled

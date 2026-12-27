@@ -822,13 +822,13 @@ def compile_workflow(scenario: dict[str, Any]) -> WorkflowPlan:
                 break
         has_predicate = raw_predicate is not None
 
-        declared_type = e.get("type")
+        declared_type = e.get("type") or e.get("edge_type")
         if not declared_type:
             untyped_same_src = [
                 x
                 for x in edges_raw
                 if (x.get("source") or x.get("from")) == src
-                and not x.get("type")
+                and not (x.get("type") or x.get("edge_type"))
                 and not any(k in x for k in ("predicate", "condition", "when"))
             ]
             if len(untyped_same_src) > 1 and not has_predicate:
@@ -1018,10 +1018,9 @@ def _validate_plan(plan: WorkflowPlan) -> None:
         raise PlanValidationError("Invalid workflow plan: " + "; ".join(errors))
 
 
-def _strongly_connected_components(plan: WorkflowPlan) -> list[list[str]]:
+def _strongly_connected_components(successors: dict[str, list[str]]) -> list[list[str]]:
     """
-    Iterative Tarjan SCC over the compiled graph (no recursion limits).
-    Compensation edges are excluded: they are undo-routes, not iteration loops.
+    Iterative Tarjan SCC over the forward graph, excluding compensation routes.
     """
     idx: dict[str, int] = {}
     low: dict[str, int] = {}
@@ -1030,12 +1029,7 @@ def _strongly_connected_components(plan: WorkflowPlan) -> list[list[str]]:
     components: list[list[str]] = []
     counter = 0
 
-    successors = {
-        nid: [e.to_node for e in plan.outgoing(nid) if e.type != EdgeType.COMPENSATION]
-        for nid in plan.nodes
-    }
-
-    for root in plan.nodes:
+    for root in successors:
         if root in idx:
             continue
         idx[root] = low[root] = counter
@@ -1073,6 +1067,26 @@ def _strongly_connected_components(plan: WorkflowPlan) -> list[list[str]]:
                         break
                 components.append(component)
     return components
+
+
+def workflow_cycle_errors(
+    successors: dict[str, list[str]], visitation_budgets: dict[str, Any]
+) -> list[str]:
+    """Require a positive visit limit for every node that can iterate."""
+    unbounded = []
+    for component in _strongly_connected_components(successors):
+        if len(component) == 1 and component[0] not in successors[component[0]]:
+            continue
+        for node_id in component:
+            budget = visitation_budgets.get(node_id)
+            if type(budget) is not int or budget < 1:
+                unbounded.append(node_id)
+    if unbounded:
+        return [
+            "Workflow topology contains a cycle. Loop nodes without explicit visitation budget: "
+            f"declare positive integer max_visitations for {sorted(unbounded)}"
+        ]
+    return []
 
 
 def _validate_plan_semantics(plan: WorkflowPlan, errors: list[str], reachable: set[str]) -> None:
@@ -1197,21 +1211,15 @@ def _validate_plan_semantics(plan: WorkflowPlan, errors: list[str], reachable: s
     if compensation_violations:
         errors.append(f"Illegal compensation edges: {compensation_violations}")
 
-    # 5. Explicit visitation budgets inside loop SCCs.
-    loop_nodes: set[str] = set()
-    for component in _strongly_connected_components(plan):
-        if len(component) > 1:
-            loop_nodes.update(component)
-        elif component[0] in {e.to_node for e in plan.outgoing(component[0])}:
-            loop_nodes.add(component[0])
-    unbounded_loops = sorted(
-        nid for nid in loop_nodes if plan.nodes[nid].definition.get("max_visitations") is None
-    )
-    if unbounded_loops:
-        errors.append(
-            "Loop nodes without explicit visitation budget — declare "
-            f"max_visitations for {unbounded_loops}"
+    errors.extend(
+        workflow_cycle_errors(
+            {
+                nid: [e.to_node for e in plan.outgoing(nid) if e.type != EdgeType.COMPENSATION]
+                for nid in plan.nodes
+            },
+            {nid: node.definition.get("max_visitations") for nid, node in plan.nodes.items()},
         )
+    )
 
 
 PredicateResolver = Callable[[PredicateIR], tuple[bool, dict[str, Any]]]

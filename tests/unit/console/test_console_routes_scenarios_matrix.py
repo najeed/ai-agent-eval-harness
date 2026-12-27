@@ -1284,7 +1284,7 @@ def test_execution_readiness_extended_matrix(client, tmp_path):
         agent_check = next(
             c for c in res_stdio_no_ep.get_json()["checks"] if c["name"] == "Agent Endpoint"
         )
-        assert agent_check["status"] == "PASSED"
+        assert agent_check["status"] == "WARNING"
 
     # http_rest without endpoint -> FAILED
     with patch(
@@ -1598,6 +1598,8 @@ def test_execution_readiness_extended_matrix(client, tmp_path):
         key_identifier="ed25519-key-1",
         error_message=None,
     )
+    import sys
+
     with (
         patch(
             "eval_runner.signing_readiness.check_signing_readiness", return_value=verifiable_state
@@ -1609,12 +1611,14 @@ def test_execution_readiness_extended_matrix(client, tmp_path):
             "/scenarios/readiness",
             json={
                 "scenario_data": sc_data,
-                "agent_config": {"protocol": "stdio", "endpoint": ""},
+                "agent_config": {"protocol": "stdio", "endpoint": sys.executable},
                 "run_id": "run-cert-123",
             },
         )
         assert res_cert.status_code == 200
-        assert res_cert.get_json()["readiness_state"] == ReadinessState.CERTIFIABLE
+        assert res_cert.get_json()["readiness_state"] == ReadinessState.CERTIFIABLE, (
+            res_cert.get_json()
+        )
         assert res_cert.get_json()["overall_status"] == "CERTIFIABLE"
 
 

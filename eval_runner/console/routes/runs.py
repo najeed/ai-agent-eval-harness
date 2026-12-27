@@ -167,7 +167,9 @@ def _summary_from_provider(run: dict, events: list[dict[str, Any]] | None = None
     # The execution manifest is the authoritative source when an older run
     # record predates its display metadata.  Unknown/simulated modes remain
     # conservative and provisional.
-    if str(execution_mode or "unknown").lower() not in {"live", "hybrid"}:
+    from agentv_runtime.execution_truth import execution_truth_eligible
+
+    if not execution_truth_eligible(execution_mode, provisional=False):
         provisional = True
     scenario = next(
         (

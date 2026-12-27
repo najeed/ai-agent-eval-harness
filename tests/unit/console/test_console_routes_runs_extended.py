@@ -343,7 +343,7 @@ def test_run_context_and_summary_helper_edge_cases(provider, client):
             "execution_mode": "hybrid",
         }
     )
-    assert summary_hybrid["provisional"] is False
+    assert summary_hybrid["provisional"] is True
 
 
 def test_list_runs_and_stream_runs_list_edge_branches(client, provider):

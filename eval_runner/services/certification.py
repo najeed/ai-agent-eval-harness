@@ -432,12 +432,18 @@ class CertificationService:
             is_pass = str(compliance.get("status", "")).lower() == "pass"
             certified = bool(
                 is_pass
-                and provider_manifest.get("execution_mode") == "live"
-                and not provider_manifest.get("provisional")
+                and execution_truth_eligible(
+                    provider_manifest.get("execution_mode"),
+                    bool(provider_manifest.get("provisional")),
+                )
             )
             return {
                 "status": "certified" if certified else "attested_failed",
                 "compliance_status": str(compliance.get("status", "")),
+                "evaluation_outcome": "pass" if is_pass else "fail",
+                "artifact_issued": True,
+                "integrity_verified": True,
+                "certified_pass": certified,
                 "certified": certified,
                 "certificate_issued": certified,
                 "run_id": run_id,
@@ -580,6 +586,10 @@ class CertificationService:
         return {
             "status": "certified" if is_pass else "attested_failed",
             "compliance_status": "pass" if is_pass else "fail",
+            "evaluation_outcome": "pass" if is_pass else "fail",
+            "artifact_issued": True,
+            "integrity_verified": True,
+            "certified_pass": is_pass,
             "certified": is_pass,
             "certificate_issued": is_pass,
             "run_id": run_id,
@@ -707,10 +717,11 @@ class CertificationService:
         prior_seqs = [
             e.get("_seq") for e in events[:fin_event_idx] if isinstance(e.get("_seq"), int)
         ]
-        if prior_seqs and finalization.terminal_seq not in (prior_seqs[-1], 0):
+        expected_terminal_seq = prior_seqs[-1] if prior_seqs else 0
+        if finalization.terminal_seq != expected_terminal_seq:
             raise ValueError(
                 "TerminalSequenceMismatch: finalization "
-                f"terminal_seq={finalization.terminal_seq} trace={prior_seqs[-1]}"
+                f"terminal_seq={finalization.terminal_seq} trace={expected_terminal_seq}"
             )
 
         # Evidence graph validation
@@ -1115,8 +1126,10 @@ def evaluate_release_gate(
         return False, "Certificate is not authoritative (provisional or diagnostic only)."
     if result.get("verification_status") != "VERIFIED":
         return False, "Verification status is not VERIFIED."
-    if result.get("execution_mode") not in ("live", "hybrid"):
-        return False, "Release requires a live or hybrid execution mode."
+    if not execution_truth_eligible(
+        result.get("execution_mode"), bool(result.get("provisional", False))
+    ):
+        return False, "Release requires a non-provisional live execution mode."
     if expected_git_hash:
         actual_hash = (manifest.get("metadata") or {}).get("git_hash")
         if actual_hash != expected_git_hash:

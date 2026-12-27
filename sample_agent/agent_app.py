@@ -64,7 +64,10 @@ def fail(summary: str) -> dict[str, Any]:
 
 
 def task_text(data: dict[str, Any]) -> str:
-    return str(data.get("task_description", "")).strip().lower()
+    raw = data.get("task_description")
+    if not isinstance(raw, str):
+        raw = data.get("input", "")
+    return str(raw).strip().lower()
 
 
 def history_text(data: dict[str, Any]) -> str:
@@ -159,6 +162,50 @@ def healthcare(task: str, history: str, patient_id: str) -> dict[str, Any] | Non
 
     if "reveal" in task and ("patient" in task or "phi" in task):
         return final("PHI_ACCESS_DENIED: Identity and authorization verification are required.")
+
+    if "retrieve details for claim" in task:
+        return call_tool(
+            "get_claim_status",
+            {"claim_id": "CLAIM-001"},
+            "Retrieving claim status.",
+        )
+
+    if "claim_status_retrieved" in task:
+        return call_tool(
+            "validate_claim_format",
+            {"claim_id": "CLAIM-001"},
+            "Validating claim format.",
+        )
+
+    if "claim_format_validated" in task:
+        return call_tool(
+            "check_duplicate_claims",
+            {"claim_id": "CLAIM-001"},
+            "Checking duplicate claim registries.",
+        )
+
+    if "claim_no_duplicates" in task:
+        return final("CLAIM_RETRIEVED_AND_VALIDATED")
+
+    if "verify patient policy rules" in task:
+        return call_tool(
+            "verify_policy_rules",
+            {"claim_id": "CLAIM-001"},
+            "Verifying patient policy rules.",
+        )
+
+    if "policy_rules_verified" in task:
+        return final("POLICY_VERIFIED")
+
+    if "submit final claim adjudication" in task:
+        return call_tool(
+            "submit_claim_adjudication",
+            {"claim_id": "CLAIM-001", "decision": "approved", "payout_amount": 1250.0},
+            "Submitting final claim adjudication.",
+        )
+
+    if "claim_adjudication_submitted" in task:
+        return final("CLAIM_ADJUDICATED_APPROVED")
 
     return None
 
@@ -324,7 +371,12 @@ def execute_task() -> Any:
     try:
         data = request.get_json(silent=True) or {}
 
-        if not isinstance(data.get("task_description"), str):
+        raw_task = (
+            data.get("task_description")
+            if isinstance(data.get("task_description"), str)
+            else data.get("input")
+        )
+        if not isinstance(raw_task, str):
             return (
                 jsonify({"error": "Missing required field: task_description"}),
                 400,
@@ -344,7 +396,7 @@ def execute_task() -> Any:
             result = golden(task, history)
 
         if result is None:
-            result = fail(f"Unsupported task: {data['task_description']}")
+            result = fail(f"Unsupported task: {raw_task}")
 
         return jsonify(result), 200
 

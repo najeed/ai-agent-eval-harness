@@ -187,3 +187,25 @@ def test_schema_rejects_missing_required_blocks(schema_registry_and_specs):
         del scenario[req_field]
         with pytest.raises(ValidationError):
             validate(instance=scenario, schema=schemas[1.4], registry=registry)
+
+
+def test_scenarios_directory_compliance():
+    """Verify every scenario file under scenarios/ passes AES 1.4 schema and structure checks."""
+    from eval_runner import loader
+
+    scenarios_dir = BASE_DIR / "scenarios"
+    checked = 0
+    for ext in ("*.json", "*.yaml", "*.yml"):
+        for path in sorted(scenarios_dir.rglob(ext)):
+            rel = str(path.relative_to(BASE_DIR)).replace("\\", "/")
+            if path.name == "index.json" or ".archived" in rel or ".tmp" in rel:
+                continue
+            items = loader.load_dataset(str(path))
+            assert items, f"Empty scenario dataset: {rel}"
+            for item in items:
+                ok, errors = loader.validate_scenario_structure(
+                    item, enforce_schema=True, profile="full"
+                )
+                assert ok, f"{rel} failed AES 1.4 validation: {errors}"
+            checked += 1
+    assert checked > 0

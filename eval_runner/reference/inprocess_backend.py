@@ -182,15 +182,17 @@ class InProcessExecutionBackend(ExecutionBackend):
             return "COMPLETED" if successful == total else "FAILED"
         return "COMPLETED"
 
-    def _update_durable_status(self, run_id: str, status: str) -> None:
+    def _update_durable_status(self, run_id: str, status: str) -> bool:
         """Keep the injected RunStore's projection aligned with backend completion."""
         with self._lock:
             provider, context = self._run_providers.get(run_id, (self._run_store, None))
         if provider is None or not hasattr(provider, "update_run_status"):
-            return
+            return True
         try:
             if not provider.update_run_status(run_id, status, context=context):
                 logger.warning("RunStore rejected terminal status %s for run %s", status, run_id)
+                return False
+            return True
         except Exception as store_err:
             logger.warning(
                 "Failed persisting terminal status %s for run %s: %s",
@@ -198,6 +200,7 @@ class InProcessExecutionBackend(ExecutionBackend):
                 run_id,
                 store_err,
             )
+            return False
 
     @property
     def checkpoint_store(self):
@@ -309,8 +312,19 @@ class InProcessExecutionBackend(ExecutionBackend):
                 run_store=run_store,
             )
 
+        provider_submission = bool(kwargs.pop("provider_submission", False))
+
         async def _execute():
             try:
+                if provider_submission and hasattr(run_store, "get_submission"):
+                    sub = run_store.get_submission(run_id, context=context or None)
+                    if sub and sub.get("state") in ("RESERVED", "DISPATCHED"):
+                        run_store.transition_submission(
+                            run_id,
+                            ("RESERVED", "DISPATCHED"),
+                            "RUNNING",
+                            context=sub.get("context", context or None),
+                        )
                 if self._runner_callable:
                     # Provide injected dependency graph as kwargs to custom callable
                     results = self._runner_callable(
@@ -327,6 +341,7 @@ class InProcessExecutionBackend(ExecutionBackend):
                         config_resolver=self._config_resolver,
                         run_store=run_store,
                         execution_backend=self,
+                        provider_submission=provider_submission,
                         **kwargs,
                     )
                 else:
@@ -345,6 +360,7 @@ class InProcessExecutionBackend(ExecutionBackend):
                         config_resolver=self._config_resolver,
                         run_store=run_store,
                         execution_backend=self,
+                        provider_submission=provider_submission,
                         **kwargs,
                     )
 
@@ -353,7 +369,8 @@ class InProcessExecutionBackend(ExecutionBackend):
                     if run_id in self._active_runs:
                         self._active_runs[run_id]["status"] = terminal_status
                         self._active_runs[run_id]["results"] = results
-                self._update_durable_status(run_id, terminal_status)
+                durable_ack = self._update_durable_status(run_id, terminal_status)
+                sub_ack = True
                 try:
                     submission = run_store.get_submission(run_id, context=context or None)
                     if submission:
@@ -361,12 +378,28 @@ class InProcessExecutionBackend(ExecutionBackend):
                             run_id,
                             ("RUNNING", "DISPATCHED"),
                             terminal_status,
-                            context=submission["context"],
+                            context=submission.get("context", context or None),
                         )
+                    elif provider_submission:
+                        sub_ack = False
                 except Exception as admission_err:
-                    logger.debug(
-                        "Failed updating provider submission on completion: %s", admission_err
+                    logger.warning(
+                        "Failed updating provider submission on completion for run %s: %s",
+                        run_id,
+                        admission_err,
                     )
+                    if provider_submission:
+                        sub_ack = False
+                if not durable_ack or not sub_ack:
+                    with self._lock:
+                        if run_id in self._active_runs:
+                            self._active_runs[run_id]["status"] = "INDETERMINATE"
+                            self._active_runs[run_id]["durable_status_acknowledged"] = False
+                    if not background:
+                        raise RuntimeError(
+                            f"DurableLifecycleAcknowledgmentFailed: run '{run_id}' terminal "
+                            f"status '{terminal_status}' was not acknowledged by provider."
+                        )
                 return results
             except asyncio.CancelledError:
                 cancel_ev.set()
@@ -410,7 +443,8 @@ class InProcessExecutionBackend(ExecutionBackend):
                 logger.error("Execution failed for run %s: %s", run_id, e, exc_info=True)
                 with self._lock:
                     if run_id in self._active_runs:
-                        self._active_runs[run_id]["status"] = "FAILED"
+                        if self._active_runs[run_id].get("status") != "INDETERMINATE":
+                            self._active_runs[run_id]["status"] = "FAILED"
                         self._active_runs[run_id]["error"] = str(e)
                 self._update_durable_status(run_id, "FAILED")
                 try:

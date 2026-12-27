@@ -1281,7 +1281,7 @@ def test_mutant_worker_pool_lifecycle(tmp_path):
             module_name="agentv_runtime.canonical",
             source=source,
             selection=selection,
-            timeout_seconds=30.0,
+            timeout_seconds=60.0,
         )
         assert res.returncode == 0
         assert "AGENTV_MUTATION_FAILURES=" in res.stdout

@@ -82,8 +82,11 @@ Manage saved target agent profiles (`protocol`, `endpoint`, `model`, `max_turns`
 {
   "ready": true,
   "is_executable": true,
-  "is_verifiable": true,
-  "readiness_state": "READY",
+  "is_verifiable": false,
+  "readiness_state": "READY_TO_EXECUTE",
+  "execution_readiness": "READY_TO_EXECUTE",
+  "signing_readiness": "TRUSTED",
+  "certification_eligibility": "NOT_EVALUATED",
   "preflight_fingerprint": "sha3_256:9f2c...",
   "checks": []
 }

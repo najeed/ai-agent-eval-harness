@@ -75,6 +75,9 @@ export const VerificationWorkflow: React.FC = () => {
   const [preflightResult, setPreflightResult] = useState<{
     ready: boolean;
     is_verifiable?: boolean;
+    execution_readiness?: string;
+    signing_readiness?: string;
+    certification_eligibility?: string;
     checks: ReadinessCheck[];
     fingerprint?: string;
   } | null>(null);
@@ -260,6 +263,9 @@ export const VerificationWorkflow: React.FC = () => {
       setPreflightResult({
         ready: !!data.ready,
         is_verifiable: !!data.is_verifiable,
+        execution_readiness: data.execution_readiness,
+        signing_readiness: data.signing_readiness,
+        certification_eligibility: data.certification_eligibility,
         checks: data.checks ?? [],
         fingerprint: data.preflight_fingerprint,
       });
@@ -331,8 +337,8 @@ export const VerificationWorkflow: React.FC = () => {
       setLaunchError('Cannot launch: a passing preflight check is required.');
       return;
     }
-    if (executionMode === 'live' && !preflightResult.is_verifiable) {
-      setLaunchError('Cannot launch: Live production execution strictly requires verifiable preflight status (fail-closed).');
+    if (executionMode === 'live' && preflightResult.signing_readiness !== 'TRUSTED') {
+      setLaunchError('Cannot launch: Live execution requires TRUSTED signing readiness (fail-closed).');
       return;
     }
     setLaunching(true);
@@ -587,16 +593,17 @@ export const VerificationWorkflow: React.FC = () => {
         {preflightResult && (
           <div className="space-y-3">
             <div className="flex items-center justify-between p-2.5 rounded-lg bg-slate-900/80 border border-slate-800">
-              <span className="text-xs text-slate-400 font-medium">Cryptographic Verification Status:</span>
-              {preflightResult.is_verifiable ? (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-semibold bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-mono" data-testid="preflight-verifiable-badge">
+              <span className="text-xs text-slate-400 font-medium">Readiness &amp; Signing Status:</span>
+              {preflightResult.signing_readiness === 'TRUSTED' &&
+              (preflightResult.execution_readiness === 'READY_TO_EXECUTE' || preflightResult.ready) ? (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-semibold bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-mono" data-testid="preflight-trusted-signer-badge">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
-                  VERIFIABLE / CERTIFIABLE
+                  READY TO EXECUTE · TRUSTED SIGNER
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-semibold bg-amber-500/10 border border-amber-500/30 text-amber-300 font-mono" data-testid="preflight-provisional-badge">
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse shrink-0" />
-                  EXECUTABLE / PROVISIONAL
+                  EXECUTABLE · PROVISIONAL SIGNER
                 </span>
               )}
             </div>
@@ -708,7 +715,7 @@ export const VerificationWorkflow: React.FC = () => {
                 launching ||
                 !canRunEval ||
                 !preflightResult?.ready ||
-                (executionMode === 'live' && preflightResult?.is_verifiable === false) ||
+                (executionMode === 'live' && preflightResult?.signing_readiness !== 'TRUSTED') ||
                 availableProtocols.length === 0 ||
                 !!doctorError
               }
@@ -722,10 +729,10 @@ export const VerificationWorkflow: React.FC = () => {
                 Preflight validation required: complete and pass preflight check before launch.
               </p>
             )}
-            {preflightResult?.ready && preflightResult?.is_verifiable === false && (
+            {preflightResult?.ready && preflightResult?.signing_readiness !== 'TRUSTED' && (
               <p className="text-[10px] text-amber-300 font-medium" data-testid="preflight-provisional-warning">
                 {executionMode === 'live'
-                  ? 'Launch blocked: Live mode requires certifiable preflight status (active Ed25519 signer and full verification readiness).'
+                  ? 'Launch blocked: Live mode requires TRUSTED signing readiness (active Ed25519 signer).'
                   : 'Note: No persistent Ed25519 signer active or simulated/hybrid mode selected. Run is executable, but generated certificates will be PROVISIONAL.'}
               </p>
             )}

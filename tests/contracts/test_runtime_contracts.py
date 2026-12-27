@@ -202,9 +202,9 @@ class TestVerificationResult:
         assert vr.attestation_grade == "attested"
 
     def test_attestation_grade_attested_hybrid(self):
-        """VERIFIED + hybrid execution → attested."""
+        """VERIFIED + hybrid execution → verifiable (not audit-grade attested)."""
         vr = self._make(Verdict.VERIFIED, mode="hybrid")
-        assert vr.attestation_grade == "attested"
+        assert vr.attestation_grade == "verifiable"
 
     def test_attestation_grade_verifiable_simulated(self):
         """VERIFIED + simulated → verifiable (not audit-grade)."""

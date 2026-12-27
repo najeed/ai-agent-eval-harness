@@ -6,13 +6,14 @@ import asyncio
 import json
 import socket
 import threading
+from pathlib import Path
 
 import pytest
 from werkzeug.serving import make_server
 
 from eval_runner import cli, config
 from eval_runner.console.app import create_app
-from eval_runner.handlers.evaluation import handle_run
+from eval_runner.handlers.evaluation import handle_evaluate, handle_run
 from eval_runner.reference.local_run_store import LocalFileRunStore
 from eval_runner.services.certification import execute_industrial_certification
 from eval_runner.verifier import TraceVerifier
@@ -134,7 +135,11 @@ async def test_cli_and_rest_certify_real_sample_agent_runs_in_the_same_tenant(
             assert launched.status_code == 200, launched.get_json()
             rest_id = launched.get_json()["run_id"]
             async with asyncio.timeout(20):
-                while run_store.get_submission(rest_id, context=scope)["state"] == "RUNNING":
+                while run_store.get_submission(rest_id, context=scope)["state"] in {
+                    "RESERVED",
+                    "DISPATCHED",
+                    "RUNNING",
+                }:
                     await asyncio.sleep(0.05)
             for execution_id in (run_id, rest_id):
                 assert run_store.get_run(execution_id, context=wrong_scope) is None
@@ -174,3 +179,60 @@ async def test_cli_and_rest_certify_real_sample_agent_runs_in_the_same_tenant(
     finally:
         server.shutdown()
         server.join(timeout=3)
+
+
+@pytest.mark.asyncio
+async def test_healthcare_claims_scenario_passes_against_sample_agent(
+    tmp_path, monkeypatch, capsys
+):
+    """Verify healthcare_refill_complex.aes.json executes all 3 nodes and passes."""
+    port = _free_port()
+    server = _ServerThread(port)
+    server.start()
+    endpoint = f"http://127.0.0.1:{port}/execute_task"
+    monkeypatch.setattr(config, "RUN_LOG_DIR", tmp_path / "runs")
+    monkeypatch.setattr(config, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(config, "REPORTS_DIR", tmp_path / "reports")
+    monkeypatch.setattr(config, "TRUST_ROOT", tmp_path / ".aes" / "keys")
+    monkeypatch.setenv("EVAL_REQUIRE_PREFLIGHT", "false")
+    monkeypatch.setattr(config, "is_production", lambda: False)
+    from eval_runner.identity import IdentityService
+
+    IdentityService._provision_local_identity("system_id")
+
+    scenario_path = Path(__file__).parents[2] / "scenarios" / "healthcare_refill_complex.aes.json"
+    output_path = tmp_path / "healthcare_eval_output.json"
+
+    try:
+        args = cli.get_parser(is_help=True).parse_args(
+            [
+                "evaluate",
+                "--path",
+                str(scenario_path),
+                "--attempts",
+                "2",
+                "--agent",
+                endpoint,
+                "--output",
+                str(output_path),
+            ]
+        )
+        assert await handle_evaluate(args) == 0
+    finally:
+        server.shutdown()
+        server.join(timeout=3)
+
+    captured = capsys.readouterr()
+    assert "[Consensus]" not in captured.out
+    assert "execution_status=COMPLETED evaluation_outcome=PASS" in captured.out
+
+    payload = json.loads(output_path.read_text(encoding="utf-8"))
+    entry = payload["results"][0]
+    assert entry["execution_status"] == "COMPLETED"
+    assert entry["evaluation_outcome"] == "PASS"
+    assert len(entry["results"]) == 2
+    for attempt in entry["results"]:
+        verdict = attempt[-1]["workflow_verdict"]
+        executed_nodes = [n["scenario_node_id"] for n in verdict["node_executions"]]
+        assert executed_nodes == ["retrieve_claim", "verify_policy", "adjudicate_claim"]
+        assert verdict["skipped_node_ids"] == []
