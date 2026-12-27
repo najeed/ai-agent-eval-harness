@@ -68,14 +68,15 @@ async def test_handle_evaluate_execution_flow(mock_args):
 
     with (
         patch("eval_runner.loader.load_dataset", return_value=[{"id": "s1"}]),
-        patch("eval_runner.engine.run_evaluation", new_callable=AsyncMock) as mock_run,
+        patch(
+            "eval_runner.execution_service.submit_cli_evaluation", new_callable=AsyncMock
+        ) as mock_run,
     ):
         mock_run.return_value = {"status": "completed", "passed": 1, "failed": 0}
         res = await evaluation.handle_evaluate(mock_args)
         assert res == 0
         mock_run.assert_called_once()
-        passed_metadata = mock_run.call_args[1]["metadata"]
-        passed_args = passed_metadata["args"]
+        passed_args = mock_run.call_args.kwargs["clean_args"]
         assert "func" not in passed_args
         assert "other_callback" not in passed_args
         assert passed_args.get("clean_value") == "hello"
@@ -87,7 +88,7 @@ async def test_handle_evaluate_non_int_attempts(mock_args):
     mock_args.attempts = "invalid_attempts"
     with (
         patch("eval_runner.loader.load_dataset", return_value=[{"id": "s1"}]),
-        patch("eval_runner.engine.run_evaluation", new_callable=AsyncMock),
+        patch("eval_runner.execution_service.submit_cli_evaluation", new_callable=AsyncMock),
     ):
         res = await evaluation.handle_evaluate(mock_args)
         assert res == 0
@@ -98,7 +99,10 @@ async def test_handle_evaluate_loop_exception_returns_failure(mock_args):
     """Verify evaluation handler returns exit code 1 when engine raises unhandled error."""
     with (
         patch("eval_runner.loader.load_dataset", return_value=[{"id": "s1"}]),
-        patch("eval_runner.engine.run_evaluation", side_effect=RuntimeError("Engine failure")),
+        patch(
+            "eval_runner.execution_service.submit_cli_evaluation",
+            side_effect=RuntimeError("Engine failure"),
+        ),
     ):
         res = await evaluation.handle_evaluate(mock_args)
         assert res == 1
@@ -128,7 +132,9 @@ async def test_handle_run_environment_and_log_configuration():
 
     with (
         patch("eval_runner.loader.load_scenario", return_value={"id": "demo_scen"}),
-        patch("eval_runner.engine.run_evaluation", new_callable=AsyncMock) as mock_run,
+        patch(
+            "eval_runner.execution_service.submit_cli_evaluation", new_callable=AsyncMock
+        ) as mock_run,
     ):
         mock_run.return_value = {"status": "completed"}
         res = await evaluation.handle_run(args)
@@ -367,7 +373,7 @@ async def test_handle_run_and_batch_non_dict_vars_and_non_int_attempts():
     with (
         patch("eval_runner.loader.load_scenario", return_value={"id": "test_scen"}),
         patch("eval_runner.loader.load_dataset", return_value=[{"id": "test_scen"}]),
-        patch("eval_runner.engine.run_evaluation", return_value=None),
+        patch("eval_runner.execution_service.submit_cli_evaluation", return_value=None),
     ):
         assert await evaluation.handle_run(NoVarsArgs()) == 0
         assert await evaluation.handle_evaluate(NoVarsArgs()) == 0
@@ -561,7 +567,7 @@ async def test_handler_evaluate_branches(tmp_path):
     obj = TypeErrArgs()
     with (
         patch("eval_runner.loader.load_dataset", return_value=[{"id": "s1", "title": "Scen 1"}]),
-        patch("eval_runner.engine.run_evaluation", new_callable=AsyncMock),
+        patch("eval_runner.execution_service.submit_cli_evaluation", new_callable=AsyncMock),
         patch(
             "eval_runner.handlers.evaluation.vars",
             create=True,
@@ -588,7 +594,7 @@ async def test_handler_run_branches(tmp_path):
     with (
         patch("eval_runner.loader.load_scenario", return_value={"id": "s1", "title": "Scen 1"}),
         patch(
-            "eval_runner.engine.run_evaluation",
+            "eval_runner.execution_service.submit_cli_evaluation",
             new_callable=AsyncMock,
             side_effect=RuntimeError("Run eval crash"),
         ),
@@ -605,7 +611,7 @@ async def test_handler_run_branches(tmp_path):
 
     with (
         patch("eval_runner.loader.load_scenario", return_value={"id": "s1", "title": "Scen 1"}),
-        patch("eval_runner.engine.run_evaluation", new_callable=AsyncMock),
+        patch("eval_runner.execution_service.submit_cli_evaluation", new_callable=AsyncMock),
         patch(
             "eval_runner.handlers.evaluation.vars",
             create=True,
@@ -948,7 +954,9 @@ async def test_handle_evaluate_adapter_close_exception():
     args = MagicMock(path="scenarios/test", format="json", attempts=1)
     with (
         patch("eval_runner.loader.load_dataset", return_value=[{"id": "s1"}]),
-        patch("eval_runner.engine.run_evaluation", new_callable=AsyncMock) as mock_run,
+        patch(
+            "eval_runner.execution_service.submit_cli_evaluation", new_callable=AsyncMock
+        ) as mock_run,
         patch(
             "eval_runner.adapters.common.SessionManager.close_all",
             side_effect=RuntimeError("Session close fail"),
@@ -975,7 +983,11 @@ async def test_handle_run_suspended_for_approval_and_adapter_close_exception():
         patch("eval_runner.loader.load_scenario", return_value={"id": "scen_hitl"}),
         patch("eval_runner.handlers.evaluation.prepare_agent_env"),
         patch("eval_runner.handlers.evaluation.load_plugins_from_args"),
-        patch("eval_runner.engine.run_evaluation", new_callable=AsyncMock, side_effect=susp_exc),
+        patch(
+            "eval_runner.execution_service.submit_cli_evaluation",
+            new_callable=AsyncMock,
+            side_effect=susp_exc,
+        ),
     ):
         res_susp = await evaluation.handle_run(args)
         assert res_susp == 0
@@ -985,7 +997,11 @@ async def test_handle_run_suspended_for_approval_and_adapter_close_exception():
         patch("eval_runner.loader.load_scenario", return_value={"id": "scen_hitl"}),
         patch("eval_runner.handlers.evaluation.prepare_agent_env"),
         patch("eval_runner.handlers.evaluation.load_plugins_from_args"),
-        patch("eval_runner.engine.run_evaluation", new_callable=AsyncMock, return_value={}),
+        patch(
+            "eval_runner.execution_service.submit_cli_evaluation",
+            new_callable=AsyncMock,
+            return_value={},
+        ),
         patch(
             "eval_runner.adapters.common.SessionManager.close_all",
             new_callable=AsyncMock,

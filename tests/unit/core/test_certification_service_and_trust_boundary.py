@@ -1442,7 +1442,7 @@ def test_certification_scenario_resolution_and_validation(provider, monkeypatch)
         ),
     )
     monkeypatch.setattr("eval_runner.loader.load_scenario", lambda *a, **k: None)
-    with pytest.raises(ValueError, match="cannot resolve authoritative scenario definition"):
+    with pytest.raises(ValueError, match="lacks an execution-bound scenario snapshot"):
         execute_industrial_certification(run_id_unres, run_store=provider, scenario_data=None)
 
     run_id_bad_hash = "run-bad-scen-hash"
@@ -1460,14 +1460,20 @@ def test_certification_manifest_field_validation(provider, monkeypatch):
     scenario = _seed_run(provider, run_id)
     man = provider.get_manifest(run_id)
 
-    monkeypatch.setattr(provider, "get_manifest", lambda *a, **k: {"run_id": run_id})
+    monkeypatch.setattr(
+        provider, "get_manifest", lambda *a, **k: {"run_id": run_id, "scenario_data": scenario}
+    )
     with pytest.raises(ValueError, match="ExecutionManifestMissing"):
         execute_industrial_certification(run_id, run_store=provider, scenario_data=scenario)
 
     monkeypatch.setattr(
         provider,
         "get_manifest",
-        lambda *a, **k: {"run_id": run_id, "execution_manifest": {"scope": 12345}},
+        lambda *a, **k: {
+            "run_id": run_id,
+            "scenario_data": scenario,
+            "execution_manifest": {"scope": 12345},
+        },
     )
     with pytest.raises(ValueError, match="Invalid provider execution manifest"):
         execute_industrial_certification(run_id, run_store=provider, scenario_data=scenario)
@@ -2031,8 +2037,8 @@ def test_execute_industrial_certification_scenario_resolution_sources(provider, 
     )
     _sync_capture_receipt(provider, run_id_loader)
     monkeypatch.setattr("eval_runner.loader.load_scenario", lambda *a, **k: [scenario_loader])
-    res_l = execute_industrial_certification(run_id_loader, run_store=provider, scenario_data=None)
-    assert res_l["certified"] is True
+    with pytest.raises(ValueError, match="lacks an execution-bound scenario snapshot"):
+        execute_industrial_certification(run_id_loader, run_store=provider, scenario_data=None)
 
 
 def test_execute_industrial_certification_missing_required_oracles(provider):
@@ -2324,7 +2330,14 @@ def test_execute_industrial_certification_scenario_in_event_root(provider):
         runtime_config={"required_oracle_ids": ["oracle-1"], "execution_mode": "live"},
     )
     provider.create_run(run_id, scenario["id"])
-    provider.save_run_manifest(run_id, {"run_id": run_id, "execution_manifest": exec_man.to_dict()})
+    provider.save_run_manifest(
+        run_id,
+        {
+            "run_id": run_id,
+            "execution_manifest": exec_man.to_dict(),
+            "scenario_data": scenario,
+        },
+    )
     events = [
         {"event": "run_start", "_seq": 1, "execution_mode": "live", "scenario_data": scenario},
         {
@@ -2427,8 +2440,8 @@ def test_execute_industrial_certification_loader_mapping_and_exception(provider,
     _sync_capture_receipt(provider, run_id_map)
 
     monkeypatch.setattr("eval_runner.loader.load_scenario", lambda *a, **k: scenario)
-    res = execute_industrial_certification(run_id_map, run_store=provider, scenario_data=None)
-    assert res["certified"] is True
+    with pytest.raises(ValueError, match="lacks an execution-bound scenario snapshot"):
+        execute_industrial_certification(run_id_map, run_store=provider, scenario_data=None)
 
     run_id_list = "run-scen-loader-list"
     exec_man_list = ExecutionManifest(
@@ -2482,8 +2495,8 @@ def test_execute_industrial_certification_loader_mapping_and_exception(provider,
     )
     _sync_capture_receipt(provider, run_id_list)
     monkeypatch.setattr("eval_runner.loader.load_scenario", lambda *a, **k: [scenario])
-    res_list = execute_industrial_certification(run_id_list, run_store=provider, scenario_data=None)
-    assert res_list["certified"] is True
+    with pytest.raises(ValueError, match="lacks an execution-bound scenario snapshot"):
+        execute_industrial_certification(run_id_list, run_store=provider, scenario_data=None)
 
     run_id_fail = "run-scen-loader-fail"
     exec_man_fail = ExecutionManifest(
@@ -2541,7 +2554,7 @@ def test_execute_industrial_certification_loader_mapping_and_exception(provider,
         "eval_runner.loader.load_scenario",
         lambda *a, **k: (_ for _ in ()).throw(RuntimeError("Loader failure")),
     )
-    with pytest.raises(ValueError, match="cannot resolve authoritative scenario definition"):
+    with pytest.raises(ValueError, match="lacks an execution-bound scenario snapshot"):
         execute_industrial_certification(run_id_fail, run_store=provider, scenario_data=None)
 
 
@@ -2562,7 +2575,14 @@ def test_execute_industrial_certification_extended_trace_and_oracle_edge_cases(p
         runtime_config={"required_oracle_ids": ["oracle-1"], "execution_mode": "live"},
     )
     provider.create_run(run_id, scenario["id"])
-    provider.save_run_manifest(run_id, {"run_id": run_id, "execution_manifest": exec_man.to_dict()})
+    provider.save_run_manifest(
+        run_id,
+        {
+            "run_id": run_id,
+            "execution_manifest": exec_man.to_dict(),
+            "scenario_data": scenario,
+        },
+    )
 
     events = [
         {"event": "run_start", "_seq": 1, "execution_mode": "live"},

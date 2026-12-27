@@ -70,7 +70,9 @@ async def test_handle_run_success(tmp_path, monkeypatch):
 
     with (
         patch("eval_runner.loader.load_scenario", return_value={"id": "test"}),
-        patch("eval_runner.engine.run_evaluation", new_callable=AsyncMock) as mock_engine,
+        patch(
+            "eval_runner.execution_service.submit_cli_evaluation", new_callable=AsyncMock
+        ) as mock_engine,
     ):
         mock_engine.return_value = []
         result = await eval_runner.handlers.evaluation.handle_run(args)
@@ -92,7 +94,9 @@ async def test_run_evaluate_success(tmp_path, monkeypatch):
 
     with (
         patch("eval_runner.loader.load_scenario", return_value={"id": "t1", "title": "T1"}),
-        patch("eval_runner.engine.run_evaluation", new_callable=AsyncMock) as mock_eval,
+        patch(
+            "eval_runner.execution_service.submit_cli_evaluation", new_callable=AsyncMock
+        ) as mock_eval,
         patch("eval_runner.metrics.calculate_consensus_scoring", return_value=1.0),
         patch("builtins.open", MagicMock()),
     ):

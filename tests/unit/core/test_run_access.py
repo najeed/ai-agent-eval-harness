@@ -1,7 +1,7 @@
 """Shared CLI/REST run access and tenant/workspace isolation contracts."""
 
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from flask import Flask
@@ -255,32 +255,43 @@ async def test_cli_api_scope_denial_and_unsafe_id_transport_status(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("context", [None, OWNER])
-async def test_cli_submission_binds_same_scope_to_manifest_and_execution_metadata(context):
+async def test_cli_submission_binds_same_scope_to_manifest_and_execution_metadata(
+    context, tmp_path, monkeypatch
+):
+    from eval_runner import config
     from eval_runner.execution_service import submit_cli_evaluation
 
-    engine = AsyncMock(return_value="submitted")
-    result = await submit_cli_evaluation(
-        scenario={"id": "scoped-scenario", "metadata": {"version": "1.0.0"}},
-        run_id="owned",
-        attempts=1,
-        base_seed=0,
-        execution_mode="live",
-        clean_args={},
-        plugin_provenance={},
-        agent_metadata={"protocol": "http", "agent": "https://agent.example"},
-        engine_run_fn=engine,
-        context=context,
-    )
+    monkeypatch.setattr(config, "RUN_LOG_DIR", tmp_path / "runs")
+    with patch("eval_runner.runtime_services.resolve_execution_backend") as resolve_backend:
+        backend = resolve_backend.return_value
+        backend.submit.return_value = "submitted"
+        result = await submit_cli_evaluation(
+            scenario={
+                "id": "scoped-scenario",
+                "metadata": {"version": "1.0.0"},
+                "workflow": {"nodes": [{"id": "n1", "task_description": "Check"}]},
+            },
+            run_id="owned",
+            attempts=1,
+            base_seed=0,
+            execution_mode="live",
+            clean_args={},
+            plugin_provenance={},
+            agent_metadata={"protocol": "http", "agent": "https://agent.example"},
+            context=context,
+        )
     assert result == "submitted"
     expected = (
-        context if context is not None else {"tenant_id": "default", "workspace_id": "default"}
+        context
+        if context is not None
+        else {"org_id": "", "tenant_id": "", "workspace_id": "", "active_environment": ""}
     )
-    metadata = engine.call_args.kwargs["metadata"]
+    metadata = backend.submit.call_args.kwargs["metadata"]
     manifest = metadata["execution_manifest"]
     assert metadata["runtime_context"] == expected
     assert manifest["scope"] == expected
-    assert manifest["tenant_id"] == expected["tenant_id"]
-    assert manifest["workspace_id"] == expected["workspace_id"]
+    assert manifest["tenant_id"] == (expected["tenant_id"] or "default")
+    assert manifest["workspace_id"] == (expected["workspace_id"] or "default")
 
 
 @pytest.mark.parametrize(

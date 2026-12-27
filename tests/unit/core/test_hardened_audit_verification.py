@@ -210,40 +210,31 @@ def test_server_side_preflight_fingerprint_enforcement(tmp_path, monkeypatch):
         },
         "evaluation": {"assertions": []},
     }
-    scen_file = tmp_path / "test_scen.json"
+    scen_dir = tmp_path / "scenarios"
+    scen_dir.mkdir(parents=True, exist_ok=True)
+    scen_file = scen_dir / "test_scen.json"
     scen_file.write_text(json.dumps(scen_data), encoding="utf-8")
+    monkeypatch.setattr("eval_runner.config.PROJECT_ROOT", tmp_path)
 
     import eval_runner.loader
-    from agentv_runtime.manifest import compute_preflight_fingerprint, compute_scenario_hash
+    from agentv_runtime.manifest import compute_preflight_fingerprint
 
-    loaded_scen = eval_runner.loader.load_scenario(str(scen_file))
+    loaded_scen = eval_runner.loader.load_scenario_file(str(scen_file))
 
     from eval_runner.console.routes.scenarios import (
         _execution_scope_for_request,
-        resolve_execution_configs,
+        resolve_execution_request,
     )
 
-    # Compute expected fingerprint matching check_execution_readiness
-    agent_cfg, runtime_cfg = resolve_execution_configs({}, loaded_scen)
-    scen_meta = loaded_scen.get("metadata") or {}
     with app.test_request_context():
         req_scope = _execution_scope_for_request({})
-    valid_fp = compute_preflight_fingerprint(
-        scenario_id="sec_01",
-        scen_hash=compute_scenario_hash(loaded_scen),
-        endpoint=agent_cfg.get("endpoint"),
-        protocol=agent_cfg.get("protocol"),
-        max_turns=runtime_cfg.get("max_turns", 10),
-        agent_config=agent_cfg,
-        runtime_config=runtime_cfg,
-        scenario_version=str(scen_meta.get("version", "1.0.0")),
-        tenant_id=str((req_scope or {}).get("tenant_id") or "default"),
-        workspace_id=str((req_scope or {}).get("workspace_id") or "default"),
+    valid_fp = resolve_execution_request(
+        {},
+        loaded_scen,
         scope=req_scope,
-        seed=scen_meta.get("seed"),
-        execution_mode=str(scen_meta.get("execution_mode", "")),
-        evaluators=None,
-    )
+        identifier=scen_file.stem,
+        compute_pfp_fn=compute_preflight_fingerprint,
+    ).preflight_fingerprint
 
     client = app.test_client()
 

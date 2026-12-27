@@ -42,7 +42,9 @@ def test_evaluate_endpoint_security_wrong_key(client):
 def test_evaluate_endpoint_security_service_key(client, tmp_path):
     """Verify that /api/evaluate accepts the dedicated SERVICE_API_KEY with valid AES files."""
     # 1. Setup a real physical schema-compliant AES 1.3 scenario file
-    scenario_path = tmp_path / "it_test_scenario.json"
+    scen_dir = tmp_path / "scenarios"
+    scen_dir.mkdir(parents=True, exist_ok=True)
+    scenario_path = scen_dir / "it_test_scenario.json"
     scenario_path.write_text(
         json.dumps(
             {
@@ -69,7 +71,9 @@ def test_evaluate_endpoint_security_service_key(client, tmp_path):
         # We still mock Thread to avoid side effects of actual execution
         with patch("threading.Thread") as mock_thread:
             response = client.post(
-                "/api/v1/evaluate", json={"path": str(scenario_path.name)}, headers=headers
+                "/api/v1/evaluate",
+                json={"path": "scenarios/it_test_scenario.json"},
+                headers=headers,
             )
 
             # Successfully authorized and resolved
@@ -88,7 +92,9 @@ def test_evaluate_endpoint_security_dash_key_fallback(client, tmp_path):
     """
     Verify fallback behavior using a schema-compliant physical file.
     """
-    scenario_path = tmp_path / "fallback_test.json"
+    scen_dir = tmp_path / "scenarios"
+    scen_dir.mkdir(parents=True, exist_ok=True)
+    scenario_path = scen_dir / "fallback_test.json"
     scenario_path.write_text(
         json.dumps(
             {
@@ -123,6 +129,6 @@ def test_evaluate_endpoint_security_dash_key_fallback(client, tmp_path):
         with app.test_client() as c:
             headers = {"X-Api-Key": "fallback_dash_key"}
             response = c.post(
-                "/api/v1/evaluate", json={"path": str(scenario_path.name)}, headers=headers
+                "/api/v1/evaluate", json={"path": "scenarios/fallback_test.json"}, headers=headers
             )
             assert response.status_code == 200

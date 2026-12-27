@@ -54,5 +54,5 @@ def test_yaml_rejects_non_object_and_unsafe_constructor(tmp_path):
     with pytest.raises(ValueError, match="Scenario must be an object"):
         load_scenario(path)
     path.write_text("!!python/object:unknown.Type {}", encoding="utf-8")
-    with pytest.raises(yaml.constructor.ConstructorError):
+    with pytest.raises(ValueError, match="Invalid scenario YAML"):
         load_scenario(path)

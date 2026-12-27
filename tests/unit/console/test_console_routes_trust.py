@@ -167,7 +167,11 @@ def test_certify_run_rejects_incomplete_signer_output(client, console_jail):
             "_seq": 1,
             "event": "run_start",
             "scenario_id": "scen_1",
-            "data": {"execution_mode": "live", "execution_mode_declared": True},
+            "data": {
+                "execution_mode": "live",
+                "execution_mode_declared": True,
+                "scenario_data": {"id": "scen_1", "version": "1.0.0"},
+            },
         }
     )
     assert_ev = json.dumps(
@@ -184,12 +188,7 @@ def test_certify_run_rejects_incomplete_signer_output(client, console_jail):
     )
     _sync_capture_receipt(console_jail, run_id)
 
-    with (
-        patch("eval_runner.verifier.TraceVerifier.sign_trace_bytes") as mock_sign,
-        patch(
-            "eval_runner.loader.load_scenario", return_value={"id": "scen_1", "version": "1.0.0"}
-        ),
-    ):
+    with patch("eval_runner.verifier.TraceVerifier.sign_trace_bytes") as mock_sign:
         mock_sign.return_value = {
             "trace_hash": "fake_hash",
             "compliance": {"status": "pass", "score": 1.0},
@@ -248,7 +247,11 @@ def test_certify_run_fail_closed_computed_fail(client, console_jail):
             "_seq": 1,
             "event": "run_start",
             "scenario_id": "scen_1",
-            "data": {"execution_mode": "live", "execution_mode_declared": True},
+            "data": {
+                "execution_mode": "live",
+                "execution_mode_declared": True,
+                "scenario_data": {"id": "scen_1", "version": "1.0.0"},
+            },
         }
     )
     assert_ev = json.dumps(
@@ -267,12 +270,7 @@ def test_certify_run_fail_closed_computed_fail(client, console_jail):
     )
     _sync_capture_receipt(console_jail, run_id)
 
-    with (
-        patch("eval_runner.verifier.TraceVerifier.sign_trace_bytes") as mock_sign,
-        patch(
-            "eval_runner.loader.load_scenario", return_value={"id": "scen_1", "version": "1.0.0"}
-        ),
-    ):
+    with patch("eval_runner.verifier.TraceVerifier.sign_trace_bytes") as mock_sign:
         mock_sign.return_value = {
             "trace_hash": "fake_hash",
             "compliance": {"status": "fail", "score": 0.0},
@@ -469,7 +467,11 @@ def test_certify_run_generic_exception(client, console_jail):
             "_seq": 1,
             "event": "run_start",
             "scenario_id": "scen_1",
-            "data": {"execution_mode": "live", "execution_mode_declared": True},
+            "data": {
+                "execution_mode": "live",
+                "execution_mode_declared": True,
+                "scenario_data": {"id": "scen_1", "version": "1.0.0"},
+            },
         }
     )
     assert_ev = json.dumps(
@@ -486,14 +488,9 @@ def test_certify_run_generic_exception(client, console_jail):
     )
     _sync_capture_receipt(console_jail, run_id)
 
-    with (
-        patch(
-            "eval_runner.verifier.TraceVerifier.sign_trace_bytes",
-            side_effect=Exception("Critical Failure"),
-        ),
-        patch(
-            "eval_runner.loader.load_scenario", return_value={"id": "scen_1", "version": "1.0.0"}
-        ),
+    with patch(
+        "eval_runner.verifier.TraceVerifier.sign_trace_bytes",
+        side_effect=Exception("Critical Failure"),
     ):
         res = client.post(
             "/api/v1/certify",

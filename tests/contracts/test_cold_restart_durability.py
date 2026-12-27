@@ -12,6 +12,7 @@ Proves that:
 
 from __future__ import annotations
 
+import inspect
 import os
 import tempfile
 from pathlib import Path
@@ -219,6 +220,8 @@ class TestColdRestartDurabilityContract:
                         metadata={"runtime_context": scope_a},
                         background=False,
                     )
+                    if inspect.isawaitable(resumed_result):
+                        resumed_result = await resumed_result
 
                 assert isinstance(resumed_result, (EvaluationResult, list))
                 assert backend_2.status(run_id)["status"] == "COMPLETED"

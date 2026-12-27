@@ -25,8 +25,13 @@ from eval_runner.console.scenario_store import (
     scenario_save_path,
     write_scenario,
 )
-from eval_runner.execution_service import resolve_execution_configs, resolve_execution_request
-from eval_runner.loader import validate_scenario_structure
+from eval_runner.execution_service import (
+    ExecutionPreflightError,
+    resolve_execution_configs,
+    resolve_execution_request,
+    validate_execution_preflight,
+)
+from eval_runner.loader import VALID_VALIDATION_PROFILES, validate_scenario_structure
 from eval_runner.mutations.mutation_registry import capability as mutation_capability
 
 from ..auth_manager import Permission, active_runtime_context, require_permission
@@ -281,14 +286,29 @@ def validate_scenario_body():
     structured errors and warnings suitable for inline composer display.
     """
     body = request.json or {}
+    if not isinstance(body, dict):
+        return jsonify({"error": "Request body must be a JSON object"}), 400
     raw_data = body.get("scenario") or body
     if not raw_data or not isinstance(raw_data, dict):
         return jsonify(
             {"valid": False, "errors": ["Request body must be a JSON scenario object"]}
         ), 400
 
-    enforce_schema = bool(body.get("enforce_schema", False))
-    valid, errors = validate_scenario_structure(raw_data, enforce_schema=enforce_schema)
+    enforce_schema = bool(body.get("enforce_schema", True))
+    profile = str(body.get("profile") or "full").strip()
+    if profile not in VALID_VALIDATION_PROFILES:
+        return jsonify(
+            {
+                "valid": False,
+                "errors": [
+                    f"Unsupported validation profile '{profile}'. "
+                    f"Expected one of: {', '.join(VALID_VALIDATION_PROFILES)}"
+                ],
+            }
+        ), 400
+    valid, errors = validate_scenario_structure(
+        raw_data, enforce_schema=enforce_schema, profile=profile
+    )
 
     # Produce per-node error map for inline canvas annotation
     node_errors: dict[str, list[str]] = {}
@@ -307,6 +327,7 @@ def validate_scenario_body():
     return jsonify(
         {
             "valid": valid,
+            "profile": profile,
             "errors": errors,
             "node_errors": node_errors,
             "field_errors": field_errors,
@@ -333,7 +354,10 @@ def validate_scenario_schema(scenario_id):
         if matches:
             abs_path = matches[0]
 
-    raw_data = request.json.get("scenario") if request.json else None
+    body = request.json or {}
+    if not isinstance(body, dict):
+        return jsonify({"error": "Request body must be a JSON object"}), 400
+    raw_data = body.get("scenario")
 
     if not raw_data and abs_path and abs_path.exists():
         with open(abs_path, encoding="utf-8") as f:
@@ -342,13 +366,27 @@ def validate_scenario_schema(scenario_id):
     if not raw_data:
         return jsonify({"valid": False, "errors": ["Scenario document missing or empty"]}), 400
 
-    enforce_schema = bool(request.json.get("enforce_schema", False)) if request.json else False
-    valid, errors = validate_scenario_structure(raw_data, enforce_schema=enforce_schema)
+    enforce_schema = bool(body.get("enforce_schema", True))
+    profile = str(body.get("profile") or "full").strip()
+    if profile not in VALID_VALIDATION_PROFILES:
+        return jsonify(
+            {
+                "valid": False,
+                "errors": [
+                    f"Unsupported validation profile '{profile}'. "
+                    f"Expected one of: {', '.join(VALID_VALIDATION_PROFILES)}"
+                ],
+            }
+        ), 400
+    valid, errors = validate_scenario_structure(
+        raw_data, enforce_schema=enforce_schema, profile=profile
+    )
     warnings: list[str] = []
 
     return jsonify(
         {
             "valid": valid,
+            "profile": profile,
             "errors": errors,
             "warnings": warnings,
             "status": "Validated" if valid else "Invalid",
@@ -365,10 +403,11 @@ def check_execution_readiness():
     """
     import time as _time
 
-    from eval_runner import config
     from eval_runner.simulators import get_simulator_registry
 
     data = request.json or {}
+    if not isinstance(data, dict):
+        return jsonify({"error": "Request body must be a JSON object"}), 400
     scope = _execution_scope_for_request(data)
     if scope is None:
         return jsonify({"error": "Not found"}), 404
@@ -378,34 +417,17 @@ def check_execution_readiness():
     checks: list[dict[str, Any]] = []
 
     # 1. Scenario Resolution & Validation
-    catalog = get_catalog()
-    abs_path = catalog.get_absolute_path(scen_id) if scen_id else None
-    if scen_id and (not abs_path or not abs_path.exists()):
-        matches = list(config.PROJECT_ROOT.glob(f"industries/**/scenarios/{scen_id}.json")) + list(
-            config.PROJECT_ROOT.glob(f"scenarios/**/{scen_id}.json")
-        )
-        if matches:
-            abs_path = matches[0]
+    from jsonschema import ValidationError
 
     scen_data = data.get("scenario_data")
-
-    if not scen_data and abs_path and abs_path.exists():
+    if not scen_data and isinstance(scen_id, str) and scen_id:
         try:
-            import eval_runner.loader
+            from eval_runner.loader import load_scenario_file
 
-            loaded = eval_runner.loader.load_scenario(abs_path)
-            scen_data = loaded[0] if isinstance(loaded, list) else loaded
-        except (OSError, RuntimeError, ValueError, TypeError, KeyError, AttributeError):
-            logger.debug(
-                "Scenario preflight loading failed",
-                extra={"operation": "check_execution_readiness"},
-                exc_info=True,
-            )
-            try:
-                with open(abs_path, encoding="utf-8") as f:
-                    scen_data = json.load(f)
-            except (OSError, ValueError, TypeError) as e:
-                logger.debug(f"Failed to read scenario file for preflight: {e}", exc_info=True)
+            abs_path = _resolve_approved_scenario_path(scen_id, get_catalog())
+            scen_data = load_scenario_file(abs_path)
+        except (OSError, ValueError, ValidationError):
+            logger.debug("Scenario preflight loading failed", exc_info=True)
 
     if not scen_data:
         checks.append(
@@ -858,13 +880,16 @@ def check_execution_readiness():
         overall_status = "CONFIGURED" if has_warnings else "READY"
 
     signing_type = "ed25519" if signing_state.is_verifiable else "ephemeral"
-    resolved_req = resolve_execution_request(
-        data,
-        scen_data,
-        scope=scope,
-        identifier=str(scen_id or ""),
-        compute_pfp_fn=compute_preflight_fingerprint,
-    )
+    try:
+        resolved_req = resolve_execution_request(
+            data,
+            scen_data,
+            scope=scope,
+            identifier=str(scen_id or ""),
+            compute_pfp_fn=compute_preflight_fingerprint,
+        )
+    except ValueError as exc:
+        return jsonify({"error": str(exc), "message": str(exc)}), 400
 
     manifest = {
         "scenario_id": resolved_req.scenario_id,
@@ -1168,6 +1193,50 @@ def refresh_index():
         return jsonify({"error": str(e)}), 500
 
 
+def _approved_scenario_roots(catalog: ScenarioCatalog) -> list[Path]:
+    """Return resolved directory roots approved for REST scenario execution."""
+    candidates = [
+        config.PROJECT_ROOT / "scenarios",
+        config.PROJECT_ROOT / "industries",
+        catalog.root_dir / "scenarios",
+        catalog.root_dir / "industries",
+    ]
+    extra = os.environ.get("AGENTV_APPROVED_SCENARIO_ROOTS", "")
+    for entry in extra.split(os.pathsep):
+        cleaned = entry.strip()
+        if cleaned:
+            candidates.append(Path(cleaned))
+    roots: list[Path] = []
+    seen: set[Path] = set()
+    for candidate in candidates:
+        try:
+            resolved = candidate.resolve(strict=False)
+        except (OSError, RuntimeError):
+            logger.warning("Unable to resolve configured scenario root", exc_info=True)
+            continue
+        if resolved not in seen:
+            seen.add(resolved)
+            roots.append(resolved)
+    return roots
+
+
+def _resolve_approved_scenario_path(raw_path: str, catalog: ScenarioCatalog) -> Path:
+    """Resolve only regular files within server-approved scenario roots."""
+    roots = _approved_scenario_roots(catalog)
+    try:
+        target = catalog.get_absolute_path(raw_path) or (config.PROJECT_ROOT / raw_path)
+        resolved = target.resolve()
+    except (OSError, RuntimeError, ValueError) as exc:
+        raise PermissionError("Invalid scenario path") from exc
+    if not any(resolved.is_relative_to(root) for root in roots):
+        if Path(raw_path).name == raw_path and not target.exists():
+            raise FileNotFoundError(f"Scenario not found: {raw_path}")
+        raise PermissionError("Scenario path is outside approved scenario roots")
+    if not resolved.is_file():
+        raise FileNotFoundError(f"Scenario not found: {raw_path}")
+    return resolved
+
+
 @scenario_bp.route("/v1/evaluate", methods=["POST"])
 @require_permission(Permission.EVAL_TRIGGER)
 def evaluate_scenario():
@@ -1178,35 +1247,28 @@ def evaluate_scenario():
     from eval_runner.runtime_services import resolve_execution_backend
 
     data = request.json or {}
+    if not isinstance(data, dict):
+        return jsonify({"error": "Request body must be a JSON object"}), 400
     scope = _execution_scope_for_request(data)
     if scope is None:
         # Do not permit caller-selected manifest provenance for an unscoped
         # principal, and do not reveal whether a requested scenario exists.
         return jsonify({"error": "Not found"}), 404
-    path = data.get("path")
-    if not path:
+    raw_path = data.get("path")
+    if not raw_path or not isinstance(raw_path, str):
         return jsonify({"error": "Missing scenario path"}), 400
 
-    catalog = ScenarioCatalog.get_instance()
-    abs_path = catalog.get_absolute_path(path)
-
-    if abs_path and abs_path.exists():
-        path = str(abs_path)
-    else:
-        target = Path(path)
-        if not target.is_absolute():
-            target = config.PROJECT_ROOT / path
-        if target.exists():
-            path = str(target)
-        else:
-            msg = f"Scenario not found: {path}"
-            return jsonify({"error": msg, "message": msg}), 404
+    from jsonschema import ValidationError
 
     try:
-        scen = eval_runner.loader.load_scenario(path)
-    except Exception as e:
-        logger.error(f"Scenario load failed: {e}", exc_info=True)
-        return jsonify({"error": f"Failed to load scenario: {str(e)}", "message": str(e)}), 500
+        path = str(_resolve_approved_scenario_path(raw_path, ScenarioCatalog.get_instance()))
+        scen = eval_runner.loader.load_scenario_file(path)
+    except FileNotFoundError as exc:
+        return jsonify({"error": str(exc), "message": str(exc)}), 404
+    except PermissionError as exc:
+        return jsonify({"error": str(exc), "message": str(exc)}), 403
+    except (ValueError, ValidationError) as exc:
+        return jsonify({"error": "Invalid scenario", "message": str(exc)}), 400
 
     identifier = Path(path).stem
     # [P0-12] Collision-proof run IDs: UUIDv7 suffix (time-ordered, unique).
@@ -1215,9 +1277,6 @@ def evaluate_scenario():
     _u7 = getattr(_uuid, "uuid7", None)
     unique_suffix = _u7().hex if callable(_u7) else _uuid.uuid4().hex
     run_id = f"run-{identifier}-{unique_suffix}"
-
-    meta = data.get("metadata") or {}
-    agent_config, runtime_config = resolve_execution_configs(data, scen)
 
     # [N1 Server-Side Readiness Enforcement]
     meta = data.get("metadata") or {}
@@ -1229,7 +1288,6 @@ def evaluate_scenario():
     )
 
     is_prod = config.is_production()
-    require_preflight = is_prod or os.getenv("EVAL_REQUIRE_PREFLIGHT", "false").lower() == "true"
 
     if force_launch and is_prod:
         from eval_runner.console.auth_manager import Permission, get_auth_provider
@@ -1249,47 +1307,27 @@ def evaluate_scenario():
                 403,
             )
 
-    resolved_req = resolve_execution_request(
-        data,
-        scen,
-        scope=scope,
-        identifier=identifier,
-        compute_pfp_fn=compute_preflight_fingerprint,
-    )
-    expected_fingerprint = resolved_req.preflight_fingerprint
-
-    if provided_fingerprint:
-        if provided_fingerprint != expected_fingerprint:
-            return (
-                jsonify(
-                    {
-                        "error": (
-                            f"PreflightFingerprintMismatch: Provided fingerprint "
-                            f"'{provided_fingerprint}' does not match expected "
-                            f"'{expected_fingerprint}'. Scenario or runtime "
-                            "configuration was modified after preflight check."
-                        ),
-                        "message": "Stale or mismatched preflight fingerprint",
-                        "expected_fingerprint": expected_fingerprint,
-                        "provided_fingerprint": provided_fingerprint,
-                    }
-                ),
-                400,
-            )
-    elif require_preflight and not force_launch:
-        return (
-            jsonify(
-                {
-                    "error": (
-                        "PreflightRequired: Missing preflight_fingerprint. "
-                        "Run preflight readiness check before launching."
-                    ),
-                    "message": "Missing preflight fingerprint",
-                    "expected_fingerprint": expected_fingerprint,
-                }
-            ),
-            400,
+    try:
+        resolved_req = resolve_execution_request(
+            data,
+            scen,
+            scope=scope,
+            identifier=identifier,
+            compute_pfp_fn=compute_preflight_fingerprint,
         )
+    except ValueError as exc:
+        return jsonify({"error": str(exc), "message": str(exc)}), 400
+    try:
+        validate_execution_preflight(resolved_req, provided_fingerprint, bypass=force_launch)
+    except ExecutionPreflightError as exc:
+        return jsonify(
+            {
+                "error": str(exc),
+                "message": exc.message,
+                "expected_fingerprint": resolved_req.preflight_fingerprint,
+                "provided_fingerprint": provided_fingerprint,
+            }
+        ), 400
 
     run_store = get_run_store()
     composed = {}
@@ -1329,7 +1367,7 @@ def evaluate_scenario():
         except Exception:
             logger.error("Application execution composition failed", exc_info=True)
             return jsonify({"error": "Application execution composition unavailable"}), 503
-    from eval_runner.execution_service import submit_console_evaluation
+    from eval_runner.execution_service import submit_evaluation
 
     composed_meta = dict(composed.get("metadata") or {})
     trusted_metadata = {
@@ -1347,18 +1385,22 @@ def evaluate_scenario():
         for key in ("runner", "approval_store", "checkpoint_store", "artifact_store")
         if composed.get(key) is not None
     }
-    manifest = submit_console_evaluation(
-        run_id=run_id,
-        scenario_data=scen,
-        identifier=identifier,
-        resolved_req=resolved_req,
-        scope=scope,
-        created_by=str(getattr(g, "verified_principal", {}).get("id", "system")),
-        trusted_metadata=trusted_metadata,
-        run_store=run_store,
-        backend=backend,
-        submit_deps=submit_deps,
-    )
+    try:
+        manifest, _ = submit_evaluation(
+            run_id=run_id,
+            scenario_data=scen,
+            identifier=identifier,
+            resolved_req=resolved_req,
+            scope=scope,
+            created_by=str(getattr(g, "verified_principal", {}).get("id", "system")),
+            trusted_metadata=trusted_metadata,
+            run_store=run_store,
+            backend=backend,
+            submit_deps=submit_deps,
+            background=True,
+        )
+    except ValueError as exc:
+        return jsonify({"error": str(exc), "message": str(exc)}), 400
 
     return jsonify(
         {

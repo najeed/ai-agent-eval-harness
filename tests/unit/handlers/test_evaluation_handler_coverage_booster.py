@@ -42,13 +42,12 @@ async def test_handle_evaluate_metadata_error():
 
     with (
         patch("eval_runner.loader.load_dataset", return_value=[{"id": "1"}]),
-        patch("eval_runner.engine.run_evaluation") as mock_run,
+        patch("eval_runner.execution_service.submit_cli_evaluation") as mock_run,
     ):
         await evaluation.handle_evaluate(args_no_dict)
         mock_run.assert_called()
-        # Verify metadata['args'] is {}
         call_args = mock_run.call_args[1]
-        assert call_args["metadata"]["args"] == {}
+        assert call_args["clean_args"] == {}
 
 
 @pytest.mark.asyncio
@@ -85,7 +84,7 @@ async def test_handle_run_overrides(tmp_path):
 
     with (
         patch("eval_runner.loader.load_scenario", return_value={"id": "1"}),
-        patch("eval_runner.engine.run_evaluation"),
+        patch("eval_runner.execution_service.submit_cli_evaluation"),
     ):
         await evaluation.handle_run(args)
         assert os.environ["RUN_LOG_DIR"] == "custom_logs"

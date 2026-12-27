@@ -46,23 +46,67 @@ def client(app):
 
 def test_routes_scenarios_industrial_resilience(client, tmp_path, monkeypatch):
     """Verifies that scenario evaluation routes handle physical exists checks correctly."""
+    import json
+
     base = tmp_path.resolve()
     monkeypatch.setattr(config, "PROJECT_ROOT", base)
-    (base / "s1.json").write_text("{}")
+    monkeypatch.setattr(rs_scen.ScenarioCatalog, "_instance", None)
+    scen_dir = base / "scenarios"
+    scen_dir.mkdir(parents=True, exist_ok=True)
+    scen_payload = {
+        "aes_version": 1.4,
+        "id": "s1",
+        "title": "g",
+        "workflow": {
+            "nodes": [
+                {
+                    "id": "n1",
+                    "task_description": "Run",
+                    "success_criteria": [{"metric": "accuracy", "threshold": 1.0}],
+                }
+            ],
+            "edges": [],
+        },
+        "evaluation": {},
+        "metadata": {"id": "s1", "name": "g", "compliance_level": "Standard"},
+    }
+    (scen_dir / "s1.json").write_text(json.dumps(scen_payload), encoding="utf-8")
 
     with patch.object(rs_scen, "get_catalog") as mock_get_cat:
         mock_cat = MagicMock()
         mock_get_cat.return_value = mock_cat
-        mock_cat.get_absolute_path.return_value = base / "s1.json"
+        mock_cat.get_absolute_path.return_value = scen_dir / "s1.json"
 
         with patch.object(
             rs_scen.loader,
-            "load_scenario",
-            return_value={"title": "g", "workflow": {"steps": []}, "metadata": {}},
+            "load_scenario_file",
+            return_value={
+                "aes_version": 1.4,
+                "id": "s1",
+                "title": "g",
+                "workflow": {
+                    "nodes": [
+                        {
+                            "id": "n1",
+                            "task_description": "Run",
+                            "success_criteria": [{"metric": "accuracy", "threshold": 1.0}],
+                        }
+                    ],
+                    "edges": [],
+                },
+                "evaluation": {},
+                "metadata": {"id": "s1", "name": "g", "compliance_level": "Standard"},
+            },
         ):
-            with patch.object(rs_scen.engine, "run_evaluation"):
-                resp = client.post("/v1/evaluate", json={"path": "s1.json"})
-                assert resp.status_code == 200
+            with patch(
+                "eval_runner.reference.inprocess_backend.InProcessExecutionBackend.submit",
+                return_value="run-resilience",
+            ):
+                resp = client.post(
+                    "/v1/evaluate",
+                    json={"path": "scenarios/s1.json", "force_launch": True},
+                )
+                assert resp.status_code == 200, resp.get_json()
 
 
 def test_routes_system_docs_resolution(client, tmp_path, monkeypatch):

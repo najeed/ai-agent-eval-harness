@@ -108,8 +108,10 @@ async def handle_aes_validate(args):
                     else:
                         data = json.load(f)
 
+                raw_profile = getattr(args, "profile", None)
+                profile = raw_profile if isinstance(raw_profile, str) and raw_profile else "full"
                 valid, errors = loader.validate_scenario_structure(
-                    data, enforce_schema=True, profile="aes_schema"
+                    data, enforce_schema=True, profile=profile
                 )
                 if not valid:
                     raise ValueError("; ".join(errors))

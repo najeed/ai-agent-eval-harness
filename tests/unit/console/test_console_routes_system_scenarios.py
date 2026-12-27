@@ -120,14 +120,22 @@ def test_save_scenario_validation(client):
 
 
 def test_evaluate_scenario_absolute_path(client, console_jail):
-    scen_path = console_jail["root"] / "my.json"
+    scen_dir = console_jail["root"] / "scenarios"
+    scen_dir.mkdir(parents=True, exist_ok=True)
+    scen_path = scen_dir / "my.json"
     scen_path.write_text('{"id": "s1"}', encoding="utf-8")
 
     from eval_runner.reference.inprocess_backend import InProcessExecutionBackend
 
     backend = InProcessExecutionBackend.get_instance()
     with (
-        patch("eval_runner.loader.load_scenario", return_value={"id": "s1"}),
+        patch(
+            "eval_runner.loader.load_scenario_file",
+            return_value={
+                "id": "s1",
+                "workflow": {"nodes": [{"id": "n1", "task_description": "Run"}]},
+            },
+        ),
         patch.object(
             backend, "submit", return_value={"status": "started", "run_id": "run-test"}
         ) as mock_submit,
@@ -142,7 +150,9 @@ def test_async_evaluation_registration_does_not_reserve_evidence_vault(client, c
     """Console dispatch gives execution the same active store used at acceptance."""
     from eval_runner.reference.inprocess_backend import InProcessExecutionBackend
 
-    scenario_path = console_jail["root"] / "async.json"
+    scen_dir = console_jail["root"] / "scenarios"
+    scen_dir.mkdir(parents=True, exist_ok=True)
+    scenario_path = scen_dir / "async.json"
     scenario_path.write_text('{"id": "async-scenario"}', encoding="utf-8")
     started = threading.Event()
     release = threading.Event()
@@ -200,7 +210,13 @@ def test_async_evaluation_registration_does_not_reserve_evidence_vault(client, c
                 "eval_runner.storage_resolver.resolve_run_storage_provider",
                 return_value=active_store,
             ),
-            patch("eval_runner.loader.load_scenario", return_value={"id": "async-scenario"}),
+            patch(
+                "eval_runner.loader.load_scenario_file",
+                return_value={
+                    "id": "async-scenario",
+                    "workflow": {"nodes": [{"id": "n1", "task_description": "Run"}]},
+                },
+            ),
         ):
             response = client.post("/api/v1/evaluate", json={"path": str(scenario_path)})
             assert response.status_code == 200
@@ -217,7 +233,9 @@ def test_async_evaluation_registration_does_not_reserve_evidence_vault(client, c
 
 
 def test_evaluate_forwards_execution_composer_providers_to_backend(client, console_jail):
-    scenario_path = console_jail["root"] / "composed.json"
+    scen_dir = console_jail["root"] / "scenarios"
+    scen_dir.mkdir(parents=True, exist_ok=True)
+    scenario_path = scen_dir / "composed.json"
     scenario_path.write_text('{"id": "composed-scenario", "steps": []}', encoding="utf-8")
 
     sentinel_runner = MagicMock()
@@ -270,7 +288,13 @@ def test_evaluate_forwards_execution_composer_providers_to_backend(client, conso
                 "eval_runner.runtime_services.resolve_execution_backend",
                 return_value=StubBackend(),
             ),
-            patch("eval_runner.loader.load_scenario", return_value={"id": "composed-scenario"}),
+            patch(
+                "eval_runner.loader.load_scenario_file",
+                return_value={
+                    "id": "composed-scenario",
+                    "workflow": {"nodes": [{"id": "n1", "task_description": "Run"}]},
+                },
+            ),
         ):
             response = client.post(
                 "/api/v1/evaluate",
@@ -303,7 +327,9 @@ def test_evaluate_forwards_execution_composer_providers_to_backend(client, conso
     "failure", ["none", "not_callable", "raises", "not_mapping", "partial", "missing_binding"]
 )
 def test_invalid_installed_composer_cannot_reserve_or_dispatch(client, console_jail, failure):
-    scenario_path = console_jail["root"] / "invalid-composition.json"
+    scen_dir = console_jail["root"] / "scenarios"
+    scen_dir.mkdir(parents=True, exist_ok=True)
+    scenario_path = scen_dir / "invalid-composition.json"
     scenario_path.write_text('{"id": "invalid-composition", "steps": []}', encoding="utf-8")
     store = MagicMock()
 
@@ -334,7 +360,13 @@ def test_invalid_installed_composer_cannot_reserve_or_dispatch(client, console_j
             "eval_runner.runtime_services.resolve_execution_backend",
             side_effect=AssertionError("Invalid composition reached backend"),
         ),
-        patch("eval_runner.loader.load_scenario", return_value={"id": "invalid-composition"}),
+        patch(
+            "eval_runner.loader.load_scenario_file",
+            return_value={
+                "id": "invalid-composition",
+                "workflow": {"nodes": [{"id": "n1", "task_description": "Run"}]},
+            },
+        ),
     ):
         response = client.post("/api/v1/evaluate", json={"path": str(scenario_path)})
     assert response.status_code == 503
@@ -428,13 +460,15 @@ def test_debugger_state_historical_rehydrate(client, console_jail):
 
 
 def test_evaluate_scenario_load_fail(client, console_jail):
-    scen_path = console_jail["root"] / "broken.json"
+    scen_dir = console_jail["root"] / "scenarios"
+    scen_dir.mkdir(parents=True, exist_ok=True)
+    scen_path = scen_dir / "broken.json"
     scen_path.write_text("{}", encoding="utf-8")
 
-    with patch("eval_runner.loader.load_scenario", side_effect=ValueError("Corrupt Spec")):
+    with patch("eval_runner.loader.load_scenario_file", side_effect=ValueError("Corrupt Spec")):
         res = client.post("/api/v1/evaluate", json={"path": str(scen_path)})
-        assert res.status_code == 500
-        assert "Corrupt Spec" in res.get_json()["error"]
+        assert res.status_code == 400
+        assert "Corrupt Spec" in res.get_json()["message"]
 
 
 def test_mutate_scenario_exception(client):
@@ -545,7 +579,10 @@ def test_spec_to_eval_exception(client):
 
 
 def test_evaluate_scenario_not_found(client, console_jail):
-    """Verify 404 when scenario is missing from catalog and disk."""
+    """Verify 404 when scenario is missing from catalog and disk, and 403 outside approved roots."""
+    res_outside = client.post("/api/v1/evaluate", json={"path": "../ghost.json"})
+    assert res_outside.status_code == 403
+
     res = client.post("/api/v1/evaluate", json={"path": "ghost.json"})
     assert res.status_code == 404
     assert "Scenario not found" in res.get_json()["error"]

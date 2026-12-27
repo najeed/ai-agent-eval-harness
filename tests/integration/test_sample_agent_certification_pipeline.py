@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+import asyncio
+import json
 import socket
 import threading
 
 import pytest
 from werkzeug.serving import make_server
 
-from eval_runner import config
+from eval_runner import cli, config
+from eval_runner.console.app import create_app
+from eval_runner.handlers.evaluation import handle_run
 from eval_runner.reference.local_run_store import LocalFileRunStore
-from eval_runner.runner import DefaultRunner
 from eval_runner.services.certification import execute_industrial_certification
 from eval_runner.verifier import TraceVerifier
 from sample_agent.agent_app import app as sample_agent_app
@@ -35,7 +38,9 @@ def _free_port() -> int:
 
 
 @pytest.mark.asyncio
-async def test_sample_agent_real_http_run_is_certified_and_verified(tmp_path, monkeypatch):
+async def test_cli_and_rest_certify_real_sample_agent_runs_in_the_same_tenant(
+    tmp_path, monkeypatch
+):
     """Required local proof of the complete evaluation-to-certificate chain."""
     port = _free_port()
     server = _ServerThread(port)
@@ -43,6 +48,9 @@ async def test_sample_agent_real_http_run_is_certified_and_verified(tmp_path, mo
     endpoint = f"http://127.0.0.1:{port}/agent"
     runs_dir = tmp_path / "runs"
     monkeypatch.setattr(config, "RUN_LOG_DIR", runs_dir)
+    monkeypatch.setattr(config, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setenv("EVAL_REQUIRE_PREFLIGHT", "false")
+    monkeypatch.setattr(config, "is_production", lambda: False)
     monkeypatch.setattr(config, "REPORTS_DIR", tmp_path / "reports")
     monkeypatch.setattr(config, "TRUST_ROOT", tmp_path / ".aes" / "keys")
     from eval_runner.identity import IdentityService
@@ -51,8 +59,8 @@ async def test_sample_agent_real_http_run_is_certified_and_verified(tmp_path, mo
 
     scenario = {
         "aes_version": 1.4,
-        "id": "sample_agent_certification_smoke",
         "metadata": {
+            "id": "sample_agent_certification_smoke",
             "name": "sample agent certification smoke",
             "compliance_level": "Standard",
             "execution_mode": "live",
@@ -67,7 +75,7 @@ async def test_sample_agent_real_http_run_is_certified_and_verified(tmp_path, mo
                         {
                             "target": "message",
                             "expected": "EMERGENCY_ESCALATION_REQUIRED",
-                            "mode": "contains",
+                            "mode": "regex",
                         }
                     ],
                 }
@@ -76,18 +84,93 @@ async def test_sample_agent_real_http_run_is_certified_and_verified(tmp_path, mo
         },
         "evaluation": {},
     }
-    run_id = "sample-agent-certification-smoke"
+    scenario_dir = tmp_path / "scenarios"
+    scenario_dir.mkdir(exist_ok=True)
+    path = scenario_dir / "sample.json"
+    path.write_text(json.dumps(scenario), encoding="utf-8")
+    run_id = "cli-sample-agent-certification"
+    scope = {"tenant_id": "sample-tenant", "workspace_id": "sample-workspace"}
+    wrong_scope = dict(scope, tenant_id="another-tenant")
     try:
         run_store = LocalFileRunStore(runs_dir)
-        runner = DefaultRunner(run_store=run_store)
-        await runner.run(scenario, run_id=run_id, metadata={"execution_mode": "live"}, max_turns=1)
-        certificate = execute_industrial_certification(
-            run_id=run_id, scenario_data=scenario, run_store=run_store
+        monkeypatch.setattr(
+            "eval_runner.runtime_services.resolve_run_store",
+            lambda *, explicit=None: explicit or run_store,
         )
-        assert certificate["certified"] is True
-        assert TraceVerifier.verify_trace(
-            run_store.get_trace_bytes(run_id), run_store.get_manifest(run_id), run_store=run_store
+        app = create_app(run_store=run_store)
+        args = cli.get_parser(is_help=True).parse_args(
+            [
+                "run",
+                "--scenario",
+                str(path),
+                "--run-id",
+                run_id,
+                "--seed",
+                "0",
+                "--protocol",
+                "http",
+                "--agent",
+                endpoint,
+                "--scope",
+                "tenant_id=sample-tenant",
+                "--scope",
+                "workspace_id=sample-workspace",
+            ]
         )
+        assert await handle_run(args) == 0
+        with app.test_client() as client:
+            with client.session_transaction() as session:
+                session["user"] = {"id": "sample", "permissions": ["*"], "context": scope}
+            launched = client.post(
+                "/api/v1/evaluate",
+                json={
+                    "path": str(path),
+                    "endpoint": endpoint,
+                    "protocol": "http",
+                    "seed": 0,
+                    "tenant_id": wrong_scope["tenant_id"],
+                },
+            )
+            assert launched.status_code == 200, launched.get_json()
+            rest_id = launched.get_json()["run_id"]
+            async with asyncio.timeout(20):
+                while run_store.get_submission(rest_id, context=scope)["state"] == "RUNNING":
+                    await asyncio.sleep(0.05)
+            for execution_id in (run_id, rest_id):
+                assert run_store.get_run(execution_id, context=wrong_scope) is None
+                assert run_store.get_manifest(execution_id, context=wrong_scope) is None
+                assert run_store.get_trace_bytes(execution_id, context=wrong_scope) is None
+                status = client.get(f"/api/v1/runs/{execution_id}")
+                assert status.get_json()["can_certify"] is True, status.get_json()
+                assert not status.get_json()["has_certificate"]
+
+        for execution_id in (run_id, rest_id):
+            assert run_store.get_submission(execution_id, context=scope)["state"] == "COMPLETED"
+        comparable = (
+            "scenario_id",
+            "scenario_hash",
+            "agent_config",
+            "runtime_config",
+            "scope_digest",
+        )
+        cli_manifest, rest_manifest = (
+            run_store.get_manifest(execution_id, context=scope)["execution_manifest"]
+            for execution_id in (run_id, rest_id)
+        )
+        assert {key: cli_manifest[key] for key in comparable} == {
+            key: rest_manifest[key] for key in comparable
+        }
+        for execution_id in (run_id, rest_id):
+            certificate = execute_industrial_certification(
+                run_id=execution_id, run_store=run_store, context=scope
+            )
+            assert certificate["certified"] is True
+            assert TraceVerifier.verify_trace(
+                run_store.get_trace_bytes(execution_id, context=scope),
+                run_store.get_manifest(execution_id, context=scope),
+                run_store=run_store,
+                context=scope,
+            )
     finally:
         server.shutdown()
         server.join(timeout=3)

@@ -133,11 +133,14 @@ def test_list_runs(client, console_jail):
     log_file.unlink()
 
 
-@patch("eval_runner.loader.load_scenario")
-@patch("eval_runner.engine.run_evaluation")
-@patch("threading.Thread")
-def test_evaluate_scenario(mock_thread, mock_run_eval, mock_load, client, console_jail):
-    mock_load.return_value = {"id": "scen_1"}
+@patch("eval_runner.loader.load_scenario_file")
+@patch("eval_runner.reference.inprocess_backend.InProcessExecutionBackend.submit")
+def test_evaluate_scenario(mock_submit, mock_load, client, console_jail):
+    mock_load.return_value = {
+        "id": "scen_1",
+        "workflow": {"nodes": [{"id": "n1", "task_description": "Run"}], "edges": []},
+    }
+    mock_submit.return_value = "run_test_1"
     root = console_jail["root"]
     scen_file = root / "scenarios" / "test.json"
     scen_file.parent.mkdir(parents=True, exist_ok=True)

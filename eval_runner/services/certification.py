@@ -383,11 +383,12 @@ class CertificationService:
         context: Mapping[str, Any] | None = None,
         _certification_lock: PerRunCertificationLock | None = None,
         requester: Mapping[str, str] | None = None,
-        proxy_observations: list[dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
         """Atomically sign and seal provider-owned run evidence."""
         del artifact_store, status, score
-        if not run_id or not isinstance(run_id, str) or any(x in run_id for x in ("..", "/", "\\")):
+        from eval_runner.services.run_access import is_safe_run_id
+
+        if not is_safe_run_id(run_id):
             raise ValueError(f"Invalid or unsafe run_id: {run_id}")
 
         if run_store is None:
@@ -493,6 +494,125 @@ class CertificationService:
 
         lock = _certification_lock
         lock.verify_active()
+        (
+            trace_bytes,
+            finalization,
+            mode,
+            effective_scenario,
+            execution_manifest_dict,
+            metadata,
+        ) = cls._validate_provider_evidence(
+            run_id,
+            run_store=run_store,
+            scoped_context=scoped_context,
+            scenario_data=scenario_data,
+            requester=requester,
+        )
+
+        try:
+            manifest = TraceVerifier.sign_trace_bytes(
+                bytes(trace_bytes),
+                run_id=run_id,
+                run_store=run_store,
+                context=scoped_context,
+                identity_id=identity_id,
+                compliance_status="pass" if finalization.outcome.lower() == "pass" else "fail",
+                compliance_score=float(finalization.score),
+                policy_ref=policy_ref,
+                ttl_days=ttl or config.GOVERNANCE_TTL_DAYS,
+                metadata=metadata,
+                behavioral_fingerprint_id=behavioral_fingerprint_id,
+                execution_mode=mode,
+                provisional=False,
+                scenario_data=effective_scenario,
+                execution_manifest=execution_manifest_dict,
+                signing_backend=signing_backend,
+                evidence_root_hash=finalization.evidence_root_hash,
+            )
+            # Verify the complete signed artifact before the provider's irreversible commit.
+            from eval_runner.verifier import verify_trace_certificate
+
+            if not verify_trace_certificate(
+                run_id,
+                bytes(trace_bytes),
+                cert_data=manifest,
+                scenario_data=effective_scenario,
+                trace_only=False,
+            ).get("verified"):
+                raise ValueError("CertificateSelfVerificationFailed: invalid certificate signature")
+            from eval_runner.verifier import VerificationAuthority
+
+            checked = VerificationAuthority.verify_certification_artifact(
+                manifest["verification_package"],
+                raw_trace_bytes=bytes(trace_bytes),
+                canonical_manifest=execution_manifest_dict,
+                scenario_data=effective_scenario,
+            )
+            if not checked.get("verified"):
+                raise ValueError(f"CertificateSelfVerificationFailed: {checked.get('failures')}")
+            lock.verify_active()
+            committed = run_store.commit_certification(
+                run_id,
+                manifest,
+                owner_id=lock.owner_id,
+                fencing_token=lock.fencing_token,
+                context=scoped_context,
+            )
+            if not committed:
+                raise RuntimeError("RunStorageProvider rejected atomic certification commit")
+        except Exception:
+            logger.warning(
+                "execute_industrial_certification failed",
+                extra={
+                    "operation": "execute_industrial_certification",
+                    "run_id": run_id,
+                    "identity_id": identity_id,
+                },
+                exc_info=True,
+            )
+            cls._rollback_failed_certification(run_id, run_store, scoped_context)
+            raise
+
+        from eval_runner.flight_recorder import FlightRecorderPlugin
+
+        FlightRecorderPlugin.release_active_recorder(run_id, run_store)
+        is_pass = finalization.outcome.lower() == "pass"
+        return {
+            "status": "certified" if is_pass else "attested_failed",
+            "compliance_status": "pass" if is_pass else "fail",
+            "certified": is_pass,
+            "certificate_issued": is_pass,
+            "run_id": run_id,
+            "score": float(finalization.score),
+            "manifest": manifest,
+            "package_hash": manifest.get("package_hash"),
+            "verification_package": manifest.get("verification_package"),
+        }
+
+    @classmethod
+    def verify_certification_readiness(cls, run_id, *, run_store, context=None) -> None:
+        """Read and validate provider evidence without signing, writing or sealing it."""
+        from eval_runner.run_lifecycle import RunLifecycleState, get_run_lifecycle_state
+
+        lifecycle = get_run_lifecycle_state(run_id, run_store=run_store, context=context)
+        if lifecycle not in {RunLifecycleState.OPEN, RunLifecycleState.FINALIZING}:
+            raise ValueError("Run lifecycle does not allow certification")
+        _, finalization, _, _, _, _ = cls._validate_provider_evidence(
+            run_id, run_store=run_store, scoped_context=context
+        )
+        if finalization.outcome.lower() != "pass":
+            raise ValueError("The verified evaluation outcome is not a pass")
+
+    @classmethod
+    def _validate_provider_evidence(
+        cls,
+        run_id: str,
+        *,
+        run_store: Any,
+        scoped_context: dict[str, Any] | None,
+        scenario_data: Mapping[str, Any] | None = None,
+        requester: Mapping[str, str] | None = None,
+    ) -> tuple[Any, EvaluatorFinalizationRecord, str, Mapping[str, Any], dict, dict]:
         run = run_store.get_run(run_id, context=scoped_context)
         if run is None:
             raise FileNotFoundError(f"Run vault not found for {run_id}")
@@ -640,16 +760,7 @@ class CertificationService:
             )
 
         # Scenario resolution & validation
-        effective_scenario = scenario_data
-        if effective_scenario and isinstance(effective_scenario, Mapping):
-            scen_id_in_arg = effective_scenario.get("id") or effective_scenario.get("scenario_id")
-            if scen_id_in_arg and scen_id_in_arg != finalization.scenario_id:
-                raise ValueError(
-                    f"ScenarioIdMismatch: scenario_data id '{scen_id_in_arg}' does not match "
-                    f"finalization record scenario_id '{finalization.scenario_id}'"
-                )
-        if effective_scenario is None:
-            effective_scenario = provider_manifest.get("scenario_data")
+        effective_scenario = provider_manifest.get("scenario_data")
         if effective_scenario is None:
             for ev in events:
                 if ev.get("event") in ("run_start", "start"):
@@ -660,38 +771,28 @@ class CertificationService:
                     if isinstance(ev.get("scenario_data"), Mapping):
                         effective_scenario = ev["scenario_data"]
                         break
-        if effective_scenario is None:
-            try:
-                from eval_runner import loader
-
-                loaded = loader.load_scenario(finalization.scenario_id)
-                if isinstance(loaded, Mapping):
-                    effective_scenario = loaded
-                elif (
-                    isinstance(loaded, list) and len(loaded) > 0 and isinstance(loaded[0], Mapping)
-                ):
-                    effective_scenario = loaded[0]
-            except (OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError):
-                logger.warning(
-                    "execute_industrial_certification failed",
-                    extra={
-                        "operation": "execute_industrial_certification",
-                        "run_id": run_id,
-                        "identity_id": identity_id,
-                    },
-                    exc_info=True,
-                )
-                effective_scenario = None
-
         if not isinstance(effective_scenario, Mapping) or not effective_scenario:
             raise ValueError(
-                f"Run {run_id} cannot resolve authoritative scenario "
-                f"definition for '{finalization.scenario_id}'."
+                f"Run {run_id} lacks an execution-bound scenario snapshot "
+                f"for '{finalization.scenario_id}'."
             )
 
         from agentv_runtime.manifest import ExecutionManifest, compute_scenario_hash
 
+        snapshot_id = effective_scenario.get("id") or (
+            effective_scenario.get("metadata") or {}
+        ).get("id")
+        if snapshot_id != finalization.scenario_id:
+            raise ValueError("ScenarioIdMismatch: execution snapshot differs from finalization")
         canonical_scen_hash = compute_scenario_hash(dict(effective_scenario))
+        if scenario_data is not None:
+            supplied_id = scenario_data.get("id") or (scenario_data.get("metadata") or {}).get("id")
+            if supplied_id and supplied_id != snapshot_id:
+                raise ValueError("ScenarioIdMismatch: supplied scenario differs from the snapshot")
+            if compute_scenario_hash(dict(scenario_data)) != canonical_scen_hash:
+                raise ValueError(
+                    "ScenarioHashMismatch: supplied scenario differs from the snapshot"
+                )
         if finalization.scenario_hash != canonical_scen_hash:
             raise ValueError(
                 f"ScenarioHashMismatch: trace claimed scenario_hash '{finalization.scenario_hash}' "
@@ -912,7 +1013,7 @@ class CertificationService:
             metadata["certification_requester"] = dict(requester)
         state_failures = state_claim_failures(
             effective_scenario,
-            [*events, *(proxy_observations or [])],
+            events,
             execution_manifest=execution_manifest_dict,
             run_id=run_id,
             require_temporal_bounds=True,
@@ -929,85 +1030,14 @@ class CertificationService:
                 if model:
                     metadata["model"] = model
 
-        try:
-            manifest = TraceVerifier.sign_trace_bytes(
-                bytes(trace_bytes),
-                run_id=run_id,
-                run_store=run_store,
-                context=scoped_context,
-                identity_id=identity_id,
-                compliance_status="pass" if finalization.outcome.lower() == "pass" else "fail",
-                compliance_score=float(finalization.score),
-                policy_ref=policy_ref,
-                ttl_days=ttl or config.GOVERNANCE_TTL_DAYS,
-                metadata=metadata,
-                behavioral_fingerprint_id=behavioral_fingerprint_id,
-                execution_mode=mode,
-                provisional=False,
-                scenario_data=effective_scenario,
-                execution_manifest=execution_manifest_dict,
-                signing_backend=signing_backend,
-                evidence_root_hash=finalization.evidence_root_hash,
-            )
-            # Verify the complete signed artifact before the provider's irreversible commit.
-            from eval_runner.verifier import verify_trace_certificate
-
-            if not verify_trace_certificate(
-                run_id,
-                bytes(trace_bytes),
-                cert_data=manifest,
-                scenario_data=effective_scenario,
-                trace_only=False,
-            ).get("verified"):
-                raise ValueError("CertificateSelfVerificationFailed: invalid certificate signature")
-            from eval_runner.verifier import VerificationAuthority
-
-            checked = VerificationAuthority.verify_certification_artifact(
-                manifest["verification_package"],
-                raw_trace_bytes=bytes(trace_bytes),
-                canonical_manifest=execution_manifest_dict,
-                scenario_data=effective_scenario,
-            )
-            if not checked.get("verified"):
-                raise ValueError(f"CertificateSelfVerificationFailed: {checked.get('failures')}")
-            lock.verify_active()
-            committed = run_store.commit_certification(
-                run_id,
-                manifest,
-                owner_id=lock.owner_id,
-                fencing_token=lock.fencing_token,
-                context=scoped_context,
-            )
-            if not committed:
-                raise RuntimeError("RunStorageProvider rejected atomic certification commit")
-        except Exception:
-            logger.warning(
-                "execute_industrial_certification failed",
-                extra={
-                    "operation": "execute_industrial_certification",
-                    "run_id": run_id,
-                    "identity_id": identity_id,
-                },
-                exc_info=True,
-            )
-            cls._rollback_failed_certification(run_id, run_store, scoped_context)
-            raise
-
-        from eval_runner.flight_recorder import FlightRecorderPlugin
-
-        FlightRecorderPlugin.release_active_recorder(run_id, run_store)
-        is_pass = finalization.outcome.lower() == "pass"
-        return {
-            "status": "certified" if is_pass else "attested_failed",
-            "compliance_status": "pass" if is_pass else "fail",
-            "certified": is_pass,
-            "certificate_issued": is_pass,
-            "run_id": run_id,
-            "score": float(finalization.score),
-            "manifest": manifest,
-            "package_hash": manifest.get("package_hash"),
-            "verification_package": manifest.get("verification_package"),
-        }
+        return (
+            trace_bytes,
+            finalization,
+            mode,
+            effective_scenario,
+            execution_manifest_dict,
+            metadata,
+        )
 
     @staticmethod
     def _rollback_failed_certification(run_id: str, run_store: Any, context: Any) -> None:
@@ -1104,12 +1134,16 @@ def assess_certification_readiness(
     raw_status: str,
     terminal: bool,
     evidence_nodes: int,
+    *,
+    authoritative_verified: bool = False,
 ) -> tuple[str, list[str]]:
     """
-    Shared read-only certification preflight validator (D8).
+    Shared read-only certification preflight validator (D8 / P0-3).
 
     Returns (eligibility, blocking_reasons) where eligibility is one of:
-    - 'eligible': preliminary preflight checks passed (PRELIMINARY_ELIGIBLE; not certified)
+    - 'certifiable': authoritative read-only verification passed (CERTIFIABLE)
+    - 'preliminary_eligible': preliminary structural preflight checks passed
+      (PRELIMINARY_ELIGIBLE; not authoritatively verified)
     - 'ineligible': run is ineligible, accompanied by concrete blocking reasons
     - 'pending': run execution is in-progress
     """
@@ -1219,7 +1253,9 @@ def assess_certification_readiness(
 
     if blocking_reasons:
         return "ineligible", blocking_reasons
-    return "eligible", []
+    if authoritative_verified:
+        return "certifiable", []
+    return "preliminary_eligible", []
 
 
 __all__ = [

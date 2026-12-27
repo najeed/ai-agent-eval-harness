@@ -179,6 +179,13 @@ def resolve_execution_backend(*, explicit: ExecutionBackend | None = None) -> Ex
     )
 
 
+def compose_runner_execution_backend(runner: Any) -> ExecutionBackend:
+    """Keep an explicitly composed local runner with its own execution backend."""
+    from eval_runner.reference.inprocess_backend import InProcessExecutionBackend
+
+    return InProcessExecutionBackend(runner=runner)
+
+
 def resolve_authorization_backend(
     *, explicit: AuthorizationBackend | None = None, master_key: str | None = None
 ) -> AuthorizationBackend:

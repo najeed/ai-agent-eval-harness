@@ -570,14 +570,10 @@ class LocalFileRunStore(RunStore):
                 logger.debug("_read_json failed", extra={"operation": "_read_json"}, exc_info=True)
                 if attempt < 9:
                     time.sleep(0.01 * (attempt + 1))
-                    continue
-                return None
             except (OSError, ValueError, json.JSONDecodeError):
                 logger.debug("_read_json failed", extra={"operation": "_read_json"}, exc_info=True)
                 if attempt < 9:
                     time.sleep(0.01 * (attempt + 1))
-                    continue
-                return None
         return None
 
     @staticmethod
@@ -614,6 +610,12 @@ class LocalFileRunStore(RunStore):
     def _write_json(path: Path, value: dict[str, Any]) -> None:
         LocalFileRunStore._write_json_durable(path, value)
 
+    @staticmethod
+    def _allows_context(record: dict[str, Any], context: dict[str, Any] | None) -> bool:
+        from eval_runner.console.auth_manager import context_allows_record
+
+        return context_allows_record(record, context)
+
     def create_run(
         self,
         run_id: str,
@@ -625,22 +627,25 @@ class LocalFileRunStore(RunStore):
     ) -> dict[str, Any]:
         run_vault = self._get_run_vault(run_id, create=True)
         record_path = self._record_path(run_vault)
-        existing = self._read_json(record_path)
-        if existing is not None:
-            return existing
-        record = {
-            "run_id": run_id,
-            "scenario_id": scenario_id,
-            "scenario": scenario_id,
-            "agent_id": agent_id,
-            "metadata": metadata or {},
-            "context": context or {},
-            "status": status,
-            "lifecycle": status,
-            "created_at": datetime.now().astimezone().isoformat(),
-        }
-        self._write_json(record_path, record)
-        return record
+        with self._mutation_lock(run_vault):
+            existing = self._read_json(record_path)
+            if existing is not None:
+                if not self._allows_context(existing, context):
+                    raise PermissionError("Run is not available in the execution scope")
+                return existing
+            record = {
+                "run_id": run_id,
+                "scenario_id": scenario_id,
+                "scenario": scenario_id,
+                "agent_id": agent_id,
+                "metadata": metadata or {},
+                "context": context or {},
+                "status": status,
+                "lifecycle": status,
+                "created_at": datetime.now().astimezone().isoformat(),
+            }
+            self._write_json(record_path, record)
+            return record
 
     def reserve_submission(
         self,
@@ -663,35 +668,36 @@ class LocalFileRunStore(RunStore):
             "context": context,
             "idempotency_key": idempotency_key,
         }
-        existing = self._read_json(path)
-        if existing is not None:
-            submission = existing.get("submission") or {}
-            existing_identity = {key: submission.get(key) for key in immutable}
-            if existing_identity != immutable:
-                raise FileExistsError(
-                    f"RunIdCollision: provider already owns incompatible submission '{run_id}'"
-                )
+        with self._mutation_lock(vault):
+            existing = self._read_json(path)
+            if existing is not None:
+                submission = existing.get("submission") or {}
+                existing_identity = {key: submission.get(key) for key in immutable}
+                if existing_identity != immutable:
+                    raise FileExistsError(
+                        f"RunIdCollision: provider already owns incompatible submission '{run_id}'"
+                    )
+                return dict(submission)
+            submission = {
+                **immutable,
+                "run_id": run_id,
+                "state": "RESERVED",
+                "created_at": datetime.now().astimezone().isoformat(),
+            }
+            record = {
+                "run_id": run_id,
+                "scenario_id": scenario_id,
+                "scenario": scenario_id,
+                "agent_id": agent_id,
+                "metadata": metadata,
+                "context": context,
+                "status": "RESERVED",
+                "lifecycle": "RESERVED",
+                "submission": submission,
+                "created_at": submission["created_at"],
+            }
+            self._write_json(path, record)
             return dict(submission)
-        submission = {
-            **immutable,
-            "run_id": run_id,
-            "state": "RESERVED",
-            "created_at": datetime.now().astimezone().isoformat(),
-        }
-        record = {
-            "run_id": run_id,
-            "scenario_id": scenario_id,
-            "scenario": scenario_id,
-            "agent_id": agent_id,
-            "metadata": metadata,
-            "context": context,
-            "status": "RESERVED",
-            "lifecycle": "RESERVED",
-            "submission": submission,
-            "created_at": submission["created_at"],
-        }
-        self._write_json(path, record)
-        return dict(submission)
 
     def get_submission(
         self, run_id: str, context: dict[str, Any] | None = None
@@ -709,23 +715,25 @@ class LocalFileRunStore(RunStore):
         state: str,
         context: dict[str, Any],
     ) -> dict[str, Any]:
-        allowed = (expected_state,) if isinstance(expected_state, str) else expected_state
-        submission = self.get_submission(run_id, context=context)
-        if submission is None:
-            raise KeyError(f"Submission '{run_id}' not found")
-        if submission.get("state") not in allowed:
-            raise RuntimeError(
-                f"SubmissionTransitionConflict: expected {allowed}, found {submission.get('state')}"
-            )
         vault = self._get_run_vault(run_id)
-        record = self._read_json(self._record_path(vault)) or {}
-        submission["state"] = state
-        submission["updated_at"] = datetime.now().astimezone().isoformat()
-        record["submission"] = submission
-        record["status"] = state
-        record["lifecycle"] = state
-        self._write_json(self._record_path(vault), record)
-        return dict(submission)
+        with self._mutation_lock(vault):
+            allowed = (expected_state,) if isinstance(expected_state, str) else expected_state
+            submission = self.get_submission(run_id, context=context)
+            if submission is None:
+                raise KeyError(f"Submission '{run_id}' not found")
+            if submission.get("state") not in allowed:
+                raise RuntimeError(
+                    f"SubmissionTransitionConflict: expected {allowed}, "
+                    f"found {submission.get('state')}"
+                )
+            record = self._read_json(self._record_path(vault)) or {}
+            submission["state"] = state
+            submission["updated_at"] = datetime.now().astimezone().isoformat()
+            record["submission"] = submission
+            record["status"] = state
+            record["lifecycle"] = state
+            self._write_json(self._record_path(vault), record)
+            return dict(submission)
 
     @staticmethod
     def _is_sealed(run_vault: Path) -> bool:
@@ -1108,10 +1116,8 @@ class LocalFileRunStore(RunStore):
                 exc_info=True,
             )
             return None
-        if context:
-            record = self._read_json(self._record_path(vault)) or {}
-            if any(record.get("context", {}).get(k) not in (None, v) for k, v in context.items()):
-                return None
+        if context and self.get_run(run_id, context=context) is None:
+            return None
         manifest_file = vault / "run_manifest.json"
         if manifest_file.exists():
             try:
@@ -1300,6 +1306,8 @@ class LocalFileRunStore(RunStore):
             if self._read_json(self._record_path(run_vault)) is None:
                 self.create_run(run_id, scenario_id="unknown", context=context)
             record = self._read_json(self._record_path(run_vault)) or {}
+            if not self._allows_context(record, context):
+                raise PermissionError("Run is not available in the execution scope")
             if str(record.get("status", "OPEN")).upper() in {
                 "PAUSED_FOR_APPROVAL",
                 "FINALIZING",
@@ -1355,9 +1363,7 @@ class LocalFileRunStore(RunStore):
             record = self._read_json(self._record_path(run_vault))
             if record is None:
                 record = self.create_run(run_id, scenario_id="unknown", context=context)
-            if context and any(
-                record.get("context", {}).get(k) not in (None, v) for k, v in context.items()
-            ):
+            if not self._allows_context(record, context):
                 return False
             if (run_vault / ".evidence_capture_failed").exists() or (
                 record.get("status_details") or {}
@@ -1436,6 +1442,16 @@ class LocalFileRunStore(RunStore):
         run_vault = self._get_run_vault(run_id, create=True)
         with self._mutation_lock(run_vault):
             target = run_vault / "run_manifest.json"
+            if context:
+                record = self._read_json(self._record_path(run_vault))
+                if record is None and not target.exists():
+                    record = self.create_run(
+                        run_id,
+                        scenario_id=str(manifest.get("scenario_id") or "unknown"),
+                        context=context,
+                    )
+                if not self._allows_context(record or {}, context):
+                    raise PermissionError("Run is not available in the execution scope")
 
             lifecycle = self._read_lifecycle_status(run_vault)
             if lifecycle == "FINALIZING":

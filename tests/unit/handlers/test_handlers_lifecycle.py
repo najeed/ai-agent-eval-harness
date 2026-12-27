@@ -31,7 +31,7 @@ async def test_handle_evaluate_industrial_args(tmp_path, monkeypatch):
     )
 
     with patch.object(h_eval.loader, "load_dataset", return_value=[{"title": "s"}]):
-        with patch.object(h_eval.engine, "run_evaluation"):
+        with patch("eval_runner.execution_service.submit_cli_evaluation"):
             assert await h_eval.handle_evaluate(args) == 0
 
 

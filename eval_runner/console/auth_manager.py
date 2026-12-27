@@ -766,12 +766,11 @@ def context_allows_record(record: dict, context: dict[str, str] | None) -> bool:
         expected_digest = ScopeToken.from_tags(context).digest
         if record["scope_digest"] == expected_digest:
             return True
-    source = record.get("context") if isinstance(record.get("context"), dict) else record
-    metadata = record.get("metadata")
-    if isinstance(metadata, dict) and isinstance(metadata.get("runtime_context"), dict):
-        source = metadata["runtime_context"]
-    if not isinstance(source, dict):
-        return False
+    source = record.get("context")
+    if not isinstance(source, dict) or not source:
+        metadata = record.get("metadata")
+        metadata_scope = metadata.get("runtime_context") if isinstance(metadata, dict) else None
+        source = metadata_scope if isinstance(metadata_scope, dict) else record
     return all(source.get(k) == v for k, v in context.items())
 
 

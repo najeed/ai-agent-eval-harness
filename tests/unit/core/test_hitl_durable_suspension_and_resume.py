@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import inspect
 import json
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -570,6 +571,8 @@ async def test_cold_restart_hitl_bridge(tmp_path: Path, decision):
 
     with patch_store, patch_agent:
         result = backend.resume(run_id=run_id, resumption_token=token, background=False)
+        if inspect.isawaitable(result):
+            result = await result
 
     assert result is not None
     assert backend.status(run_id)["status"] == ("COMPLETED" if decision == "APPROVED" else "FAILED")
@@ -843,6 +846,8 @@ async def test_session_hitl_pause_and_resume_canonical_payload_parity(
 
     with patch_agent:
         resume_res = backend.resume(run_id=run_id, resumption_token=token, background=False)
+        if inspect.isawaitable(resume_res):
+            resume_res = await resume_res
 
     assert resume_res is not None
     assert backend.status(run_id)["status"] == "COMPLETED"
@@ -1215,10 +1220,14 @@ async def test_evaluation_handler_catches_run_suspended_for_approval(capsys):
     with (
         patch(
             "eval_runner.handlers.evaluation.loader.load_scenario",
-            return_value=({"id": "scen_dummy"}, Path("dummy.json")),
+            return_value={
+                "id": "scen_dummy",
+                "workflow": {"nodes": [{"id": "n1", "task_description": "Wire"}]},
+            },
         ),
-        patch("eval_runner.handlers.evaluation.engine.run_evaluation", side_effect=susp_exc),
+        patch("eval_runner.runtime_services.resolve_execution_backend") as resolve_backend,
     ):
+        resolve_backend.return_value.submit.side_effect = susp_exc
         rc = await handle_run(args)
         assert rc == 0
 

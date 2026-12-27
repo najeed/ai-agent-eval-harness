@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from unittest.mock import AsyncMock, patch
+from unittest.mock import patch
 
 import pytest
 
@@ -167,10 +167,16 @@ async def test_d5_cli_run_attaches_canonical_execution_manifest(tmp_path, monkey
         encoding="utf-8",
     )
     args = parse_args(["run", "--scenario", str(scen_file), "--seed", "0"])
-    with patch("eval_runner.engine.run_evaluation", new_callable=AsyncMock) as mock_run:
-        mock_run.return_value = []
+    with patch("eval_runner.runtime_services.resolve_execution_backend") as resolve_backend:
+        backend = resolve_backend.return_value
         assert await eval_handlers.handle_run(args) == 0
-        _, kwargs = mock_run.call_args
+        _, kwargs = backend.submit.call_args
+        assert kwargs["background"] is False
+        assert kwargs["provider_submission"] is True
+        assert (
+            kwargs["run_store"].get_submission(kwargs["run_id"], context=kwargs["context"])["state"]
+            == "RUNNING"
+        )
         assert kwargs["seed"] == 0
         assert "execution_manifest" in kwargs["metadata"]
         assert "preflight_fingerprint" in kwargs["metadata"]
@@ -185,5 +191,162 @@ def test_d8_shared_certification_readiness_preflight():
         terminal=True,
         evidence_nodes=1,
     )
-    assert elig == "eligible"
+    assert elig == "preliminary_eligible"
     assert reasons == []
+
+
+def test_rest_evaluate_rejects_unapproved_paths_and_invalid_scenarios(tmp_path, monkeypatch):
+    from eval_runner import config
+    from eval_runner.console.app import create_app
+
+    project_root = tmp_path / "proj"
+    approved_dir = project_root / "scenarios"
+    approved_dir.mkdir(parents=True)
+    outside_dir = tmp_path / "outside"
+    outside_dir.mkdir(parents=True)
+
+    valid_scen = approved_dir / "valid_scen.json"
+    valid_scen.write_text(
+        json.dumps(
+            {
+                "aes_version": 1.4,
+                "id": "valid-scen",
+                "metadata": {"id": "valid-scen"},
+                "workflow": {"nodes": [{"id": "n1", "task_description": "Check"}]},
+            }
+        ),
+        encoding="utf-8",
+    )
+    invalid_scen = approved_dir / "invalid_scen.json"
+    invalid_scen.write_text(
+        json.dumps(
+            {
+                "aes_version": "1.4",
+                "metadata": {"id": "invalid-only", "version": "1.0.0"},
+                "workflow": {"nodes": [{"id": "n1"}]},
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    outside_scen = outside_dir / "secret.json"
+    outside_scen.write_text(
+        json.dumps(
+            {
+                "id": "secret",
+                "workflow": {"nodes": [{"id": "n1", "task_description": "Exfiltrate"}]},
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    monkeypatch.setattr(config, "PROJECT_ROOT", project_root)
+    app = create_app()
+    with app.test_client() as client:
+        with client.session_transaction() as sess:
+            sess["user"] = {"id": "admin", "role": "Admin", "permissions": ["*"]}
+
+        res_abs = client.post("/api/v1/evaluate", json={"path": str(outside_scen)})
+        assert res_abs.status_code == 403
+
+        res_trav = client.post("/api/v1/evaluate", json={"path": "../outside/secret.json"})
+        assert res_trav.status_code == 403
+
+        res_invalid = client.post("/api/v1/evaluate", json={"path": str(invalid_scen)})
+        assert res_invalid.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_cli_and_rest_validation_profiles_match(tmp_path):
+    from eval_runner.console.app import create_app
+    from eval_runner.handlers import scenarios as scen_handlers
+
+    minimal_schema_only = {
+        "aes_version": 1.4,
+        "metadata": {"id": "schema-only", "name": "Schema only", "compliance_level": "Standard"},
+        "workflow": {
+            "nodes": [
+                {"id": "n1", "task_description": "One"},
+                {"id": "n2", "task_description": "Two"},
+            ],
+            "edges": [{"from": "n1", "to": "n2"}, {"from": "n2", "to": "n1"}],
+        },
+        "evaluation": {},
+    }
+    scen_file = tmp_path / "schema_only.json"
+    scen_file.write_text(json.dumps(minimal_schema_only), encoding="utf-8")
+
+    args_full = parse_args(["aes", "validate", "--path", str(scen_file)])
+    assert await scen_handlers.handle_aes_validate(args_full) == 1
+
+    args_schema = parse_args(
+        ["aes", "validate", "--path", str(scen_file), "--profile", "aes_schema"]
+    )
+    assert await scen_handlers.handle_aes_validate(args_schema) == 0
+
+    app = create_app()
+    with app.test_client() as client:
+        with client.session_transaction() as sess:
+            sess["user"] = {"id": "admin", "role": "Admin", "permissions": ["*"]}
+
+        res_full = client.post(
+            "/api/scenarios/validate",
+            json={"scenario": minimal_schema_only, "enforce_schema": True},
+        )
+        assert res_full.status_code == 200
+        assert res_full.get_json()["valid"] is False
+        assert res_full.get_json()["profile"] == "full"
+
+        res_schema = client.post(
+            "/api/scenarios/validate",
+            json={
+                "scenario": minimal_schema_only,
+                "enforce_schema": True,
+                "profile": "aes_schema",
+            },
+        )
+        assert res_schema.status_code == 200
+        assert res_schema.get_json()["valid"] is True
+        assert res_schema.get_json()["profile"] == "aes_schema"
+
+
+@pytest.mark.asyncio
+async def test_cli_evaluate_separates_execution_evaluation_and_certification(tmp_path):
+    from agentv_runtime.results import EvaluationResult
+
+    scen_file = tmp_path / "s_cli_outcome.json"
+    scen_file.write_text(
+        json.dumps(
+            {
+                "aes_version": 1.4,
+                "metadata": {
+                    "id": "s-cli-outcome",
+                    "name": "CLI outcome",
+                    "compliance_level": "Standard",
+                },
+                "workflow": {
+                    "nodes": [{"id": "n1", "task_description": "Run"}],
+                    "edges": [],
+                },
+                "evaluation": {},
+            }
+        ),
+        encoding="utf-8",
+    )
+    out_file = tmp_path / "out.json"
+    args = parse_args(["evaluate", "--path", str(scen_file), "--output", str(out_file)])
+    with patch("eval_runner.runtime_services.resolve_execution_backend") as resolve_backend:
+        resolve_backend.return_value.submit.return_value = EvaluationResult(
+            run_id="cli-outcome",
+            scenario_id="s-cli-outcome",
+            pass_at_k=1.0,
+            successful_attempts=1,
+            total_attempts=1,
+            attempts_results=[[{"passed": True}]],
+        )
+        assert await eval_handlers.handle_evaluate(args) == 0
+    payload = json.loads(out_file.read_text(encoding="utf-8"))
+    entry = payload["results"][0]
+    assert entry["execution_status"] == "COMPLETED"
+    assert entry["evaluation_outcome"] == "PASS"
+    assert entry["certification_verdict"] == "UNCERTIFIED"

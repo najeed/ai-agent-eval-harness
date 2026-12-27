@@ -17,7 +17,10 @@ from eval_runner.events import EventEmitter
 from eval_runner.identity import IdentityService
 from eval_runner.reference.local_run_store import LocalFileRunStore, RunManifestImmutableError
 from eval_runner.run_lifecycle import RunLifecycleState, get_run_lifecycle_state
-from eval_runner.services.certification import execute_industrial_certification
+from eval_runner.services.certification import (
+    CertificationService,
+    execute_industrial_certification,
+)
 
 
 @pytest.fixture
@@ -35,7 +38,7 @@ def provider_native_acceptance_env(isolated_acceptance_env, monkeypatch):
     return env
 
 
-def _seed_provider_run(store: LocalFileRunStore, run_id: str) -> dict:
+def _seed_provider_run(store: LocalFileRunStore, run_id: str, *, snapshot=True) -> dict:
     """Create a complete live finalization through provider methods only."""
     scenario = {
         "id": f"acceptance-{run_id}",
@@ -101,7 +104,7 @@ def _seed_provider_run(store: LocalFileRunStore, run_id: str) -> dict:
         run_id,
         {
             "run_id": run_id,
-            "scenario_data": scenario,
+            **({"scenario_data": scenario} if snapshot else {}),
             "execution_manifest": execution_manifest.to_dict(),
         },
     )
@@ -273,3 +276,24 @@ def test_acceptance_gui_api_cli_and_export_share_the_authoritative_verdict(
     cli = env["runner"].verify(run_id=run_id)
     assert cli.exit_code == 0, cli.stderr
     assert "VERIFIED" in cli.stdout
+
+
+@pytest.mark.acceptance
+@pytest.mark.acceptance_release
+def test_provider_certification_readiness_requires_bound_snapshot(
+    provider_native_acceptance_env, monkeypatch
+):
+    store = provider_native_acceptance_env["store"]
+    run_id = f"at-provider-no-snapshot-{uuid.uuid4().hex[:8]}"
+    scenario = _seed_provider_run(store, run_id, snapshot=False)
+    monkeypatch.setattr("eval_runner.loader.load_scenario", lambda _identifier: scenario)
+    assert "scenario_data" not in store.get_manifest(run_id)
+    assert all(
+        "scenario_data" not in event and "scenario_data" not in (event.get("data") or {})
+        for event in store.get_events(run_id)
+    )
+    with pytest.raises(ValueError, match="lacks an execution-bound scenario snapshot"):
+        CertificationService.verify_certification_readiness(run_id, run_store=store)
+    with pytest.raises(ValueError, match="lacks an execution-bound scenario snapshot"):
+        execute_industrial_certification(run_id, run_store=store, scenario_data=scenario)
+    assert get_run_lifecycle_state(run_id, run_store=store) == RunLifecycleState.OPEN

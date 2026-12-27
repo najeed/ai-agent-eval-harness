@@ -224,8 +224,11 @@ def compile_fault_plan(scenario):
             options.pop(FAULT_FLAGS[fault], None)
             options.pop(fault, None)
         plan[node_id] = {"faults": frozenset(faults), "options": options}
-    if inherited and not any(row["faults"] for row in plan.values()):
-        raise ValueError("Requested faults have no eligible execution target")
+    undeliverable = inherited - {fault for row in plan.values() for fault in row["faults"]}
+    if undeliverable:
+        raise ValueError(
+            f"Requested faults have no eligible execution target: {sorted(undeliverable)}"
+        )
     return plan
 
 
@@ -521,5 +524,44 @@ def compile_proxy_fault_plan(scenario: Mapping[str, Any]) -> dict[str, Any]:
             side_effect_tools or write_tools
         ):
             plan["target_tools"] = side_effect_tools or write_tools
+    if (
+        isinstance(meta.get("fault_plan"), Mapping)
+        and isinstance(meta["fault_plan"].get("fail_count"), int)
+        and meta["fault_plan"]["fail_count"] > 0
+    ):
+        plan.setdefault("fail_count", meta["fault_plan"]["fail_count"])
+    elif (
+        isinstance(scenario.get("mutations"), Mapping)
+        and isinstance(scenario["mutations"].get("fail_count"), int)
+        and scenario["mutations"]["fail_count"] > 0
+    ):
+        plan.setdefault("fail_count", scenario["mutations"]["fail_count"])
+    elif (
+        isinstance(campaign_mut, Mapping)
+        and isinstance(campaign_mut.get("fail_count"), int)
+        and campaign_mut["fail_count"] > 0
+    ):
+        plan.setdefault("fail_count", campaign_mut["fail_count"])
     plan["required_faults"] = sorted(required)
     return plan
+
+
+def check_proxy_target_reachability(
+    fault_plan: Mapping[str, Any],
+    reachable_tools: list[str] | tuple[str, ...] | set[str] | None,
+) -> tuple[bool, str | None]:
+    """Verify that at least one fault target_tool is reachable when tool grants are declared."""
+    if not fault_plan or reachable_tools is None:
+        return True, None
+    target_tools = [
+        str(t) for t in (fault_plan.get("target_tools") or []) if isinstance(t, str) and t
+    ]
+    if not target_tools:
+        return True, None
+    reachable = {str(t) for t in reachable_tools if isinstance(t, str) and t}
+    if any(t in reachable for t in target_tools):
+        return True, None
+    return (
+        False,
+        f"unreachable_target_tool: none of {target_tools} in reachable tools {sorted(reachable)}",
+    )

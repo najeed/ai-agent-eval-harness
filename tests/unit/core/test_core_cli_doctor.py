@@ -51,16 +51,23 @@ def test_cli_run_attempts(capsys, tmp_path, monkeypatch):
             "sys.argv",
             ["agentv", "run", "--scenario", "test_scenario.json", "--attempts", "2"],
         ),
-        patch("eval_runner.loader.load_scenario", return_value={"id": "test"}),
+        patch(
+            "eval_runner.loader.load_scenario",
+            return_value={
+                "id": "test",
+                "workflow": {"nodes": [{"id": "n1", "task_description": "Run"}]},
+            },
+        ),
         patch("eval_runner.plugins.manager.load_plugins"),
-        patch("eval_runner.engine.run_evaluation", new_callable=AsyncMock) as mock_run,
+        patch("eval_runner.runtime_services.resolve_execution_backend") as resolve_backend,
     ):
-        mock_run.return_value = []
+        backend = resolve_backend.return_value
+        backend.submit.return_value = []
         with pytest.raises(SystemExit) as e:
             cli.main()
         assert e.value.code == 0
         capsys.readouterr()
-        assert mock_run.called
+        assert backend.submit.called
 
 
 def test_cli_replay_valid(tmp_path, monkeypatch):

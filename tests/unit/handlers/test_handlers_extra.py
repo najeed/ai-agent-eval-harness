@@ -69,23 +69,36 @@ async def test_handle_evaluate_full_flow(mock_env_config):
         run_log_dir=str(mock_env_config / "custom_logs"),
         per_run_logs=True,
         master_log=True,
-        seed="test_seed",
+        seed=0,
         format="json",
         plugin=[],
         protocol="http",
         agent="http://agent",
+        execution_mode="live",
         attempts=2,
         run_id="test_run",
+        output=None,
     )
-    scenarios_list = [{"id": "s1", "title": "S1"}, {"id": "s2"}]
+    scenarios_list = [
+        {
+            "id": "s1",
+            "title": "S1",
+            "workflow": {"nodes": [{"id": "n1", "task_description": "Run"}]},
+        },
+        {
+            "id": "s2",
+            "workflow": {"nodes": [{"id": "n1", "task_description": "Run"}]},
+        },
+    ]
     with (
         patch("eval_runner.loader.load_dataset", return_value=scenarios_list),
-        patch("eval_runner.engine.run_evaluation", new_callable=AsyncMock) as mock_run,
+        patch("eval_runner.runtime_services.resolve_execution_backend") as resolve_backend,
     ):
+        backend = resolve_backend.return_value
+        backend.submit.return_value = []
         assert await evaluation.handle_evaluate(args) == 0
-        # 2 scenarios (attempts handled inside engine.run_evaluation)
-        assert mock_run.call_count == 2
-        for call in mock_run.call_args_list:
+        assert backend.submit.call_count == 2
+        for call in backend.submit.call_args_list:
             assert call.kwargs["attempts"] == 2
 
 
@@ -101,15 +114,24 @@ async def test_handle_run_full_flow(mock_env_config):
         plugin=[],
         protocol="http",
         agent="http://agent",
+        execution_mode="live",
         attempts=1,
         run_id="run1",
     )
     with (
-        patch("eval_runner.loader.load_scenario", return_value={"id": "s1"}),
-        patch("eval_runner.engine.run_evaluation", new_callable=AsyncMock) as mock_run,
+        patch(
+            "eval_runner.loader.load_scenario",
+            return_value={
+                "id": "s1",
+                "workflow": {"nodes": [{"id": "n1", "task_description": "Run"}]},
+            },
+        ),
+        patch("eval_runner.runtime_services.resolve_execution_backend") as resolve_backend,
     ):
+        backend = resolve_backend.return_value
+        backend.submit.return_value = []
         assert await evaluation.handle_run(args) == 0
-        mock_run.assert_called_once()
+        backend.submit.assert_called_once()
 
 
 @pytest.mark.asyncio
@@ -228,7 +250,10 @@ async def test_aes_validate_success(tmp_path, capsys):
             return_value={
                 "aes_version": 1.4,
                 "metadata": {"name": "test", "id": "test_v", "compliance_level": "Standard"},
-                "workflow": {"nodes": [], "edges": []},
+                "workflow": {
+                    "nodes": [{"id": "n1", "task_description": "Run"}],
+                    "edges": [],
+                },
                 "evaluation": {"consensus": {"strategy": "Majority_Vote", "min_judges": 1}},
             },
         ),
@@ -286,7 +311,10 @@ async def test_mutate_success(tmp_path):
                 "industry": "generic",
                 "evaluation": {},
                 "metadata": {"id": "v", "name": "Variant", "compliance_level": "Standard"},
-                "workflow": {"nodes": [], "edges": []},
+                "workflow": {
+                    "nodes": [{"id": "n1", "task_description": "Run"}],
+                    "edges": [],
+                },
             },
         ),
         patch(

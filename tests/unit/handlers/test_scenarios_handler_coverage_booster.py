@@ -42,13 +42,30 @@ def test_classify_scenario_ml_fallback():
 async def test_handle_aes_validate_export(tmp_path):
     """Exercises export logic and loop failure."""
     export_file = tmp_path / "exported.yaml"
-    args = MagicMock(path=str(tmp_path), export=str(export_file))
+    args = MagicMock(path=str(tmp_path), export=str(export_file), profile="full")
 
-    # Create two dummy scenario files
+    # Create two dummy executable scenario files
     s1 = tmp_path / "s1.aes.yaml"
-    s1.write_text("aes_version: 1.4\n")
+    s1.write_text(
+        "aes_version: 1.4\n"
+        "metadata: {id: s1, name: S1, compliance_level: Standard}\n"
+        "workflow:\n"
+        "  nodes:\n"
+        "    - {id: n1, task_description: Run, success_criteria: "
+        "[{metric: accuracy, threshold: 1.0}]}\n"
+        "  edges: []\n"
+        "evaluation: {}\n",
+        encoding="utf-8",
+    )
     s2 = tmp_path / "s2.json"
-    s2.write_text("{}")
+    s2.write_text(
+        '{"aes_version": 1.4, "metadata": {"id": "s2", "name": "S2", '
+        '"compliance_level": "Standard"}, '
+        '"workflow": {"nodes": [{"id": "n1", "task_description": "Run", '
+        '"success_criteria": [{"metric": "accuracy", "threshold": 1.0}]}], "edges": []}, '
+        '"evaluation": {}}',
+        encoding="utf-8",
+    )
 
     with patch(
         "eval_runner.loader.validate_scenario_schema",

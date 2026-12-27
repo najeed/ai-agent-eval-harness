@@ -119,10 +119,7 @@ def _prepare_cli_execution(args, *, runner) -> tuple[int | None, dict]:
 
     seed = getattr(args, "seed", None)
     if runner is None and seed is not None and isinstance(seed, int | str):
-        import random
-
-        random.seed(seed)
-        print(f"[CLI] Set random seed to: {seed}")
+        print(f"[CLI] Random seed: {seed}")
 
     base_seed = seed if isinstance(seed, int) else None
 
@@ -148,6 +145,31 @@ def _validated_attempts_and_mode(args) -> tuple[int, str | None, dict]:
     return attempts, execution_mode, clean_args
 
 
+def _summarize_cli_execution_outcome(results: object) -> dict[str, str]:
+    """Describe the backend result independently of certificate issuance."""
+    from agentv_runtime.results import EvaluationResult
+
+    execution_status = "COMPLETED"
+    evaluation_outcome = "UNKNOWN"
+    if isinstance(results, EvaluationResult):
+        outcome = str(results.metadata.get("outcome") or "").upper()
+        if outcome:
+            evaluation_outcome = outcome
+        elif results.total_attempts:
+            evaluation_outcome = (
+                "PASS" if results.successful_attempts == results.total_attempts else "FAIL"
+            )
+    elif isinstance(results, dict):
+        execution_status = str(results.get("status") or "UNKNOWN").upper()
+        if execution_status == "PAUSED_FOR_APPROVAL":
+            evaluation_outcome = "PENDING"
+    return {
+        "execution_status": execution_status,
+        "evaluation_outcome": evaluation_outcome,
+        "certification_verdict": "UNCERTIFIED",
+    }
+
+
 async def handle_evaluate(args, *, runner=None):
     """Execution logic for the 'evaluate' command."""
     base_seed, agent_metadata = _prepare_cli_execution(args, runner=runner)
@@ -156,7 +178,7 @@ async def handle_evaluate(args, *, runner=None):
         _validate_explicit_arguments(args, runner)
         from eval_runner.runtime_services import resolve_plugin_registry
 
-        from .. import engine, loader
+        from .. import loader
 
         plugin_registry = (
             runner.plugin_registry if runner is not None else resolve_plugin_registry()
@@ -213,15 +235,24 @@ async def handle_evaluate(args, *, runner=None):
                 plugin_provenance=plugin_registry.provenance_map,
                 agent_metadata=agent_metadata,
                 runner=runner,
-                engine_run_fn=engine.run_evaluation,
                 context=resolve_cli_context(args),
             )
+            outcome_summary = _summarize_cli_execution_outcome(results)
             batch_results.append(
                 {
                     "scenario_id": scenario.get("metadata", {}).get("id") or scenario.get("id"),
-                    "run_id": run_id,
-                    "results": results,
+                    "run_id": getattr(results, "run_id", None) or run_id,
+                    **outcome_summary,
+                    "results": (results[0] if attempts == 1 and len(results) else list(results))
+                    if hasattr(results, "attempts_results")
+                    else results,
                 }
+            )
+            print(
+                f"   [CLI] execution_status={outcome_summary['execution_status']} "
+                f"evaluation_outcome={outcome_summary['evaluation_outcome']} "
+                f"certification_verdict={outcome_summary['certification_verdict']} "
+                "(use 'agentv gate' for release gating)"
             )
         if output_path is not None:
             output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -253,23 +284,40 @@ async def handle_run(args, *, runtime_metadata=None, runner=None):
         _validate_explicit_arguments(args, runner)
         from eval_runner.runtime_services import resolve_plugin_registry
 
-        from .. import engine, loader
+        from .. import loader
 
         plugin_registry = (
             runner.plugin_registry if runner is not None else resolve_plugin_registry()
         )
 
         scenario_path = getattr(args, "scenario", None)
+        if not isinstance(scenario_path, (str, Path)) or not str(scenario_path):
+            raise ValueError("Scenario path or catalog ID is required")
+        if "://" not in str(scenario_path) and not _ensure_path_safe(scenario_path, "Scenario"):
+            return 1
         loaded = loader.load_scenario(scenario_path)
         scenarios = loaded if isinstance(loaded, list) else [loaded]
 
-        for scenario in scenarios:
+        output_path = getattr(args, "output", None)
+        if isinstance(output_path, (str, Path)) and output_path:
+            if not _ensure_path_safe(output_path, "Output"):
+                return 1
+        else:
+            output_path = None
+        reports = []
+        context = resolve_cli_context(
+            args, bound_context=(runtime_metadata or {}).get("runtime_context") if runner else None
+        )
+        for index, scenario in enumerate(scenarios, start=1):
+            run_id = getattr(args, "run_id", None)
+            if run_id and len(scenarios) > 1:
+                run_id = f"{run_id}-{index:04d}"
             attempts, execution_mode, clean_args = _validated_attempts_and_mode(args)
             from eval_runner.execution_service import submit_cli_evaluation
 
-            await submit_cli_evaluation(
+            run_results = await submit_cli_evaluation(
                 scenario=scenario,
-                run_id=getattr(args, "run_id", None),
+                run_id=run_id,
                 attempts=attempts,
                 base_seed=base_seed,
                 execution_mode=execution_mode,
@@ -278,12 +326,36 @@ async def handle_run(args, *, runtime_metadata=None, runner=None):
                 agent_metadata=agent_metadata,
                 runtime_metadata=runtime_metadata,
                 runner=runner,
-                engine_run_fn=engine.run_evaluation,
-                context=resolve_cli_context(args),
+                context=context,
             )
+            outcome_summary = _summarize_cli_execution_outcome(run_results)
+            reports.append(
+                {
+                    "run_id": getattr(run_results, "run_id", None)
+                    or (run_results.get("run_id") if isinstance(run_results, dict) else run_id),
+                    "scenario_id": (scenario.get("metadata") or {}).get("id") or scenario.get("id"),
+                    **outcome_summary,
+                }
+            )
+            if outcome_summary["execution_status"] == "PAUSED_FOR_APPROVAL":
+                print(
+                    f"[HITL PAUSE] Run '{run_results['run_id']}' PAUSED_FOR_APPROVAL. "
+                    f"Approval token: {run_results['approval_token']}"
+                )
+                continue
             scenario_name = scenario.get("title", scenario.get("id", "Unknown Scenario"))
-            print(f"\n   [CLI] Evaluation complete for {scenario_name}")
+            print(
+                f"\n   [CLI] Evaluation complete for {scenario_name} "
+                f"(execution_status={outcome_summary['execution_status']} "
+                f"evaluation_outcome={outcome_summary['evaluation_outcome']} "
+                f"certification_verdict={outcome_summary['certification_verdict']}; "
+                "use 'agentv gate' for release gating)"
+            )
 
+        if output_path is not None:
+            output_file = Path(output_path)
+            output_file.parent.mkdir(parents=True, exist_ok=True)
+            output_file.write_text(json.dumps({"results": reports}, indent=2), encoding="utf-8")
         return 0
 
     except RunSuspendedForApproval as susp:

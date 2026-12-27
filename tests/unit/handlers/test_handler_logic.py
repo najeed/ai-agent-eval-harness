@@ -111,7 +111,7 @@ async def test_evaluation_coverage_pure(mock_config):
     with (
         patch("jsonschema.validators.Draft7Validator.validate"),
         patch("eval_runner.loader.load_dataset", return_value=[{"id": "s1"}]),
-        patch("eval_runner.engine.run_evaluation", new_callable=AsyncMock),
+        patch("eval_runner.execution_service.submit_cli_evaluation", new_callable=AsyncMock),
         patch("eval_runner.handlers.evaluation.prepare_agent_env"),
     ):
         assert await evaluation.handle_evaluate(args) == 0
@@ -127,7 +127,10 @@ async def test_evaluation_coverage_pure(mock_config):
     args = MockArgs(tmp_path, scenario=str(scen), protocol="local", agent_cmd="ls")
     with (
         patch("eval_runner.loader.load_scenario", return_value={}),
-        patch("eval_runner.engine.run_evaluation", new_callable=AsyncMock),
+        patch(
+            "eval_runner.execution_service.submit_cli_evaluation",
+            return_value={"status": "COMPLETED", "run_id": "r1"},
+        ),
         patch("eval_runner.handlers.evaluation.prepare_agent_env"),
     ):
         assert await evaluation.handle_run(args) == 0
@@ -237,7 +240,10 @@ async def test_scenarios_coverage_pure(mock_config):
         "aes_version": 1.4,
         "industry": "generic",
         "metadata": {"id": "id1", "name": "n1", "compliance_level": "Standard"},
-        "workflow": {"nodes": [], "edges": []},
+        "workflow": {
+            "nodes": [{"id": "n1", "task_description": "Evaluate the fixture"}],
+            "edges": [],
+        },
         "evaluation": {"metrics": []},
     }
     scen.write_text(json.dumps(scen_data))

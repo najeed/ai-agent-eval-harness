@@ -185,8 +185,11 @@ def test_scenarios_evaluate_by_id(client, console_jail):
         {"id": "scen_evaluate_id", "path": "industries/generic/scenarios/scen_evaluate_id.json"}
     ]
 
-    with patch("eval_runner.loader.load_scenario") as mock_load:
-        mock_load.return_value = {"id": "scen_evaluate_id"}
+    with patch("eval_runner.loader.load_scenario_file") as mock_load:
+        mock_load.return_value = {
+            "id": "scen_evaluate_id",
+            "workflow": {"nodes": [{"id": "n1", "task_description": "Run"}]},
+        }
         with patch("threading.Thread.start"):  # Don't actually run thread
             res = client.post("/api/v1/evaluate", json={"path": "scen_evaluate_id"})
             assert res.status_code == 200
@@ -206,7 +209,13 @@ def test_scenarios_evaluate_async_eval_fails(client, console_jail):
 
     backend = InProcessExecutionBackend.get_instance()
     with (
-        patch("eval_runner.loader.load_scenario", return_value={"id": "scen_eval_fail"}),
+        patch(
+            "eval_runner.loader.load_scenario_file",
+            return_value={
+                "id": "scen_eval_fail",
+                "workflow": {"nodes": [{"id": "n1", "task_description": "Run"}]},
+            },
+        ),
         patch.object(
             backend, "submit", return_value={"status": "started", "run_id": "run-test"}
         ) as mock_submit,

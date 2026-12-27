@@ -33,7 +33,7 @@ async def test_batch_limit_attempts_seed_unique_run_ids_and_output(tmp_path, lim
     execute = AsyncMock(return_value=[{"passed": True}, {"passed": False}, {"passed": True}])
     with (
         patch("eval_runner.loader.load_dataset", return_value=scenarios),
-        patch("eval_runner.engine.run_evaluation", execute),
+        patch("eval_runner.execution_service.submit_cli_evaluation", execute),
         patch(
             "eval_runner.runtime_services.resolve_plugin_registry",
             return_value=MagicMock(provenance_map={}),
@@ -46,8 +46,8 @@ async def test_batch_limit_attempts_seed_unique_run_ids_and_output(tmp_path, lim
     assert [call.kwargs["run_id"] for call in execute.await_args_list] == expected_ids
     for call in execute.await_args_list:
         assert call.kwargs["attempts"] == 3  # Runner derives attempt seeds and Pass@K together.
-        assert call.kwargs["seed"] == 17
-        assert call.args[0]["execution_mode"] == "live"
+        assert call.kwargs["base_seed"] == 17
+        assert call.kwargs["execution_mode"] == "live"
     saved = json.loads(output.read_text(encoding="utf-8"))
     assert [row["run_id"] for row in saved["results"]] == expected_ids
     assert all(len(row["results"]) == 3 for row in saved["results"])
@@ -59,7 +59,9 @@ async def test_batch_refuses_nonpositive_limit_before_execution():
     args = SimpleNamespace(path="scenarios", format="json", plugin=[], limit=0)
     with (
         patch("eval_runner.loader.load_dataset", return_value=[{"id": "scenario"}]),
-        patch("eval_runner.engine.run_evaluation", new_callable=AsyncMock) as execute,
+        patch(
+            "eval_runner.execution_service.submit_cli_evaluation", new_callable=AsyncMock
+        ) as execute,
         patch(
             "eval_runner.runtime_services.resolve_plugin_registry",
             return_value=MagicMock(provenance_map={}),

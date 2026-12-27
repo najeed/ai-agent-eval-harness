@@ -232,7 +232,7 @@ def test_assess_certification_readiness_eligible_success():
         terminal=True,
         evidence_nodes=3,
     )
-    assert eligibility == "eligible"
+    assert eligibility == "preliminary_eligible"
     assert len(reasons) == 0
 
 
@@ -479,7 +479,7 @@ def test_assess_certification_readiness_run_end_finalization():
         terminal=True,
         evidence_nodes=2,
     )
-    assert eligibility == "eligible"
+    assert eligibility == "preliminary_eligible"
     assert len(reasons) == 0
 
 

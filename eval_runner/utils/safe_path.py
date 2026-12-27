@@ -41,11 +41,18 @@ class SafeRunPathResolver:
         return name
 
     @classmethod
+    def validate_run_id(cls, run_id: str) -> str:
+        cls.validate_identifier(run_id)
+        if ".." in run_id or ":" in run_id or run_id.endswith((" ", ".")):
+            raise ValueError("Invalid Run ID")
+        return run_id
+
+    @classmethod
     def resolve_run_dir(cls, base_dir: str | Path, run_id: str, create: bool = False) -> Path:
         """
         Resolves a run directory strictly under base_dir.
         """
-        cls.validate_identifier(run_id, allow_nested=False)
+        cls.validate_run_id(run_id)
         base_path = Path(base_dir).resolve()
         target = (base_path / run_id).resolve()
 

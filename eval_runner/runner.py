@@ -2407,7 +2407,7 @@ class DefaultRunner(BaseRunner):
         return pass_at_k_estimator(n, successful, k)
 
 
-def run_scenario(
+async def run_scenario_async(
     scenario: dict,
     attempts: int = 1,
     run_id: str | None = None,
@@ -2428,10 +2428,7 @@ def run_scenario(
     execution_backend: Any | None = None,
     approval_store: Any | None = None,
 ) -> EvaluationResult:
-    """
-    Synchronous entry point that orchestrates evaluation via DefaultRunner.
-    Used by InProcessExecutionBackend and CLI triggers. Accepts injected dependency graph.
-    """
+    """Run a scenario with the dependency graph selected by the execution backend."""
     if runner is None:
         runner = DefaultRunner(
             run_store=run_store,
@@ -2459,26 +2456,27 @@ def run_scenario(
             signing_backend=signing_backend,
         )
 
-    async def _run_with_adapter_cleanup() -> EvaluationResult:
-        """Run one evaluation and release this process's shared HTTP sessions."""
-        try:
-            return await runner.run(
-                scenario=scenario,
-                attempts=attempts,
-                run_id=run_id,
-                seed=seed,
-                metadata=metadata,
-                max_turns=max_turns,
-                cancellation_event=cancellation_event,
-                resumption_checkpoint=resumption_checkpoint,
-                resumption_token=resumption_token,
-                provider_submission=provider_submission,
-            )
-        finally:
-            from .adapters import close_adapter_sessions
+    try:
+        return await runner.run(
+            scenario=scenario,
+            attempts=attempts,
+            run_id=run_id,
+            seed=seed,
+            metadata=metadata,
+            max_turns=max_turns,
+            cancellation_event=cancellation_event,
+            resumption_checkpoint=resumption_checkpoint,
+            resumption_token=resumption_token,
+            provider_submission=provider_submission,
+        )
+    finally:
+        from .adapters import close_adapter_sessions
 
-            await close_adapter_sessions()
+        await close_adapter_sessions()
 
+
+def run_scenario(*args: Any, **kwargs: Any) -> EvaluationResult:
+    """Synchronous entry point using the same runner as asynchronous submissions."""
     no_current_loop = "There is no current event loop"
     try:
         with warnings.catch_warnings():
@@ -2496,7 +2494,7 @@ def run_scenario(
         loop = None
 
     if loop is None:
-        return asyncio.run(_run_with_adapter_cleanup())
+        return asyncio.run(run_scenario_async(*args, **kwargs))
 
     if loop.is_running():
         import concurrent.futures
@@ -2504,6 +2502,6 @@ def run_scenario(
         with concurrent.futures.ThreadPoolExecutor() as pool:
             return pool.submit(
                 asyncio.run,
-                _run_with_adapter_cleanup(),
+                run_scenario_async(*args, **kwargs),
             ).result()
-    return loop.run_until_complete(_run_with_adapter_cleanup())
+    return loop.run_until_complete(run_scenario_async(*args, **kwargs))

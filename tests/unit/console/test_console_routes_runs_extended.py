@@ -448,7 +448,7 @@ def test_assess_run_certification_readiness_edge_branches():
         terminal=True,
         evidence_nodes=5,
     )
-    assert elig == "eligible"
+    assert elig == "preliminary_eligible"
     assert reasons == []
 
     events_multi = [
@@ -464,7 +464,7 @@ def test_assess_run_certification_readiness_edge_branches():
         terminal=True,
         evidence_nodes=5,
     )
-    assert elig_multi == "eligible"
+    assert elig_multi == "preliminary_eligible"
 
     elig_prov_branch, _ = _assess_run_certification_readiness(
         run={"run_id": "r-prov-fixed", "provisional": False},
@@ -477,7 +477,7 @@ def test_assess_run_certification_readiness_edge_branches():
         terminal=True,
         evidence_nodes=5,
     )
-    assert elig_prov_branch == "eligible"
+    assert elig_prov_branch == "preliminary_eligible"
 
     events_live_tool = [
         {"event": "tool_call", "provenance": "live"},
@@ -491,7 +491,7 @@ def test_assess_run_certification_readiness_edge_branches():
         terminal=True,
         evidence_nodes=5,
     )
-    assert elig_live_tool == "eligible"
+    assert elig_live_tool == "preliminary_eligible"
 
     events_sim_flag = [
         {"event": "step", "has_simulated_tools": True},

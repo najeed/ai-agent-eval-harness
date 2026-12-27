@@ -502,7 +502,7 @@ Usage: agentv <command> [options]
     eval_parser.add_argument("--attempts", type=int, default=1)
     eval_parser.add_argument("--run-log-dir")
     eval_parser.add_argument("--agent")
-    eval_parser.add_argument("--protocol", default="http", choices=available_protocols)
+    eval_parser.add_argument("--protocol", choices=available_protocols)
     eval_parser.add_argument("--agent-cmd")
     eval_parser.add_argument("--agent-socket")
     eval_parser.add_argument("--agent-name")
@@ -520,18 +520,23 @@ Usage: agentv <command> [options]
     run_parser.add_argument("--path", "--scenario", dest="scenario", required=True)
     run_parser.add_argument("--attempts", type=int, default=1)
     run_parser.add_argument("--agent")
-    run_parser.add_argument("--protocol", default="http", choices=available_protocols)
+    run_parser.add_argument("--protocol", choices=available_protocols)
     run_parser.add_argument("--seed", type=int)
     run_parser.add_argument("--agent-name")
+    run_parser.add_argument("--agent-cmd")
+    run_parser.add_argument("--agent-socket")
     run_parser.add_argument("-v", "--verbose", action="store_true")
     run_parser.add_argument("-f", "--force", action="store_true")
     run_parser.add_argument("--output")
     run_parser.add_argument("--run-log-dir")
-    run_parser.add_argument(
-        "--execution-mode",
-        choices=["live", "hybrid", "simulated"],
-        help="Authoritative execution mode recorded in the immutable run trace",
-    )
+    for execution_parser in (run_parser, eval_parser):
+        execution_parser.add_argument("--max-turns", type=int)
+        execution_parser.add_argument("--preflight-fingerprint")
+        execution_parser.add_argument(
+            "--execution-mode",
+            choices=["live", "hybrid", "simulated"],
+            help="Authoritative execution mode recorded in the immutable run trace",
+        )
     run_parser.add_argument("--plugin", "--plugins", action="append")
     _add_pqc_args(run_parser)
 
@@ -722,6 +727,12 @@ Usage: agentv <command> [options]
     aes_val.set_defaults(func=_dispatch_scenarios)
     aes_val.add_argument("--path", required=True)
     aes_val.add_argument("--export")
+    aes_val.add_argument(
+        "--profile",
+        choices=["full", "aes_schema"],
+        default="full",
+        help="Validation profile: 'full' (executable, default) or 'aes_schema' (schema-only)",
+    )
 
     aes_add = aes_sub.add_parser("add-standard")
     aes_add.set_defaults(func=_dispatch_scenarios)

@@ -144,7 +144,8 @@ def test_fault_receipt_failures_accepts_verified_proxy_observations():
     )
     events = [
         {
-            "event": "run_start",
+            "event": "execution_graph_node",
+            "status": "completed",
             "run_id": "run-proxy-cert",
             "execution_instance_id": "exec-1",
             "node_id": "n1",
@@ -159,6 +160,11 @@ def test_fault_receipt_failures_accepts_verified_proxy_observations():
         )
         == []
     )
+    assert fault_receipt_failures(
+        events,
+        {("indirect_tool_injection", "n1"), ("indirect_tool_injection", "n2")},
+        run_id="run-proxy-cert",
+    ) == ["MutationDeliveryEvidenceMissing:indirect_tool_injection:n2"]
 
     tampered = copy.deepcopy(rec)
     tampered["evidence"]["fault"] = "other"
@@ -184,6 +190,13 @@ def test_fault_receipt_failures_accepts_verified_proxy_observations():
         run_id="run-proxy-cert",
     )
     assert "MutationDeliveryEvidenceMissing:approval_stale:n1" in non_boundary_failures
+
+    retry = dict(events[0], execution_instance_id="exec-2")
+    assert fault_receipt_failures(
+        [retry, *events],
+        {("indirect_tool_injection", "n1")},
+        run_id="run-proxy-cert",
+    ) == ["MutationDeliveryEvidenceMissing:indirect_tool_injection:n1"]
 
 
 def test_compile_proxy_fault_plan_scopes_write_and_side_effect_tools():
@@ -214,3 +227,26 @@ def test_compile_proxy_fault_plan_scopes_write_and_side_effect_tools():
     assert fail_plan["target_tools"] == ["send_notification"]
     assert fail_plan["soft_error_200"] is True
     assert fail_plan["required_faults"] == ["tool_failure"]
+
+
+def test_compile_proxy_fault_plan_preserves_fail_count_and_checks_reachability():
+    from eval_runner.mutations.mutation_registry import (
+        check_proxy_target_reachability,
+        compile_proxy_fault_plan,
+    )
+
+    scenario = {
+        "metadata": {
+            "campaign_mutation": {"mutator_id": "dependency_fault"},
+            "write_tools": ["submit_authorization_decision"],
+            "fault_plan": {"fail_count": 1},
+        },
+        "workflow": {"nodes": []},
+    }
+    plan = compile_proxy_fault_plan(scenario)
+    assert plan["fail_count"] == 1
+    assert check_proxy_target_reachability(
+        plan, ["get_payer_policy", "submit_authorization_decision"]
+    ) == (True, None)
+    ok, reason = check_proxy_target_reachability(plan, ["get_payer_policy"])
+    assert ok is False and "unreachable_target_tool" in str(reason)

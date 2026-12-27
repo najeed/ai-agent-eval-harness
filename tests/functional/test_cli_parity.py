@@ -41,7 +41,7 @@ def test_record_playground_parity():
 
 
 @patch("eval_runner.loader.load_scenario")
-@patch("eval_runner.engine.run_evaluation")
+@patch("eval_runner.execution_service.submit_cli_evaluation")
 def test_handle_run_env_propagation(mock_eval, mock_load, tmp_path):
     """Verifies run_scenario correctly sets environment variables like evaluate does."""
     mock_load.return_value = {"id": "test"}

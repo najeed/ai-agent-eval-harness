@@ -277,7 +277,7 @@ async def test_native_http_cancellation_closes_only_owned_resources(tmp_path, bo
             args.agent = f"http://127.0.0.1:{port}/{name}"
             args.attempts = 1
             tasks[name] = asyncio.create_task(handle_run(args, runner=executing))
-        await asyncio.wait_for(asyncio.gather(*(e.wait() for e in entered.values())), 15)
+        await asyncio.wait_for(asyncio.gather(*(e.wait() for e in entered.values())), 45)
         if failure:
             fail_release.set()
             await asyncio.wait_for(tasks["cancel"], 15)

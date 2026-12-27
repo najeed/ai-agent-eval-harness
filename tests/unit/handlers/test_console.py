@@ -119,10 +119,9 @@ def test_plugin_blueprint_registration(client):
 @patch("threading.Thread")
 def test_evaluate_endpoint(mock_thread, client):
     """Test that the evaluation endpoint is functional."""
-    # Use the sample agent demo scenario which is guaranteed to exist
     response = client.post(
         "/api/v1/evaluate",
-        json={"path": "sample_agent/loan_agent_demo/loan_approval_scenario.json"},
+        json={"path": "scenarios/healthcare_refill_complex.aes.json"},
     )
     assert response.status_code == 200
     data = response.get_json()
@@ -191,19 +190,21 @@ def test_list_runs_with_query(client, tmp_path):
 
 def test_evaluate_error_cases(client):
     """Test error handling in evaluate endpoint."""
-    # Scenario not found
+    # Scenario not found inside approved root
     with (
         patch("pathlib.Path.exists", return_value=False),
         patch("eval_runner.console.routes.ScenarioCatalog.get_instance") as mock_get_inst,
     ):
         mock_get_inst.return_value.get_absolute_path.return_value = None
-        response = client.post("/api/v1/evaluate", json={"path": "non_existent.json"})
+        response = client.post("/api/v1/evaluate", json={"path": "scenarios/non_existent.json"})
         assert response.status_code == 404
 
-    # Internal error (e.g., loader fails)
-    with patch("eval_runner.loader.load_scenario", side_effect=Exception("Load error")):
-        response = client.post("/api/v1/evaluate", json={"path": "tests/mock_loop.jsonl"})
-        assert response.status_code == 500
+    # Invalid scenario (e.g., loader raises ValueError)
+    with patch("eval_runner.loader.load_scenario_file", side_effect=ValueError("Load error")):
+        response = client.post(
+            "/api/v1/evaluate", json={"path": "scenarios/healthcare_refill_complex.aes.json"}
+        )
+        assert response.status_code == 400
 
 
 def test_save_scenario_success(client, tmp_path):

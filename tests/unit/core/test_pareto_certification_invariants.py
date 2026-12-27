@@ -117,6 +117,10 @@ def _create_trace(
             scenario_version="1.0.0",
             scenario_hash=scen_hash,
         )
+        if scenario_data is not None:
+            (vault / "scenario_snapshot.json").write_text(
+                json.dumps(dict(scenario_data)), encoding="utf-8"
+            )
         exec_manifest_path = vault / "execution_manifest.json"
         exec_manifest_path.write_text(json.dumps(exec_manifest.to_dict()), encoding="utf-8")
         m_hash = exec_manifest.compute_manifest_hash()
@@ -188,12 +192,20 @@ def _fixture_run_store(run_id: str) -> LocalFileRunStore:
     if provider.get_run(run_id) is None:
         provider.create_run(run_id, "fixture-scenario")
     execution_manifest_path = Path(config.RUN_LOG_DIR) / run_id / "execution_manifest.json"
-    if execution_manifest_path.exists() and not provider.get_manifest(run_id):
+    scenario_snapshot_path = Path(config.RUN_LOG_DIR) / run_id / "scenario_snapshot.json"
+    existing_manifest = provider.get_manifest(run_id)
+    if execution_manifest_path.exists() and (
+        not existing_manifest
+        or (scenario_snapshot_path.exists() and "scenario_data" not in existing_manifest)
+    ):
         execution_manifest = json.loads(execution_manifest_path.read_text(encoding="utf-8"))
-        provider.save_run_manifest(
-            run_id,
-            {"execution_manifest": execution_manifest},
-        )
+        manifest_payload: dict[str, Any] = dict(existing_manifest or {})
+        manifest_payload.setdefault("execution_manifest", execution_manifest)
+        if scenario_snapshot_path.exists():
+            manifest_payload["scenario_data"] = json.loads(
+                scenario_snapshot_path.read_text(encoding="utf-8")
+            )
+        provider.save_run_manifest(run_id, manifest_payload)
     from eval_runner.utils import crypto
 
     raw = provider.get_trace_bytes(run_id) or b""
@@ -309,6 +321,7 @@ def test_invariant_3_scenario_modification_blocks_certification(cert_env):
             "execution_mode": "live",
             "scenario_id": "scen_secure",
             "scenario_hash": fake_hash,
+            "data": {"scenario_data": scen_data},
         },
         {"event": "assertion_evaluated", "assertion": "check_1", "passed": True},
         {"event": "session_decision", "data": {"decision": "PASS", "score": 1.0}},
@@ -458,7 +471,7 @@ def test_invariant_5_claimed_pqc_proof_unavailable_fails_verification(cert_env, 
         {"event": "assertion_evaluated", "assertion": "check_1", "passed": True},
         {"event": "session_decision", "data": {"decision": "PASS", "score": 1.0}},
     ]
-    vault, trace = _create_trace(cert_env["runs"], run_id, events)
+    vault, trace = _create_trace(cert_env["runs"], run_id, events, scenario_data=scen_data)
     execute_industrial_certification(run_id=run_id, scenario_data=scen_data)
 
     manifest_path = vault / "run_manifest.json"
@@ -551,7 +564,7 @@ def test_invariant_7_certified_implies_non_provisional_and_verified(cert_env):
         {"event": "assertion_evaluated", "assertion": "oracle_1", "passed": True},
         {"event": "session_decision", "data": {"decision": "PASS", "score": 1.0}},
     ]
-    vault, trace = _create_trace(cert_env["runs"], run_id, events)
+    vault, trace = _create_trace(cert_env["runs"], run_id, events, scenario_data=scen_data)
     res = execute_industrial_certification(run_id=run_id, scenario_data=scen_data)
 
     assert res["certified"] is True
@@ -638,10 +651,9 @@ def test_operational_behavioral_compliance_fails_closed_in_oss(cert_env):
         {"event": "assertion_evaluated", "assertion": "oracle_1", "passed": True},
         {"event": "session_decision", "data": {"decision": "PASS", "score": 1.0}},
     ]
-    _create_trace(cert_env["runs"], run_id, events)
-    execute_industrial_certification(
-        run_id=run_id, scenario_data={"id": "scen_comp", "version": "1.0.0"}
-    )
+    scen_data = {"id": "scen_comp", "version": "1.0.0"}
+    _create_trace(cert_env["runs"], run_id, events, scenario_data=scen_data)
+    execute_industrial_certification(run_id=run_id, scenario_data=scen_data)
 
     store = LocalFileRunStore(cert_env["runs"])
     res = evaluate_compliance(run_id, metrics={"safety_score": 0.99}, run_store=store)

@@ -565,7 +565,13 @@ def test_scenarios_evaluate_by_scenario_id(client, console_jail):
 
         backend = InProcessExecutionBackend.get_instance()
         with (
-            patch("eval_runner.loader.load_scenario", return_value={"id": "scen_evaluate_id"}),
+            patch(
+                "eval_runner.loader.load_scenario_file",
+                return_value={
+                    "id": "scen_evaluate_id",
+                    "workflow": {"nodes": [{"id": "n1", "task_description": "Run"}]},
+                },
+            ),
             # The route submits through the InProcessExecutionBackend;
             # intercept at that boundary so no real dispatch can leak.
             patch.object(backend, "submit", return_value="queued") as mock_submit,

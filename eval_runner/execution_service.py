@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+import os
 from dataclasses import dataclass
 from typing import Any
 
@@ -67,11 +67,13 @@ def resolve_execution_configs(
     }
 
     raw_runtime_config = data.get("runtime_config") or {}
+    max_turns = next(
+        source["max_turns"]
+        for source in (raw_runtime_config, scen_runtime_cfg, data, {"max_turns": 10})
+        if source.get("max_turns") is not None
+    )
     runtime_config = {
-        "max_turns": raw_runtime_config.get("max_turns")
-        or scen_runtime_cfg.get("max_turns")
-        or data.get("max_turns")
-        or 10,
+        "max_turns": max_turns,
         "signing_backend": raw_runtime_config.get("signing_backend")
         or scen_runtime_cfg.get("signing_backend")
         or "ed25519",
@@ -98,7 +100,8 @@ class ResolvedExecutionRequest:
     runtime_config: dict[str, Any]
     exec_mode: str
     max_turns: int
-    seed: Any
+    attempts: int
+    seed: int | None
     evaluators: Any
     preflight_fingerprint: str
 
@@ -125,10 +128,17 @@ def resolve_execution_request(
         or scen_meta.get("execution_mode")
         or ""
     )
-    raw_max_turns = runtime_config.get("max_turns")
-    if raw_max_turns is None:
-        raw_max_turns = data.get("max_turns")
-    max_turns = int(10 if raw_max_turns is None else raw_max_turns)
+    from eval_runner.engine import MAX_ENGINE_ATTEMPTS
+
+    max_turns = runtime_config["max_turns"]
+    if type(max_turns) is not int or max_turns < 1:
+        raise ValueError("max_turns must be a positive integer")
+    attempts = data.get("attempts", 1)
+    if type(attempts) is not int or not 1 <= attempts <= MAX_ENGINE_ATTEMPTS:
+        raise ValueError(f"attempts must be an integer between 1 and {MAX_ENGINE_ATTEMPTS}")
+    runtime_config["attempts"] = attempts
+    if exec_mode not in {"", "live", "hybrid", "simulated"}:
+        raise ValueError("execution_mode must be live, hybrid, or simulated")
 
     if "seed" in data and data["seed"] is not None:
         seed = data["seed"]
@@ -138,6 +148,9 @@ def resolve_execution_request(
         seed = scen_meta["seed"]
     else:
         seed = None
+
+    if seed is not None and type(seed) is not int:
+        raise ValueError("seed must be an integer")
 
     # Fingerprints bind the effective value, independent of its input location.
     runtime_config.pop("seed", None)
@@ -174,6 +187,7 @@ def resolve_execution_request(
         runtime_config=runtime_config,
         exec_mode=exec_mode,
         max_turns=max_turns,
+        attempts=attempts,
         seed=seed,
         evaluators=evaluators,
         preflight_fingerprint=pfp,
@@ -214,12 +228,37 @@ def build_submission_plan(
         "execution_mode": resolved_req.exec_mode,
         "execution_mode_declared": True,
         "execution_manifest": manifest.to_dict(),
+        "preflight_fingerprint": resolved_req.preflight_fingerprint,
         "runtime_context": scope_dict,
     }
     return manifest, execution_metadata
 
 
-def submit_console_evaluation(
+class ExecutionPreflightError(ValueError):
+    """A missing or stale fingerprint for the normalized execution request."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(f"{code}: {message}")
+        self.message = message
+
+
+def validate_execution_preflight(
+    request: ResolvedExecutionRequest, provided: str | None, *, bypass: bool = False
+) -> None:
+    from eval_runner import config
+
+    if provided is not None:
+        if provided != request.preflight_fingerprint:
+            raise ExecutionPreflightError(
+                "PreflightFingerprintMismatch", "Stale or mismatched preflight fingerprint"
+            )
+    elif not bypass and (
+        config.is_production() or os.getenv("EVAL_REQUIRE_PREFLIGHT", "").lower() == "true"
+    ):
+        raise ExecutionPreflightError("PreflightRequired", "Missing preflight fingerprint")
+
+
+def submit_evaluation(
     *,
     run_id: str,
     scenario_data: dict[str, Any],
@@ -231,8 +270,18 @@ def submit_console_evaluation(
     run_store: Any,
     backend: Any,
     submit_deps: dict[str, Any] | None = None,
-) -> Any:
-    """Canonical REST/Console submission through ManifestBuilder + RunStore + ExecutionBackend."""
+    background: bool,
+) -> tuple[Any, Any]:
+    """Validate, reserve and dispatch a scope-bound execution for either transport."""
+    from eval_runner.loader import validate_scenario_structure
+    from eval_runner.services.run_access import is_safe_run_id
+
+    if not is_safe_run_id(run_id):
+        raise ValueError("Valid Run ID is required")
+    valid, errors = validate_scenario_structure(scenario_data, profile="full")
+    if not valid:
+        raise ValueError("Scenario failed executable validation: " + "; ".join(errors))
+
     scope_dict = dict(scope)
     manifest, execution_metadata = build_submission_plan(
         scenario_data=scenario_data,
@@ -258,19 +307,27 @@ def submit_console_evaluation(
         idempotency_key=manifest.manifest_id,
     )
     run_store.transition_submission(run_id, "RESERVED", "DISPATCHED", context=scope_dict)
-    backend.submit(
-        run_id=run_id,
-        scenario_data=scenario_data,
-        background=True,
-        run_store=run_store,
-        context=scope,
-        **(submit_deps or {}),
-        provider_submission=True,
-        max_turns=resolved_req.max_turns,
-        metadata=execution_metadata,
-    )
     run_store.transition_submission(run_id, "DISPATCHED", "RUNNING", context=scope_dict)
-    return manifest
+    try:
+        result = backend.submit(
+            run_id=run_id,
+            scenario_data=scenario_data,
+            background=background,
+            run_store=run_store,
+            context=scope_dict,
+            **(submit_deps or {}),
+            provider_submission=True,
+            max_turns=resolved_req.max_turns,
+            attempts=resolved_req.attempts,
+            seed=resolved_req.seed,
+            metadata=execution_metadata,
+        )
+    except Exception:
+        submission = run_store.get_submission(run_id, context=scope_dict)
+        if submission and submission["state"] == "RUNNING":
+            run_store.transition_submission(run_id, "RUNNING", "FAILED", context=scope_dict)
+        raise
+    return manifest, result
 
 
 async def submit_cli_evaluation(
@@ -285,28 +342,19 @@ async def submit_cli_evaluation(
     agent_metadata: dict[str, Any],
     runtime_metadata: dict[str, Any] | None = None,
     runner: Any = None,
-    engine_run_fn: Any,
     context: dict[str, Any] | None = None,
 ) -> Any:
-    """Canonical CLI submission normalizing request & manifest before invoking the engine."""
-    if not isinstance(scenario, Mapping):
-        return await engine_run_fn(
-            scenario,
-            **({"runner": runner} if runner is not None else {}),
-            run_id=run_id,
-            attempts=attempts,
-            seed=base_seed,
-            metadata={
-                **(runtime_metadata or {}),
-                "args": clean_args,
-                "plugin_provenance": plugin_provenance,
-                **agent_metadata,
-            },
-        )
-    scen_dict = dict(scenario)
-    if execution_mode in ("live", "hybrid", "simulated"):
-        scen_dict["execution_mode"] = execution_mode
+    """Adapt CLI invocation inputs to the shared provider submission."""
+    import inspect
+    import uuid
 
+    from eval_runner.runtime_services import (
+        compose_runner_execution_backend,
+        resolve_execution_backend,
+        resolve_run_store,
+    )
+
+    scen_dict = dict(scenario)
     scen_id = str(
         scen_dict.get("id") or (scen_dict.get("metadata") or {}).get("id") or "cli-scenario"
     )
@@ -334,52 +382,50 @@ async def submit_cli_evaluation(
         "protocol": safe_agent_meta.get("protocol"),
         "agent_name": safe_agent_meta.get("agent_name"),
         "endpoint": safe_agent_meta.get("agent"),
+        "attempts": attempts,
+        "max_turns": clean_args.get("max_turns"),
         **({"execution_mode": execution_mode} if execution_mode else {}),
         **({"seed": base_seed} if base_seed is not None else {}),
     }
-    rt_ctx = (runtime_metadata or {}).get("runtime_context")
-    scope: dict[str, Any] = (
-        dict(context)
-        if context is not None
-        else (
-            dict(rt_ctx)
-            if isinstance(rt_ctx, dict)
-            else {"tenant_id": "default", "workspace_id": "default"}
-        )
+    bound_scope = (runtime_metadata or {}).get("runtime_context") if runner is not None else None
+    if bound_scope and context and dict(context) != dict(bound_scope):
+        raise PermissionError("CLI scope does not match the composed execution scope")
+    scope = dict(
+        context
+        or bound_scope
+        or {"org_id": "", "tenant_id": "", "workspace_id": "", "active_environment": ""}
     )
     resolved_req = resolve_execution_request(
         req_payload, scen_dict, scope=scope, identifier=scen_id
     )
+    validate_execution_preflight(resolved_req, clean_args.get("preflight_fingerprint"))
     manifest_metadata = {
         **safe_rt_meta,
         "args": safe_args,
         "plugin_provenance": safe_prov,
         **safe_agent_meta,
     }
-    manifest, _ = build_submission_plan(
+    execution_id = run_id if run_id is not None else f"run-{uuid.uuid4().hex}"
+    if runner is not None:
+        run_store = resolve_run_store(explicit=runner.run_store)
+        backend = runner.execution_backend or compose_runner_execution_backend(runner)
+    else:
+        run_store = resolve_run_store()
+        backend = resolve_execution_backend()
+    _, result = submit_evaluation(
+        run_id=execution_id,
         scenario_data=scen_dict,
+        identifier=scen_id,
         resolved_req=resolved_req,
         scope=scope,
         created_by="cli",
         trusted_metadata=manifest_metadata,
+        run_store=run_store,
+        backend=backend,
+        submit_deps={"runner": runner} if runner is not None else None,
+        background=False,
     )
-    cli_metadata = {
-        **(runtime_metadata or {}),
-        "args": clean_args,
-        "plugin_provenance": plugin_provenance,
-        **agent_metadata,
-        "execution_manifest": manifest.to_dict(),
-        "preflight_fingerprint": resolved_req.preflight_fingerprint,
-        "runtime_context": scope,
-    }
-    return await engine_run_fn(
-        scen_dict,
-        **({"runner": runner} if runner is not None else {}),
-        run_id=run_id,
-        attempts=attempts,
-        seed=base_seed,
-        metadata=cli_metadata,
-    )
+    return await result if inspect.isawaitable(result) else result
 
 
 class HitlResolutionError(Exception):
@@ -424,12 +470,12 @@ def resolve_and_resume_hitl(
     if req.run_id != run_id:
         raise HitlResolutionError("Approval token is not bound to this run", 409)
 
-    run_context = context if context is not None else (dict(req.scope) or None)
-    if run_context and context is None and run_store.get_run(run_id) is not None:
-        if run_store.get_run(run_id, context=run_context) is None:
-            raise HitlResolutionError(
-                "Run is not available from the approval request's provider scope.", 404
-            )
+    request_context = dict(req.scope or {})
+    if context is not None and request_context and dict(context) != request_context:
+        raise HitlResolutionError("Approval token was not found", 404)
+    run_context = context if context is not None else (request_context or None)
+    if run_context and run_store.get_run(run_id, context=run_context) is None:
+        raise HitlResolutionError("Run is not available in the execution scope", 404)
 
     already_resolved = req.status in ("APPROVED", "REJECTED")
     if already_resolved and not allow_already_resolved:

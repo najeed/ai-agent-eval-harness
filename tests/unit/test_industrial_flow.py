@@ -335,12 +335,17 @@ async def test_handler_scenarios_expansion(mock_config, monkeypatch):
     # export logic
     scen = mock_config / "test.aes.yaml"
     scen_content = (
-        "aes_version: 1.4\nworkflow: {nodes: [], edges: []}\n"
+        "aes_version: 1.4\n"
+        "workflow:\n"
+        "  nodes:\n"
+        "    - {id: t1, task_description: Run, success_criteria: "
+        "[{metric: accuracy, threshold: 1.0}]}\n"
+        "  edges: []\n"
         "metadata: {id: id1, name: n1, compliance_level: Standard}\n"
         "evaluation: {metrics: []}"
     )
     scen.write_text(scen_content)
-    args = MagicMock(path=str(scen), export=str(mock_config / "exported.yaml"))
+    args = MagicMock(path=str(scen), export=str(mock_config / "exported.yaml"), profile="full")
     with patch("jsonschema.validators.Draft7Validator.validate"):  # skip real validation
         assert await scenarios.handle_aes_validate(args) == 0
         assert (mock_config / "exported.yaml").exists()

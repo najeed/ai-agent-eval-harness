@@ -121,6 +121,12 @@ def _build_test_run(
         ev_copy = dict(ev)
         if "_seq" not in ev_copy:
             ev_copy["_seq"] = i
+        if not write_manifest and ev_copy.get("event") in {"run_start", "start"}:
+            ev_data = (
+                dict(ev_copy.get("data") or {}) if isinstance(ev_copy.get("data"), dict) else {}
+            )
+            ev_data.setdefault("scenario_data", dict(scenario_data))
+            ev_copy["data"] = ev_data
         numbered_events.append(ev_copy)
     run_store.create_run(run_id, str(scen_id))
     run_store.append_events(run_id, numbered_events)

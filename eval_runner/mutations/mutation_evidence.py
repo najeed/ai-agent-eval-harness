@@ -208,7 +208,7 @@ def fault_receipt_failures(events, required_faults=(), *, run_id=None):
             failures.append(f"InvalidMutationDeliveryEvidence:{receipt.get('fault_id')}")
         else:
             delivered.add((receipt["fault"], receipt["node_id"], receipt["execution_instance_id"]))
-    proxy_delivered: set[str] = set()
+    proxy_delivered: set[tuple[str, str]] = set()
     if proxy_records:
         from eval_runner.mutations.mutation_registry import TOOL_BOUNDARY_FAULTS, canonical_fault
 
@@ -217,15 +217,21 @@ def fault_receipt_failures(events, required_faults=(), *, run_id=None):
             failures.extend(proxy_failures)
         else:
             for record in proxy_records:
-                raw_fault = record["evidence"]["fault"]
+                evidence = record["evidence"]
+                raw_fault = evidence["fault"]
                 canon = canonical_fault(raw_fault) or raw_fault
-                proxy_delivered.add(canon)
-                proxy_delivered.add(raw_fault)
+                proxy_delivered.add((canon, evidence["node_id"]))
+                proxy_delivered.add((raw_fault, evidence["node_id"]))
     else:
         from eval_runner.mutations.mutation_registry import TOOL_BOUNDARY_FAULTS
     for requirement in required_faults:
         fault, node = requirement if isinstance(requirement, tuple) else (requirement, None)
-        if fault in proxy_delivered and fault in TOOL_BOUNDARY_FAULTS:
+        if fault in TOOL_BOUNDARY_FAULTS and any(
+            observed_fault == fault
+            and (node is None or observed_node == node)
+            and len(executions.get(observed_node, ())) == 1
+            for observed_fault, observed_node in proxy_delivered
+        ):
             continue
         found = {
             execution
@@ -364,6 +370,10 @@ def verify_proxy_fault_observations(
             or evidence.get("kind") != "proxy_fault_observed"
             or not isinstance(evidence.get("fault"), str)
             or not evidence["fault"]
+            or not isinstance(evidence.get("node_id"), str)
+            or not evidence["node_id"]
+            or not isinstance(evidence.get("tool_name"), str)
+            or not evidence["tool_name"]
         ):
             failures.append("InvalidProxyFaultEvidence")
             continue

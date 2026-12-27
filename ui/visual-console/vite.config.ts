@@ -9,6 +9,29 @@ export default defineConfig({
     tailwindcss(),
   ],
   base: '/',
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules')) {
+            if (
+              id.includes('react-dom') ||
+              id.includes('react-router') ||
+              /[\\/]react[\\/]/.test(id)
+            ) {
+              return 'react-vendor';
+            }
+            if (id.includes('recharts')) {
+              return 'charts-vendor';
+            }
+            if (id.includes('lucide-react')) {
+              return 'icons-vendor';
+            }
+          }
+        },
+      },
+    },
+  },
   server: {
 
     port: 5173,

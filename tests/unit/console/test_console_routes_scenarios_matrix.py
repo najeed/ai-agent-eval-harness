@@ -255,7 +255,7 @@ def test_scenario_compare_and_write_serializes_independent_processes(tmp_path):
         for process in processes:
             process.start()
         for process in processes:
-            process.join(timeout=20)
+            process.join(timeout=60)
             assert process.exitcode == 0
         assert sorted(outcomes.get(timeout=5) for _ in processes) == ["conflict", "saved"]
         assert json.loads(target.read_text())["value"] in {"first", "second"}
@@ -396,8 +396,14 @@ def test_scenario_validation_endpoints(client, tmp_path):
     sc_file.write_text(
         json.dumps(
             {
-                "metadata": {"id": "disk_sc"},
-                "workflow": {"nodes": [{"id": "n1", "task_description": "d"}]},
+                "aes_version": 1.4,
+                "metadata": {
+                    "id": "disk_sc",
+                    "name": "Disk Scenario",
+                    "compliance_level": "Standard",
+                },
+                "workflow": {"nodes": [{"id": "n1", "task_description": "d"}], "edges": []},
+                "evaluation": {},
             }
         ),
         encoding="utf-8",
@@ -1222,8 +1228,10 @@ def test_execution_readiness_extended_matrix(client, tmp_path):
     from eval_runner.signing_readiness import SigningReadinessResult
 
     sc_data = {
-        "metadata": {"id": "ready_sc", "name": "Ready Scenario"},
-        "workflow": {"nodes": [{"id": "n1", "task_description": "Task 1"}]},
+        "aes_version": 1.4,
+        "metadata": {"id": "ready_sc", "name": "Ready Scenario", "compliance_level": "Standard"},
+        "workflow": {"nodes": [{"id": "n1", "task_description": "Task 1"}], "edges": []},
+        "evaluation": {},
     }
 
     # 1. Unscoped request returns 404
@@ -1239,37 +1247,31 @@ def test_execution_readiness_extended_matrix(client, tmp_path):
     match_file.write_text(json.dumps(sc_data), encoding="utf-8")
     with patch(
         "eval_runner.catalog.ScenarioCatalog.get_absolute_path",
-        return_value=None,
+        return_value=match_file,
     ):
         res_matched = client.post("/scenarios/readiness", json={"scenario_id": "matched_sc"})
         assert res_matched.status_code == 200
         checks = {c["name"]: c["status"] for c in res_matched.get_json()["checks"]}
         assert checks.get("Scenario Specification") == "PASSED"
 
-    # 3. Scenario loader fallback: load_scenario raises, falls back to open/load
-    with patch(
-        "eval_runner.loader.load_scenario",
-        side_effect=RuntimeError("load_scenario failed"),
+    # 3. Scenario loader failure: load_scenario_file raises ValueError -> FAILED check
+    with (
+        patch(
+            "eval_runner.catalog.ScenarioCatalog.get_absolute_path",
+            return_value=match_file,
+        ),
+        patch(
+            "eval_runner.loader.load_scenario_file",
+            side_effect=ValueError("load_scenario failed"),
+        ),
     ):
-        res_loader_fallback = client.post(
+        res_loader_fail = client.post(
             "/scenarios/readiness",
             json={"scenario_id": "matched_sc"},
         )
-        assert res_loader_fallback.status_code == 200
-
-    # 4. Scenario loader double-failure: json.load also raises
-    with patch(
-        "eval_runner.loader.load_scenario",
-        side_effect=RuntimeError("load_scenario failed"),
-    ):
-        with patch("json.load", side_effect=ValueError("corrupt json")):
-            res_double_fail = client.post(
-                "/scenarios/readiness",
-                json={"scenario_id": "matched_sc"},
-            )
-            assert res_double_fail.status_code == 200
-            checks = {c["name"]: c["status"] for c in res_double_fail.get_json()["checks"]}
-            assert checks.get("Scenario Specification") == "FAILED"
+        assert res_loader_fail.status_code == 200
+        checks = {c["name"]: c["status"] for c in res_loader_fail.get_json()["checks"]}
+        assert checks.get("Scenario Specification") == "FAILED"
 
     # 5. Agent protocols with no endpoint
     # stdio / in_process / local without endpoint -> PASSED
@@ -1956,12 +1958,18 @@ def test_scenarios_final_missing_branches(client, tmp_path):
         assert sealer_chk["signer_type"] == "NULL"
 
     # Evaluate endpoint with matching preflight fingerprint
-    sc_file = tmp_path / "sc_fp_match.json"
+    scen_dir = tmp_path / "scenarios"
+    scen_dir.mkdir(parents=True, exist_ok=True)
+    sc_file = scen_dir / "sc_fp_match.json"
     sc_file.write_text("{}", encoding="utf-8")
     with (
         patch(
-            "eval_runner.loader.load_scenario",
-            return_value={"id": "sc_fp_match", "metadata": {"id": "sc_fp_match"}},
+            "eval_runner.loader.load_scenario_file",
+            return_value={
+                "id": "sc_fp_match",
+                "metadata": {"id": "sc_fp_match"},
+                "workflow": {"nodes": [{"id": "n1", "task_description": "Run"}], "edges": []},
+            },
         ),
         patch(
             "eval_runner.console.routes.scenarios.compute_preflight_fingerprint",

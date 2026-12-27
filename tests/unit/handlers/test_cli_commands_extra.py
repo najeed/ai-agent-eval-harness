@@ -148,7 +148,9 @@ async def test_handle_run_extensions(tmp_path, monkeypatch):
     args = parse_args(["run", "--scenario", "hf://test"])
     with (
         patch("eval_runner.loader.load_scenario", return_value=[{"id": "multi"}]),
-        patch("eval_runner.engine.run_evaluation", new_callable=AsyncMock) as mock_eval,
+        patch(
+            "eval_runner.execution_service.submit_cli_evaluation", new_callable=AsyncMock
+        ) as mock_eval,
     ):
         mock_eval.return_value = []
         result = await handle_run(args)
@@ -192,7 +194,9 @@ async def test_run_evaluate_complex_branches(tmp_path, monkeypatch):
             "eval_runner.handlers.evaluation.loader.load_dataset",
             return_value=[{"id": "s1", "metadata": {"id": "s1"}}],
         ),
-        patch("eval_runner.engine.run_evaluation", new_callable=AsyncMock) as mock_eval,
+        patch(
+            "eval_runner.execution_service.submit_cli_evaluation", new_callable=AsyncMock
+        ) as mock_eval,
         patch("eval_runner.metrics.calculate_consensus_scoring", return_value=1.0),
     ):
         mock_eval.return_value = [
@@ -225,7 +229,10 @@ async def test_handle_aes_validate_real(tmp_path, monkeypatch):
                     "id": "valid_id",
                     "compliance_level": "Standard",
                 },
-                "workflow": {"nodes": [], "edges": []},
+                "workflow": {
+                    "nodes": [{"id": "check", "task_description": "Check the input"}],
+                    "edges": [],
+                },
                 "evaluation": {
                     "consensus": {
                         "strategy": "Majority_Vote",

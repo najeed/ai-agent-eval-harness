@@ -185,6 +185,9 @@ def validate_scenario_schema(scenario_data: dict[str, Any]) -> list[str]:
     return [err.message for err in validator.iter_errors(data_to_validate)]
 
 
+VALID_VALIDATION_PROFILES = ("full", "aes_schema")
+
+
 def validate_scenario_structure(
     raw_data: dict[str, Any], enforce_schema: bool = False, *, profile: str = "full"
 ) -> tuple[bool, list[str]]:
@@ -193,19 +196,29 @@ def validate_scenario_structure(
     Validates metadata, workflow node uniqueness, DAG acyclicity,
     edge types/priorities, evaluation invariants, and optional/forced JSON Schema Draft-07.
     """
+    if profile not in VALID_VALIDATION_PROFILES:
+        raise ValueError(
+            f"Unsupported validation profile '{profile}'. "
+            f"Expected one of: {', '.join(VALID_VALIDATION_PROFILES)}"
+        )
     errors: list[str] = []
     if not isinstance(raw_data, dict):
         return False, ["Scenario root must be a JSON object"]
 
-    meta = raw_data.get("metadata") or {}
-    if profile == "full":
-        scen_id = meta.get("id") or raw_data.get("id")
-        if not scen_id or not isinstance(scen_id, str):
-            errors.append("Missing required string field 'metadata.id'")
+    if profile == "aes_schema":
+        errors = validate_scenario_schema(raw_data)
+        return not errors, errors
 
+    meta = raw_data.get("metadata") or {}
     workflow = raw_data.get("workflow") or {}
+    if not isinstance(meta, dict) or not isinstance(workflow, dict):
+        return False, ["Scenario metadata and workflow must be objects"]
+    scen_id = meta.get("id") or raw_data.get("id")
+    if not isinstance(scen_id, str) or not scen_id:
+        errors.append("Missing required string field 'metadata.id'")
+
     nodes = workflow.get("nodes") or raw_data.get("nodes") or []
-    if not isinstance(nodes, list) or (profile == "full" and len(nodes) == 0):
+    if not isinstance(nodes, list) or not nodes:
         errors.append("Workflow must contain at least one task node in 'workflow.nodes'")
     elif nodes:
         seen_node_ids: set[str] = set()
@@ -255,9 +268,9 @@ def validate_scenario_structure(
                     continue
                 src = edge.get("source") or edge.get("from")
                 tgt = edge.get("target") or edge.get("to")
-                if not src or src not in seen_node_ids:
+                if not isinstance(src, str) or src not in seen_node_ids:
                     errors.append(f"Edge {e_idx} references unknown source node '{src}'")
-                if not tgt or tgt not in seen_node_ids:
+                if not isinstance(tgt, str) or tgt not in seen_node_ids:
                     errors.append(f"Edge {e_idx} references unknown target node '{tgt}'")
 
                 edge_type = (
@@ -283,7 +296,7 @@ def validate_scenario_structure(
                     if not is_numeric:
                         errors.append(f"Edge {e_idx} has non-numeric priority '{p}'")
 
-                if src in adj and tgt:
+                if isinstance(src, str) and src in adj and isinstance(tgt, str) and tgt:
                     adj[src].append(tgt)
 
             visited: dict[str, int] = {}
@@ -429,12 +442,21 @@ def load_scenario(
         )
         raise FileNotFoundError(msg)
 
+    return load_scenario_file(file_path, source=path_str)
+
+
+def load_scenario_file(path: str | Path, *, source: str | None = None) -> dict[str, Any]:
+    """Load an explicit file without resolving a catalog identifier or benchmark URI."""
+    file_path = Path(path)
     with open(file_path, encoding="utf-8-sig") as f:
         try:
             if file_path.suffix.lower() in {".yaml", ".yml"}:
                 import yaml
 
-                scenario_data = yaml.safe_load(f)
+                try:
+                    scenario_data = yaml.safe_load(f)
+                except yaml.YAMLError as exc:
+                    raise ValueError(f"Invalid scenario YAML: {exc}") from exc
             else:
                 scenario_data = json.loads(f.read())
         except json.JSONDecodeError as e:
@@ -505,7 +527,7 @@ def load_scenario(
         raise
 
     # Inject path for traceability in repro scripts/reports
-    scenario_data["path"] = path_str
+    scenario_data["path"] = source if source is not None else str(file_path)
 
     # --- FORENSIC IDENTITY HARDENING ---
     scenario_data = _normalize_identity(scenario_data, file_path)

@@ -187,12 +187,15 @@ class TestExecutionLifecycleContract:
         must transition run status to FAILED, record the error, and NOT escape
         into threading.excepthook.
         """
-        from unittest.mock import patch
+        from unittest.mock import AsyncMock, patch
 
         backend = InProcessExecutionBackend()
         run_id = "bg_fail_test_001"
 
-        with patch("eval_runner.runner.run_scenario", side_effect=RuntimeError("Engine crash")):
+        with patch(
+            "eval_runner.runner.run_scenario_async",
+            AsyncMock(side_effect=RuntimeError("Engine crash")),
+        ):
             res = backend.submit(run_id, _STUB_SCENARIO, background=True)
             assert res == {"status": "started", "run_id": run_id}
 
@@ -209,13 +212,14 @@ class TestExecutionLifecycleContract:
         Contract: When background=False and execution raises, InProcessExecutionBackend
         must re-raise the exception synchronously to the caller.
         """
-        from unittest.mock import patch
+        from unittest.mock import AsyncMock, patch
 
         backend = InProcessExecutionBackend()
         run_id = "sync_fail_test_001"
 
         with patch(
-            "eval_runner.runner.run_scenario", side_effect=RuntimeError("Sync engine crash")
+            "eval_runner.runner.run_scenario_async",
+            AsyncMock(side_effect=RuntimeError("Sync engine crash")),
         ):
             with pytest.raises(RuntimeError, match="Sync engine crash"):
                 backend.submit(run_id, _STUB_SCENARIO, background=False)

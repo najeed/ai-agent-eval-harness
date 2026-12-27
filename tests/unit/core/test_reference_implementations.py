@@ -758,10 +758,10 @@ class TestInProcessExecutionBackend:
 
         import eval_runner.runner as runner
 
-        def mock_failing_runner(*args, **kwargs):
+        async def mock_failing_runner(*args, **kwargs):
             raise RuntimeError("Injected runner execution crash")
 
-        monkeypatch.setattr(runner, "run_scenario", mock_failing_runner)
+        monkeypatch.setattr(runner, "run_scenario_async", mock_failing_runner)
 
         with pytest.raises(RuntimeError, match="Injected runner execution crash"):
             backend.submit(run_id=run_id, scenario_data=scenario, background=False)
@@ -837,21 +837,21 @@ class TestInProcessExecutionBackend:
         backend = InProcessExecutionBackend()
         run_id_success = "run-del-succ-001"
 
-        def mock_runner_pop_run(*args, **kwargs):
+        async def mock_runner_pop_run(*args, **kwargs):
             backend._active_runs.pop(run_id_success, None)
             return {"status": "ok"}
 
-        monkeypatch.setattr(runner, "run_scenario", mock_runner_pop_run)
+        monkeypatch.setattr(runner, "run_scenario_async", mock_runner_pop_run)
         res = backend.submit(run_id=run_id_success, scenario_data={"id": "s1"}, background=False)
         assert res == {"status": "ok"}
 
         run_id_fail = "run-del-fail-001"
 
-        def mock_runner_pop_and_fail(*args, **kwargs):
+        async def mock_runner_pop_and_fail(*args, **kwargs):
             backend._active_runs.pop(run_id_fail, None)
             raise ValueError("Failure after delete")
 
-        monkeypatch.setattr(runner, "run_scenario", mock_runner_pop_and_fail)
+        monkeypatch.setattr(runner, "run_scenario_async", mock_runner_pop_and_fail)
         with pytest.raises(ValueError, match="Failure after delete"):
             backend.submit(run_id=run_id_fail, scenario_data={"id": "s2"}, background=False)
 
@@ -862,7 +862,7 @@ class TestInProcessExecutionBackend:
         backend = InProcessExecutionBackend()
         run_id = "run-susp-001"
 
-        def mock_suspending_runner(*args, **kwargs):
+        async def mock_suspending_runner(*args, **kwargs):
             raise RunSuspendedForApproval(
                 run_id=run_id,
                 task_id="task_001",
@@ -871,7 +871,7 @@ class TestInProcessExecutionBackend:
                 checkpoint={"session_state": {"status": "PAUSED_FOR_APPROVAL"}},
             )
 
-        monkeypatch.setattr(runner, "run_scenario", mock_suspending_runner)
+        monkeypatch.setattr(runner, "run_scenario_async", mock_suspending_runner)
         res = backend.submit(run_id=run_id, scenario_data={"id": "s_susp"}, background=False)
         assert res["status"] == "PAUSED_FOR_APPROVAL"
         assert res["approval_token"] == "tok_susp_123"
@@ -884,7 +884,7 @@ class TestInProcessExecutionBackend:
         # Pop active_run during suspension
         run_id_pop = "run-susp-pop-001"
 
-        def mock_suspending_pop(*args, **kwargs):
+        async def mock_suspending_pop(*args, **kwargs):
             backend._active_runs.pop(run_id_pop, None)
             raise RunSuspendedForApproval(
                 run_id=run_id_pop,
@@ -893,17 +893,17 @@ class TestInProcessExecutionBackend:
                 checkpoint_id="chk_pop",
             )
 
-        monkeypatch.setattr(runner, "run_scenario", mock_suspending_pop)
+        monkeypatch.setattr(runner, "run_scenario_async", mock_suspending_pop)
         res_pop = backend.submit(run_id=run_id_pop, scenario_data={"id": "s_pop"}, background=False)
         assert res_pop["status"] == "PAUSED_FOR_APPROVAL"
 
         # Background failure without re-raise
         run_id_bg_fail = "run-bg-fail-001"
 
-        def mock_bg_failing(*args, **kwargs):
+        async def mock_bg_failing(*args, **kwargs):
             raise RuntimeError("Async crash in thread")
 
-        monkeypatch.setattr(runner, "run_scenario", mock_bg_failing)
+        monkeypatch.setattr(runner, "run_scenario_async", mock_bg_failing)
         backend.submit(run_id=run_id_bg_fail, scenario_data={"id": "s_bg_fail"}, background=True)
         backend._threads[run_id_bg_fail].join(timeout=2.0)
         assert backend.status(run_id_bg_fail)["status"] == "FAILED"
@@ -964,7 +964,10 @@ class TestInProcessExecutionBackend:
     def test_inprocess_backend_resume_manifest_and_metadata_recovery(self, tmp_path, monkeypatch):
         import eval_runner.runner as runner
 
-        monkeypatch.setattr(runner, "run_scenario", lambda *a, **kw: {"status": "ok"})
+        async def _mock_ok(*a, **kw):
+            return {"status": "ok"}
+
+        monkeypatch.setattr(runner, "run_scenario_async", _mock_ok)
 
         run_id = "run-recovery-001"
         run_store = LocalFileRunStore(tmp_path / "runs")
@@ -1984,11 +1987,16 @@ class TestAuthAndCatalogExtraBranches:
         with pytest.MonkeyPatch.context() as mp:
             mp.setattr(
                 SafeRunPathResolver,
-                "validate_identifier",
-                lambda name, allow_nested=False: name,
+                "validate_run_id",
+                lambda name: name,
             )
             with pytest.raises(PermissionError):
                 SafeRunPathResolver.resolve_run_dir(tmp_path, "..")
 
+            mp.setattr(
+                SafeRunPathResolver,
+                "validate_identifier",
+                lambda name, allow_nested=False: name,
+            )
             with pytest.raises(PermissionError):
                 SafeRunPathResolver.resolve_artifact_path(tmp_path, "..")

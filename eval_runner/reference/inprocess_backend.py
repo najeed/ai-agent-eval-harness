@@ -8,6 +8,7 @@ strict execution state machine enforcement, and full dependency graph injection.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import threading
 from collections.abc import Callable
@@ -273,9 +274,12 @@ class InProcessExecutionBackend(ExecutionBackend):
                 run_store = resolve_run_storage_provider()
             if existing_provider is not None and existing_provider[0] is not run_store:
                 raise RuntimeError(f"RunStorageProviderAffinityViolation: {run_id}")
-            context = dict(existing_provider[1] or {}) if existing_provider else {}
-            if requested_context:
-                context.update(requested_context)
+            context = dict(requested_context or {})
+            if existing_provider is not None:
+                bound_context = dict(existing_provider[1] or {})
+                if requested_context is not None and context != bound_context:
+                    raise PermissionError("Execution scope does not match the provider binding")
+                context = bound_context
             self._run_providers[run_id] = (run_store, context or None)
             existing_token = (
                 self._active_runs.get(run_id, {}).get("resumption_token")
@@ -305,7 +309,7 @@ class InProcessExecutionBackend(ExecutionBackend):
                 run_store=run_store,
             )
 
-        def _execute():
+        async def _execute():
             try:
                 if self._runner_callable:
                     # Provide injected dependency graph as kwargs to custom callable
@@ -325,31 +329,14 @@ class InProcessExecutionBackend(ExecutionBackend):
                         execution_backend=self,
                         **kwargs,
                     )
-                elif self._runner:
-                    results = runner_module.run_scenario(
+                else:
+                    results = await runner_module.run_scenario_async(
                         scenario_data,
                         run_id=run_id,
                         cancellation_event=cancel_ev,
                         resumption_checkpoint=resumption_checkpoint,
                         resumption_token=effective_token,
                         runner=self._runner,
-                        artifact_store=self._artifact_store,
-                        checkpoint_store=self._checkpoint_store,
-                        approval_store=self._approval_store,
-                        policy_evaluator=self._policy_evaluator,
-                        signing_backend=self._signing_backend,
-                        config_resolver=self._config_resolver,
-                        run_store=run_store,
-                        execution_backend=self,
-                        **kwargs,
-                    )
-                else:
-                    results = runner_module.run_scenario(
-                        scenario_data,
-                        run_id=run_id,
-                        cancellation_event=cancel_ev,
-                        resumption_checkpoint=resumption_checkpoint,
-                        resumption_token=effective_token,
                         artifact_store=self._artifact_store,
                         checkpoint_store=self._checkpoint_store,
                         approval_store=self._approval_store,
@@ -381,6 +368,17 @@ class InProcessExecutionBackend(ExecutionBackend):
                         "Failed updating provider submission on completion: %s", admission_err
                     )
                 return results
+            except asyncio.CancelledError:
+                cancel_ev.set()
+                with self._lock:
+                    self._active_runs[run_id]["status"] = "ABORTED"
+                self._update_durable_status(run_id, "ABORTED")
+                submission = run_store.get_submission(run_id, context=context or None)
+                if submission and submission["state"] == "RUNNING":
+                    run_store.transition_submission(
+                        run_id, "RUNNING", "ABORTED", context=submission["context"]
+                    )
+                raise
             except RunSuspendedForApproval as susp:
                 logger.info("Run %s entered durable suspension: %s", run_id, susp)
                 with self._lock:
@@ -450,13 +448,18 @@ class InProcessExecutionBackend(ExecutionBackend):
                     raise
 
         if background:
-            t = threading.Thread(target=_execute, name=f"eval-{run_id}", daemon=True)
+            t = threading.Thread(
+                target=lambda: asyncio.run(_execute()), name=f"eval-{run_id}", daemon=True
+            )
             with self._lock:
                 self._threads[run_id] = t
             t.start()
             return {"status": "started", "run_id": run_id}
-        else:
-            return _execute()
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            return asyncio.run(_execute())
+        return _execute()
 
     def status(self, run_id: str) -> dict[str, Any]:
         with self._lock:
@@ -481,8 +484,10 @@ class InProcessExecutionBackend(ExecutionBackend):
                 self._active_runs[run_id]["status"] = "ABORTED"
                 self._active_runs[run_id]["cancel_reason"] = reason or "Cancelled by user"
                 try:
-                    run_store = self._run_store
-                    submission = run_store.get_submission(run_id)
+                    run_store, context = self._run_providers.get(run_id, (self._run_store, None))
+                    submission = (
+                        run_store.get_submission(run_id, context=context) if run_store else None
+                    )
                     if submission:
                         run_store.transition_submission(
                             run_id,
@@ -533,7 +538,17 @@ class InProcessExecutionBackend(ExecutionBackend):
         )
         with self._lock:
             bound_provider = self._run_providers.get(run_id)
+        if bound_provider:
+            if requested_run_store is not None and requested_run_store is not bound_provider[0]:
+                raise PermissionError("Run storage provider does not match the execution binding")
+            if requested_context is not None and requested_context != bound_provider[1]:
+                raise PermissionError("Execution scope does not match the provider binding")
+            requested_context = bound_provider[1]
         provider = requested_run_store or (bound_provider[0] if bound_provider else self._run_store)
+        if requested_context and (
+            provider is None or provider.get_run(run_id, context=requested_context) is None
+        ):
+            raise PermissionError("Run is not available in the execution scope")
 
         provider_lifecycle = None
         if provider and hasattr(provider, "get_lifecycle"):
@@ -670,12 +685,10 @@ class InProcessExecutionBackend(ExecutionBackend):
                 if self._approval_store is not None
                 else resolve_approval_store()
             )
-            bound_context = (bound_provider[1] if bound_provider else None) or requested_context
-            if bound_context and not requested_context:
-                raise PermissionError("ApprovalVerifiedScopeRequired")
+            requested_scope = ScopeToken.from_tags(requested_context) if requested_context else None
             decision_request = self._approval_store.get_request(
                 resumption_token,
-                scope=ScopeToken.from_tags(requested_context) if requested_context else None,
+                scope=requested_scope,
             )
             decision = getattr(decision_request, "status", None)
             if decision not in {"APPROVED", "REJECTED"}:
@@ -706,8 +719,6 @@ class InProcessExecutionBackend(ExecutionBackend):
             raise RuntimeError(
                 f"Cannot resume run '{run_id}': Provider ownership is unavailable (fail-closed)."
             )
-        if bound_provider is not None and bound_provider[0] is not provider:
-            raise RuntimeError(f"RunStorageProviderAffinityViolation: {run_id}")
         context = dict(bound_provider[1] or {}) if bound_provider else {}
         if requested_context:
             context.update(requested_context)

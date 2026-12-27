@@ -491,7 +491,6 @@ class ScenarioCatalog:
                 if getattr(config, "PROJECT_ROOT", None)
                 else self.root_dir
             )
-            canonical_current_root = str(current_root).lower().replace("\\", "/")
 
             scenarios = self.scenarios if isinstance(self.scenarios, list) else []
             for s in scenarios:
@@ -502,10 +501,9 @@ class ScenarioCatalog:
                     if not base_join.exists():
                         return None
                     abs_path = base_join.resolve()
-                    abs_path_str = str(abs_path).lower().replace("\\", "/")
-                    if not abs_path_str.startswith(
-                        canonical_current_root
-                    ) and not abs_path_str.startswith(self.canonical_root):
+                    if not abs_path.is_relative_to(current_root) and not abs_path.is_relative_to(
+                        self.root_dir
+                    ):
                         return None
                     return abs_path
             return None

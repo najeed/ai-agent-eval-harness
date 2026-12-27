@@ -549,6 +549,21 @@ def get_run_status(run_id):
             terminal=terminal,
             evidence_nodes=evidence_nodes,
         )
+        if eligibility == "preliminary_eligible":
+            from eval_runner.services.certification import CertificationService
+
+            try:
+                CertificationService.verify_certification_readiness(
+                    run_id, run_store=store, context=context
+                )
+            except (OSError, ValueError, RuntimeError) as exc:
+                logger.debug(
+                    "Certification evidence did not verify for run %s", run_id, exc_info=True
+                )
+                eligibility = "ineligible"
+                blocking_reasons = [str(exc)]
+            else:
+                eligibility = "certifiable"
         return jsonify(
             {
                 "run_id": run_id,
@@ -556,8 +571,10 @@ def get_run_status(run_id):
                 "size": event_count,
                 "evidence_nodes": evidence_nodes,
                 "certification_eligibility": eligibility,
+                "certification_readiness_level": eligibility.upper(),
+                "preliminary_eligible": eligibility in {"preliminary_eligible", "certifiable"},
                 "certification_blocking_reasons": blocking_reasons,
-                "can_certify": eligibility == "eligible",
+                "can_certify": eligibility == "certifiable",
                 "mtime": run.get("updated_at") or run.get("created_at"),
                 "has_certificate": bool(
                     (

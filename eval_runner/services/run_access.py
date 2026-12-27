@@ -4,16 +4,16 @@ from agentv_runtime.scope import get_active_scope_policy
 
 
 def is_safe_run_id(run_id):
-    return (
-        isinstance(run_id, str)
-        and bool(run_id.strip())
-        and ".." not in run_id
-        and "/" not in run_id
-        and "\\" not in run_id
-    )
+    from eval_runner.utils.safe_path import SafeRunPathResolver
+
+    try:
+        SafeRunPathResolver.validate_run_id(run_id)
+    except (PermissionError, ValueError):
+        return False
+    return True
 
 
-def resolve_cli_context(args):
+def resolve_cli_context(args, *, bound_context=None):
     """Resolve explicit CLI scope through the configured authorization policy."""
     tags = {}
     try:
@@ -27,6 +27,10 @@ def resolve_cli_context(args):
         if not key or not value or key in tags:
             raise ValueError("Scope keys and values must be nonempty and keys unique")
         tags[key] = value
+    if bound_context:
+        if tags and tags != bound_context:
+            raise PermissionError("CLI scope does not match the composed execution scope")
+        tags = dict(bound_context)
     policy = get_active_scope_policy()
     token = policy.resolve_scope({"type": "cli", "context": tags})
     if token is None or (policy.is_scope_mandatory() and not token.tags):
