@@ -984,7 +984,10 @@ async def test_certification_run_fails_closed_on_missing_provenance_identity(tmp
 
 
 @pytest.mark.asyncio
-async def test_certification_run_fails_closed_on_missing_or_corrupt_trace(tmp_path, monkeypatch):
+@pytest.mark.parametrize("version_source", ["runtime", "scenario"])
+async def test_certification_run_fails_closed_on_missing_or_corrupt_trace(
+    tmp_path, monkeypatch, version_source
+):
     """[Item 2: P0 Evidence] Certification runs fail closed if trace is unreadable or missing."""
     monkeypatch.setattr("eval_runner.config.RUN_LOG_DIR", tmp_path / "runs")
     monkeypatch.setattr("eval_runner.config.PROJECT_ROOT", tmp_path)
@@ -1005,6 +1008,9 @@ async def test_certification_run_fails_closed_on_missing_or_corrupt_trace(tmp_pa
         "source_commit": "abc1234",
     }
 
+    if version_source == "scenario":
+        scenario["metadata"] = {"adapter_version": meta.pop("adapter_version")}
+    executed = []
     emitted = []
 
     def mock_emit(ev, payload, *args, **kwargs):
@@ -1014,6 +1020,7 @@ async def test_certification_run_fails_closed_on_missing_or_corrupt_trace(tmp_pa
 
     # Mock SessionManager.execute_tasks to not write any trace events
     async def mock_exec(*args, **kwargs):
+        executed.append(True)
         return [
             {
                 "workflow_verdict": {"status": "COMPLETED"},
@@ -1024,6 +1031,7 @@ async def test_certification_run_fails_closed_on_missing_or_corrupt_trace(tmp_pa
     monkeypatch.setattr("eval_runner.session.SessionManager.execute_tasks", mock_exec)
 
     res = await runner.run(scenario, attempts=1, metadata=meta)
+    assert executed == [True], "A declared adapter version must pass the provenance gate"
     assert res is not None
     assert res.metadata.get("uncertifiable") is True
     assert res.pass_at_k == 0.0

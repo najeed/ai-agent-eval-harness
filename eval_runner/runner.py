@@ -652,7 +652,7 @@ class DefaultRunner(BaseRunner):
         framework_version = str(raw_fw_ver) if raw_fw_ver else "unknown"
         framework_ver_src = "declared" if raw_fw_ver else "unknown"
 
-        raw_adapt_ver = adapter_meta.get("adapter_version")
+        raw_adapt_ver = adapter_meta.get("adapter_version") or scenario_meta.get("adapter_version")
         adapter_version = str(raw_adapt_ver) if raw_adapt_ver else "unknown"
         adapter_ver_src = "declared" if raw_adapt_ver else "unknown"
 
