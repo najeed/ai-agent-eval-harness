@@ -1262,6 +1262,7 @@ CRITICAL_MUTATION_TARGETS += (
             "tests/unit/core/test_ci_mutation_boundary_contracts.py::test_policy_evidence_target_is_a_nonempty_string_before_dispatch",
             "tests/unit/core/test_ci_mutation_boundary_contracts.py::test_explicit_agent_message_does_not_invoke_summary_fallback",
             "tests/unit/core/test_ci_mutation_boundary_contracts.py::test_prestate_receipt_requires_digest_and_phase_independently",
+            "tests/unit/core/test_ci_mutation_boundary_contracts.py::test_resolve_target_source_proof_url_precedence",
         ),
         frozenset(
             {
@@ -1302,6 +1303,7 @@ CRITICAL_MUTATION_TARGETS += (
                 "test_state_parity_verifier_external_evidence_target_and_prestate",
                 "test_state_parity_verifier_policy_spec_resolution_branches",
                 "test_live_state_observation_allows_configured_unauthenticated_authority",
+                "test_resolve_target_source_proof_url_precedence",
             ),
         },
     ),

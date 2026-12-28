@@ -6251,7 +6251,7 @@
       "test_name": "test_handle_hitl_tty_interactive_and_env_guards"
     },
     "eval_runner/session.py::_handle_hitl::3257::and->or": {
-      "nodeid": "tests/unit/core/test_hitl_resumption_timing_contract.py::test_hitl_resumption_wait_uses_decision_time_only_when_available_and_ordered[0-3000.0]",
+      "nodeid": "tests/unit/core/test_hitl_resumption_timing_contract.py::test_hitl_resumption_wait_uses_decision_time_only_when_available_and_ordered[999-3000.0]",
       "test_file": "tests/unit/core/test_hitl_resumption_timing_contract.py",
       "test_name": "test_hitl_resumption_wait_uses_decision_time_only_when_available_and_ordered"
     },
@@ -7610,6 +7610,16 @@
       "test_file": "tests/unit/core/test_state_authority.py",
       "test_name": "test_live_state_observation_allows_configured_unauthenticated_authority"
     },
+    "eval_runner/session_components/state_parity.py::_resolve_target::394::and->or": {
+      "nodeid": "tests/unit/core/test_ci_mutation_boundary_contracts.py::test_resolve_target_source_proof_url_precedence",
+      "test_file": "tests/unit/core/test_ci_mutation_boundary_contracts.py",
+      "test_name": "test_resolve_target_source_proof_url_precedence"
+    },
+    "eval_runner/session_components/state_parity.py::_resolve_target::394::not->": {
+      "nodeid": "tests/unit/core/test_ci_mutation_boundary_contracts.py::test_resolve_target_source_proof_url_precedence",
+      "test_file": "tests/unit/core/test_ci_mutation_boundary_contracts.py",
+      "test_name": "test_resolve_target_source_proof_url_precedence"
+    },
     "eval_runner/session_components/state_parity.py::_resolve_target::412::not->": {
       "nodeid": "tests/unit/core/test_ci_mutation_boundary_contracts.py::test_invalid_authority_identity_is_typed_unobservable_evidence[capture-None]",
       "test_file": "tests/unit/core/test_ci_mutation_boundary_contracts.py",
@@ -8316,7 +8326,7 @@
       "test_name": "test_policy_denial_without_detailed_violations_still_blocks_the_write"
     },
     "eval_runner/tool_sandbox.py::_execute_core::531::in->not in": {
-      "nodeid": "tests/unit/core/test_sandbox_policy_commit_contract.py::test_policy_denial_without_detailed_violations_still_blocks_the_write[violations1]",
+      "nodeid": "tests/unit/core/test_sandbox_policy_commit_contract.py::test_policy_denial_without_detailed_violations_still_blocks_the_write[violations2]",
       "test_file": "tests/unit/core/test_sandbox_policy_commit_contract.py",
       "test_name": "test_policy_denial_without_detailed_violations_still_blocks_the_write"
     },
@@ -10101,9 +10111,9 @@
       "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
     },
     "eval_runner/verifier.py::verify_certification_artifact::4096::and->or": {
-      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_coverage_booster",
-      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
-      "test_name": "test_verify_certification_artifact_coverage_booster"
+      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
+      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
+      "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
     },
     "eval_runner/verifier.py::verify_certification_artifact::4096::not->": {
       "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
@@ -10321,7 +10331,7 @@
       "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
     },
     "eval_runner/verifier.py::verify_package::3019::and->or": {
-      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package-matching-True]",
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package-altered-False]",
       "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
       "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
     },
@@ -11026,7 +11036,7 @@
       "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
     },
     "eval_runner/verifier.py::verify_package_artifacts::2313::and->or": {
-      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-altered-False]",
       "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
       "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
     },
@@ -13239,7 +13249,7 @@
       "test_name": "test_certificate_integrity_accepts_declared_scenario_hash_locations"
     }
   },
-  "total_mutants": 2518,
+  "total_mutants": 2520,
   "total_scopes": 129,
   "version": 1
 }

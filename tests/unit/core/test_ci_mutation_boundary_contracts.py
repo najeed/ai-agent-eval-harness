@@ -516,3 +516,43 @@ async def test_prestate_receipt_requires_digest_and_phase_independently(defect):
     else:
         assert observation["state"] == state
         assert observation["snapshot_hash"] == digest
+
+
+@pytest.mark.asyncio
+async def test_resolve_target_source_proof_url_precedence(monkeypatch):
+    from eval_runner.session_components import state_parity as state_parity_mod
+    from eval_runner.state_authority import state_authority_registry
+
+    seen_urls: list[str | None] = []
+
+    def _capture_policy(manifest, url):
+        seen_urls.append(url)
+        return None
+
+    class _StubConnector:
+        async def fetch_state(self):
+            return {"ok": True}
+
+        def observation_identity(self):
+            return {"source_id": "stub", "authenticated": False}
+
+    monkeypatch.setattr(state_parity_mod, "manifest_source_proof_policy", _capture_policy)
+    monkeypatch.setattr(
+        state_authority_registry, "get_connector", lambda *a, **kw: _StubConnector()
+    )
+
+    for target, authorities, expected_url in (
+        ("authority:https://direct.example/state", {}, "https://direct.example/state"),
+        (
+            "authority:https://alias.example/state",
+            {"https://alias.example/state": {"url": "https://configured.example/state"}},
+            "https://configured.example/state",
+        ),
+        ("authority:custom_non_https", {}, None),
+    ):
+        verifier = SessionStateParityVerifier(
+            SimpleNamespace(scenario={"metadata": {"state_authorities": authorities}})
+        )
+        observed, _ = await verifier._resolve_target({"target": target}, None, [], {})
+        assert observed == {"ok": True}
+        assert seen_urls[-1] == expected_url
