@@ -48,7 +48,7 @@ tests/
 
 ### 3. Environment Health Tests
 - **Purpose**: Ensure the local environment and agent are ready
-- **Location**: `tests/unit/core/test_core_cli_doctor.py`
+- **Location**: `tests/unit/core/test_doctor.py`
 - **Scope**: Python versions, deps, and connectivity
 - **Examples**:
   - Validating scenario structure
