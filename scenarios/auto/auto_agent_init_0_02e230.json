@@ -4,6 +4,7 @@
   "metadata": {
     "id": "auto_agent_init_0_02e230",
     "name": "[GENERATED] agent_init; app.py:1",
+    "compliance_level": "Standard",
     "generator": "analyzer-v1",
     "generated": true,
     "source_kind": "repository",
@@ -40,5 +41,6 @@
       }
     ],
     "edges": []
-  }
+  },
+  "evaluation": {}
 }

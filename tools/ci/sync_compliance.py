@@ -107,6 +107,7 @@ PYTHON_LICENSE_MAP: dict[str, tuple[str, str]] = {
     "sqlalchemy": ("MIT", "MIT.txt"),
     "datasets": ("Apache 2.0", "Apache-2.0.txt"),
     "PyJWT": ("MIT", "MIT.txt"),
+    "http-message-signatures": ("Apache 2.0", "Apache-2.0.txt"),
     "cryptography": ("Apache 2.0 / BSD", "Apache-2.0.txt"),
     "opentelemetry-api": ("Apache 2.0", "Apache-2.0.txt"),
     "opentelemetry-sdk": ("Apache 2.0", "Apache-2.0.txt"),

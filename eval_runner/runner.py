@@ -1195,6 +1195,23 @@ class DefaultRunner(BaseRunner):
         # Bind the provider-owned run identity into the canonical commitment.
         # Typed manifests retain metadata when presentation fields are stripped.
         cleaned_manifest_metadata["run_id"] = effective_run_id
+        from eval_runner.source_proof_policy import POLICY_FIELD, bind_source_proof_policies
+
+        cleaned_manifest_metadata.pop(POLICY_FIELD, None)
+        if not is_resume:
+            admitted_manifest = adapter_meta.get("execution_manifest")
+            admitted_policies = None
+            if provider_submission:
+                admitted_policies = (
+                    (admitted_manifest.get("metadata") or {}).get(POLICY_FIELD) or {}
+                    if isinstance(admitted_manifest, Mapping)
+                    else {}
+                )
+            source_policies = bind_source_proof_policies(
+                scenario_snapshot, exec_manifest_scope_digest, admitted=admitted_policies
+            )
+            if source_policies:
+                cleaned_manifest_metadata[POLICY_FIELD] = source_policies
         exec_manifest = ExecutionManifest(
             manifest_id=f"man_{effective_run_id}",
             scenario_id=str(scenario_identifier),
@@ -1661,6 +1678,7 @@ class DefaultRunner(BaseRunner):
                     else None,
                     cost_guardrail=cost_guardrail,
                 )
+                session._source_proof_manifest = exec_manifest
                 try:
                     attempt_results = await session.execute_tasks(k)
                 except RunSuspendedForApproval as susp:

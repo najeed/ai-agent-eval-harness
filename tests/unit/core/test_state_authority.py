@@ -5,6 +5,7 @@ Unit tests for External State Authority (P0-05) and Bounded State Capture Contra
 
 from __future__ import annotations
 
+import asyncio
 import json
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -74,7 +75,7 @@ async def test_required_authority_prestate_stops_before_agent_and_hitl(
 
         connector.signing_backend = SimpleNamespace(can_sign=lambda: False)
     fetch = AsyncMock(side_effect=TimeoutError("authority observation timed out"))
-    monkeypatch.setattr(connector, "fetch_state", fetch)
+    monkeypatch.setattr(connector, "_fetch_observation", fetch)
     scenario = {
         "id": "required-authority-prestate",
         "execution_mode": "live",
@@ -280,14 +281,14 @@ async def test_authority_prestate_permits_valid_or_optional_before_gate(
             "AGENTV_EXTERNAL_STATE_AUTHORITY_ALLOWLIST", str(client.make_url("/")).rstrip("/")
         )
         connector = HttpStateAuthorityConnector(str(client.make_url("/healthcare/state")))
-        fetch = AsyncMock(wraps=connector.fetch_state)
+        fetch = AsyncMock(wraps=connector._fetch_observation)
     else:
-        fetch = AsyncMock(return_value={"status": "pending"})
+        fetch = AsyncMock(return_value=({"status": "pending"}, None))
     if key_source == "optional_missing":
         from types import SimpleNamespace
 
         connector.signing_backend = SimpleNamespace(can_sign=lambda: False)
-    monkeypatch.setattr(connector, "fetch_state", fetch)
+    monkeypatch.setattr(connector, "_fetch_observation", fetch)
     node = {
         "id": "review",
         "task_description": "Review transaction",
@@ -461,6 +462,41 @@ class TestBoundedStateCaptureContract:
 
 class TestHttpStateAuthorityConnector:
     """Tests for HttpStateAuthorityConnector (P0-05)."""
+
+    @pytest.mark.asyncio
+    async def test_interleaved_http_bodies_retain_their_own_source_attestations(
+        self, aiohttp_client, monkeypatch
+    ):
+        first_headers_sent = asyncio.Event()
+        release_first_body = asyncio.Event()
+
+        async def handler(request):
+            resource = request.match_info["resource"]
+            response = web.StreamResponse(
+                headers={"X-AgentV-Source-Attestation": json.dumps({"resource": resource})}
+            )
+            await response.prepare(request)
+            if resource == "first":
+                first_headers_sent.set()
+                await release_first_body.wait()
+            await response.write_eof(json.dumps({"resource": resource}).encode())
+            return response
+
+        app = web.Application()
+        app.router.add_get("/{resource}", handler)
+        client = await aiohttp_client(app)
+        base_url = str(client.make_url(""))
+        monkeypatch.setenv("AGENTV_EXTERNAL_STATE_AUTHORITY_ALLOWLIST", base_url)
+        connector = HttpStateAuthorityConnector(base_url=base_url)
+
+        async with asyncio.timeout(10), asyncio.TaskGroup() as tasks:
+            first = tasks.create_task(connector._fetch_observation("first"))
+            await first_headers_sent.wait()
+            second = await connector._fetch_observation("second")
+            release_first_body.set()
+
+        assert first.result() == ({"resource": "first"}, {"resource": "first"})
+        assert second == ({"resource": "second"}, {"resource": "second"})
 
     @pytest.mark.asyncio
     async def test_http_connector_fetch_state_success(self, aiohttp_client, monkeypatch):
@@ -1725,7 +1761,7 @@ async def test_http_state_authority_connector_extra_branches(aiohttp_client, mon
     mock_resp = AsyncMock()
     mock_resp.status = 200
     mock_resp.content_length = None
-    mock_resp.content.read = AsyncMock(
+    mock_resp.content.readexactly = AsyncMock(
         return_value=b"x" * (EvidenceBoundednessLimits.MAX_SNAPSHOT_BYTES + 10)
     )
     with patch("aiohttp.ClientSession.get") as mock_get:

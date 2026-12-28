@@ -7,6 +7,10 @@ from datetime import UTC, datetime, timedelta
 from urllib.parse import urlparse
 
 from agentv_runtime.canonical import canonical_json_encode
+from eval_runner.source_proof_policy import (
+    manifest_source_proof_policy,
+    verify_bound_source_proof,
+)
 from eval_runner.utils.path_resolver import PathResolver
 
 DEFAULT_PERMITTED_CLOCK_SKEW_SECONDS: float = 60.0
@@ -177,6 +181,11 @@ def state_claim_failures(
                 failures.append(f"StateAuthorityUndeclared:{node_id}:{name}")
                 continue
             expected_source = "sha3_256:" + hashlib.sha3_256(url.rstrip("/").encode()).hexdigest()
+            try:
+                source_policy = manifest_source_proof_policy(execution_manifest, url)
+            except (ValueError, TypeError, KeyError, OSError):
+                failures.append(f"InvalidIndependentStateEvidence:{node_id}:{source}")
+                continue
             if not carriers:
                 if require_source_authorship:
                     failures.append(f"IndependentSourceAuthorshipRequired:{node_id}:{name}")
@@ -188,6 +197,7 @@ def state_claim_failures(
                 for row in matching:
                     try:
                         observation_dts: dict[str, datetime] = {}
+                        signed_observation_dts: dict[str, datetime] = {}
                         for phase in ("pre", "post"):
                             identity = row.get(f"{phase}_observation_identity") or {}
                             if (
@@ -203,7 +213,9 @@ def state_claim_failures(
                             )
                             if not connector_id or not isinstance(connector_id, str):
                                 raise ValueError("Missing trusted connector identity")
-                            if require_source_authorship:
+                            if source_policy is None and "source_proof" in identity:
+                                raise ValueError("Source proof was not bound to this execution")
+                            if require_source_authorship and source_policy is None:
                                 from eval_runner.state_authority import verify_source_attestation
 
                                 try:
@@ -435,12 +447,53 @@ def state_claim_failures(
                                 raise ValueError(
                                     "Receipt response digest mismatch with observation"
                                 )
+                            if source_policy is not None:
+                                from eval_runner.session_components.state_parity import (
+                                    external_prestate_projection,
+                                )
+                                from eval_runner.state_authority import bound_state_snapshot
+
+                                if identity["authenticated"] is not True:
+                                    raise ValueError(
+                                        "Signed observation transport is unauthenticated"
+                                    )
+                                proof = verify_bound_source_proof(
+                                    identity["source_proof"], source_policy, receipt
+                                )
+                                if proof.observed_at is None:
+                                    raise ValueError(
+                                        "Live state claims require challenged source proof"
+                                    )
+                                projection = assertion.get("projection")
+                                target = assertion.get("target", "")
+                                if phase == "pre":
+                                    projection = external_prestate_projection(
+                                        scenario, node, source
+                                    )
+                                elif target.startswith("policy:"):
+                                    projection = scenario["metadata"]["policies"][target[7:]].get(
+                                        "projection"
+                                    )
+                                _, authenticated_digest = bound_state_snapshot(
+                                    proof.representation.payload,
+                                    projection=projection or node.get("state_projection"),
+                                )
+                                if authenticated_digest != resp_digest:
+                                    raise ValueError(
+                                        "Observation differs from authenticated source bytes"
+                                    )
+                                signed_observation_dts[phase] = proof.observed_at
 
                         # Pre/Post temporal causal ordering check
                         if observation_dts["pre"] > observation_dts["post"]:
                             raise ValueError(
                                 "Pre-observation timestamp after post-observation timestamp"
                             )
+                        if (
+                            source_policy is not None
+                            and signed_observation_dts["pre"] > signed_observation_dts["post"]
+                        ):
+                            raise ValueError("Authenticated source observations are out of order")
                         pre_ident = row.get("pre_observation_identity") or {}
                         post_ident = row.get("post_observation_identity") or {}
                         if (

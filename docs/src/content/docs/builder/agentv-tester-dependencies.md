@@ -58,6 +58,39 @@ authority. It exposes:
 Acceptance resets state before each oracle-backed case and compares the
 declared expected final-state subset to the post-run oracle observation.
 
+### Signed HTTPS interoperability
+
+Pin `AGENTV_TESTER_SHA` to a published tester commit containing
+`requirements-signed-oracle.txt` and `server/signed_oracle.py`. Set the
+repository variable `AGENTV_REQUIRE_SIGNED_TESTER_ORACLE` to `1` to require the
+signed HTTPS check in the acceptance release job. The check runs the tester in
+a dedicated Python environment with its own temporary TLS certificate, signing
+key, and synthetic ledger. Core verifies signed reads before and after a
+transfer and rejects a response replayed under another challenge.
+
+To run the same check locally, set `AGENTV_SIGNED_TESTER_CHECKOUT` to a tester
+checkout and `AGENTV_SIGNED_TESTER_PYTHON` to the interpreter with
+`requirements-signed-oracle.txt` installed. Set
+`AGENTV_REQUIRE_SIGNED_TESTER_ORACLE=1` and run
+`python -m pytest -o addopts= tests/acceptance/test_signed_tester_oracle.py`
+in a Core environment with the `http-source-proofs` extra and pytest dependencies
+installed.
+
+The oracle exposes the signed read at the service boundary, so agents use their
+ordinary service interfaces. The check covers signed-read interoperability,
+provider-owned certification, and detached replay with the oracle stopped.
+
+The runtime reads reference deployment policies from
+`AGENTV_HTTP_SOURCE_PROOF_POLICY_FILE`. Each entry binds the complete authorized
+`scope` and exact authority `url` to a `profile`, `revision`, `key_id`, and
+`public_key_pem`. Mark one entry per scope and URL as `active`. Keep retired
+entries available for historical replay, or mark an untrusted entry as
+`revoked`. The live-read profile requires an `observation_time_path` within the
+authenticated JSON. Operators can add public, signature-covered fields to
+`response_headers` and set `cafile` for a private TLS trust root. Provision this
+configuration independently of the evidence on both the execution host and the
+offline verification host.
+
 ### Independent fixture actors
 
 `server/acceptance_agents.py` provides deterministic, credential-free actor

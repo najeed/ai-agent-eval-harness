@@ -764,6 +764,7 @@ def _scaffold(
             "metadata": {
                 "id": identifier,
                 "name": (f"[GENERATED] {pattern['type']}; {pattern['file']}:{pattern['line']}"),
+                "compliance_level": "Standard",
                 "generator": "analyzer-v1",
                 "generated": True,
                 "source_kind": "repository",
@@ -818,6 +819,7 @@ def _scaffold(
                 ],
                 "edges": [],
             },
+            "evaluation": {},
         }
 
         with open(output_dir / f"{identifier}.json", "w", encoding="utf-8") as f:

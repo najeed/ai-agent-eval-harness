@@ -19,16 +19,58 @@ import copy
 import inspect
 import logging
 import re
-from datetime import datetime
+import secrets
+import ssl
+from datetime import UTC, datetime
 from typing import Any
 
+from agentv_runtime.scope import ScopeToken
 from eval_runner.events import CoreEvents
-from eval_runner.state_authority import bound_state_snapshot, state_authority_registry
+from eval_runner.source_proof_policy import (
+    LIVE_READ,
+    encode_source_proof,
+    manifest_source_proof_policy,
+    source_proof_url,
+    verify_bound_source_proof,
+)
+from eval_runner.state_authority import (
+    HttpStateAuthorityConnector,
+    bound_state_snapshot,
+    state_authority_registry,
+)
 from eval_runner.utils.path_resolver import PathResolver
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_NUMERICAL_TOLERANCE = 1e-9
+
+
+def external_evidence_target(scenario, assertion):
+    """Resolve the authority target used by an external or policy assertion."""
+    target = assertion.get("target")
+    if isinstance(target, str) and (
+        target.startswith(("authority:", "external:"))
+        or target in ("external_state", "state_authority")
+    ):
+        return target
+    if not isinstance(target, str) or not target.startswith("policy:"):
+        return None
+    policies = (scenario.get("metadata") or {}).get("policies") or {}
+    policy = policies.get(target[7:].strip()) or {}
+    source = policy.get("evidence_target")
+    return source if isinstance(source, str) and source else None
+
+
+def external_prestate_projection(scenario, node, source):
+    """Match the single prestate snapshot shared by all assertions for this target."""
+    projections = [
+        assertion.get("projection") or node.get("state_projection")
+        for assertion in node.get("expected_outcome", []) or []
+        if isinstance(assertion, dict) and external_evidence_target(scenario, assertion) == source
+    ]
+    if projections and all(isinstance(paths, list) and paths for paths in projections):
+        return sorted({path for paths in projections for path in paths})
+    return node.get("state_projection")
 
 
 class SessionStateParityVerifier:
@@ -46,21 +88,8 @@ class SessionStateParityVerifier:
 
     def _external_evidence_target(self, assertion: dict[str, Any]) -> str | None:
         """Return the declared authority target that must be observed for this assertion."""
-        target = assertion.get("target")
-        if isinstance(target, str) and (
-            target.startswith("authority:")
-            or target.startswith("external:")
-            or target in ("external_state", "state_authority")
-        ):
-            return target
-        if not isinstance(target, str) or not target.startswith("policy:"):
-            return None
-        policy_id = target.split(":", 1)[1].strip()
         scenario = getattr(self.session_manager, "scenario", {}) or {}
-        policies = (scenario.get("metadata") or {}).get("policies") or {}
-        policy = policies.get(policy_id) if isinstance(policies, dict) else None
-        evidence_target = policy.get("evidence_target") if isinstance(policy, dict) else None
-        return evidence_target if isinstance(evidence_target, str) and evidence_target else None
+        return external_evidence_target(scenario, assertion)
 
     async def capture_external_prestate(
         self, node: dict[str, Any], sandbox: Any, history: list[dict[str, Any]]
@@ -74,19 +103,8 @@ class SessionStateParityVerifier:
             source = self._external_evidence_target(assertion)
             if not source or source in observations:
                 continue
-            related = [
-                candidate
-                for candidate in node.get("expected_outcome", []) or []
-                if isinstance(candidate, dict)
-                and self._external_evidence_target(candidate) == source
-            ]
-            projections = [
-                candidate.get("projection") or node.get("state_projection") for candidate in related
-            ]
-            projection = (
-                sorted({path for paths in projections for path in paths})
-                if projections and all(isinstance(paths, list) and paths for paths in projections)
-                else None
+            projection = external_prestate_projection(
+                getattr(self.session_manager, "scenario", {}) or {}, node, source
             )
             observed, property_path = await self._resolve_target(
                 {
@@ -282,6 +300,45 @@ class SessionStateParityVerifier:
             or target in {"external_state", "state_authority"}
         )
 
+    async def _resolve_signed_observation(
+        self, target, policy, run_id, execution_id, phase, projection, property_path
+    ):
+        session = self.session_manager
+        context = session.metadata.get("runtime_context")
+        if policy.scope_digest != ScopeToken.from_tags(context).digest:
+            raise PermissionError("Source proof policy differs from the provider-bound scope")
+        nonce = secrets.token_hex(16) if policy.profile == LIVE_READ else None
+        request_url = source_proof_url(policy, run_id, execution_id, phase, nonce)
+        connector = HttpStateAuthorityConnector(
+            policy.url,
+            ssl_context=ssl.create_default_context(cafile=policy.cafile),
+            signing_backend=session.signing_backend,
+        )
+        representation, proof = await connector._fetch_verified_http_state(
+            policy.for_request(request_url), url=request_url
+        )
+        evidence = encode_source_proof(proof, policy, nonce)
+        bounded, digest = bound_state_snapshot(representation.payload, projection=projection)
+        identity = connector.observation_identity(
+            response_digest=digest,
+            execution_id=execution_id,
+            timestamp=datetime.now(UTC).isoformat(),
+            phase=phase,
+            run_id=run_id,
+            signed_request_url=request_url,
+        )
+        verify_bound_source_proof(evidence, policy, identity["connector_receipt"])
+        identity["source_proof"] = evidence
+        if policy.profile == LIVE_READ:
+            identity["provenance_tier"] = "INDEPENDENTLY_AUTHORITATIVE"
+        self._record_observation_identity(target, identity)
+        return bounded, property_path
+
+    def _record_observation_identity(self, target, identity):
+        identities = dict(self._observation_identities.get() or {})
+        identities[target] = identity
+        self._observation_identities.set(identities)
+
     async def _resolve_target(
         self,
         assertion: dict[str, Any],
@@ -328,6 +385,40 @@ class SessionStateParityVerifier:
                 auth_name = raw_auth
 
             try:
+                declaration = (scenario_authorities or {}).get(auth_name) or {}
+                url = (
+                    declaration.get("url") or declaration.get("endpoint")
+                    if isinstance(declaration, dict)
+                    else None
+                )
+                if not url and auth_name.startswith("https://"):
+                    url = auth_name
+                run_id = getattr(self.session_manager, "run_id", None)
+                execution_context = getattr(
+                    self.session_manager, "_execution_instance_context", None
+                )
+                execution_id = (
+                    execution_context.get()
+                    if isinstance(execution_context, contextvars.ContextVar)
+                    else None
+                )
+                projection = assertion.get("projection") or (
+                    node.get("state_projection") if node else None
+                )
+                policy = manifest_source_proof_policy(
+                    getattr(self.session_manager, "_source_proof_manifest", None), url
+                )
+                if policy is not None:
+                    return await self._resolve_signed_observation(
+                        target_str,
+                        policy,
+                        run_id,
+                        execution_id,
+                        phase,
+                        projection,
+                        property_path,
+                    )
+
                 connector = state_authority_registry.get_connector(
                     auth_name,
                     scenario_authorities=scenario_authorities,
@@ -373,13 +464,15 @@ class SessionStateParityVerifier:
                 #     raise ValueError(
                 #         "Independent authenticated authority is required for live state evidence"
                 #     )
-                raw_state = await connector.fetch_state()
+                if isinstance(connector, HttpStateAuthorityConnector):
+                    raw_state, source_attestation = await connector._fetch_observation()
+                else:
+                    raw_state = await connector.fetch_state()
 
                 # P0-06: Apply Bounded State Capture & Projection
-                proj = assertion.get("projection") or (
-                    node.get("state_projection") if node else None
+                bounded_state, snapshot_hash = bound_state_snapshot(
+                    raw_state, projection=projection
                 )
-                bounded_state, snapshot_hash = bound_state_snapshot(raw_state, projection=proj)
 
                 fallback_id = (
                     f"{node.get('id')}:attempt:1"
@@ -387,36 +480,43 @@ class SessionStateParityVerifier:
                     else None
                 )
                 exec_id = (
-                    getattr(self.session_manager, "current_execution_instance_id", None)
+                    execution_id
+                    or getattr(self.session_manager, "current_execution_instance_id", None)
                     or fallback_id
                     or getattr(self.session_manager, "run_id", None)
                     or getattr(self.session_manager, "session_id", None)
                 )
-                run_id = getattr(self.session_manager, "run_id", None)
-                try:
+                if isinstance(connector, HttpStateAuthorityConnector):
                     observation_identity = connector.observation_identity(
                         response_digest=snapshot_hash,
                         execution_id=exec_id,
                         phase=phase,
                         run_id=run_id,
+                        source_attestation=source_attestation,
                     )
-                except (TypeError, AttributeError):
+                else:
                     try:
                         observation_identity = connector.observation_identity(
                             response_digest=snapshot_hash,
                             execution_id=exec_id,
+                            phase=phase,
+                            run_id=run_id,
                         )
                     except (TypeError, AttributeError):
-                        observation_identity = connector.observation_identity()
+                        try:
+                            observation_identity = connector.observation_identity(
+                                response_digest=snapshot_hash,
+                                execution_id=exec_id,
+                            )
+                        except (TypeError, AttributeError):
+                            observation_identity = connector.observation_identity()
 
                 if not isinstance(observation_identity, dict):
                     if inspect.iscoroutine(observation_identity):
                         observation_identity.close()
                     raise TypeError("State authority observation identity must be a dictionary")
 
-                identities = dict(self._observation_identities.get() or {})
-                identities[target_str] = observation_identity
-                self._observation_identities.set(identities)
+                self._record_observation_identity(target_str, observation_identity)
                 return bounded_state, property_path
             except Exception as auth_err:
                 errors = dict(self._observation_errors.get() or {})
@@ -463,7 +563,7 @@ class SessionStateParityVerifier:
                 "projection": policy_spec.get("projection"),
             }
             observed, observation_path = await self._resolve_target(
-                evidence_assertion, sandbox, history, shim_snapshots, node=node
+                evidence_assertion, sandbox, history, shim_snapshots, node=node, phase=phase
             )
             if observation_path in ("__unobserved_source__", "__unsupported__") or not isinstance(
                 observed, dict

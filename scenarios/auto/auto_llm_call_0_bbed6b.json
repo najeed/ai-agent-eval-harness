@@ -4,6 +4,7 @@
   "metadata": {
     "id": "auto_llm_call_0_bbed6b",
     "name": "[GENERATED] llm_call; app.py:5",
+    "compliance_level": "Standard",
     "generator": "analyzer-v1",
     "generated": true,
     "source_kind": "repository",
@@ -42,5 +43,6 @@
       }
     ],
     "edges": []
-  }
+  },
+  "evaluation": {}
 }

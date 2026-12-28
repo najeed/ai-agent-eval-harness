@@ -211,8 +211,15 @@ def build_submission_plan(
 ) -> tuple[Any, dict[str, Any]]:
     """Build the canonical ExecutionManifest and dispatch metadata shared by CLI and REST."""
     from agentv_runtime.manifest import ManifestBuilder
+    from agentv_runtime.scope import ScopeToken
+    from eval_runner.source_proof_policy import POLICY_FIELD, bind_source_proof_policies
 
     scope_dict = dict(scope)
+    manifest_metadata = dict(trusted_metadata)
+    manifest_metadata.pop(POLICY_FIELD, None)
+    source_policies = bind_source_proof_policies(scenario_data, ScopeToken.from_tags(scope).digest)
+    if source_policies:
+        manifest_metadata[POLICY_FIELD] = source_policies
     manifest = ManifestBuilder.build(
         scenario_data=scenario_data,
         agent_config=resolved_req.agent_config,
@@ -221,7 +228,7 @@ def build_submission_plan(
         workspace_id=str(scope_dict.get("workspace_id") or "default"),
         scope=scope_dict,
         created_by=created_by,
-        metadata=trusted_metadata,
+        metadata=manifest_metadata,
         execution_mode=resolved_req.exec_mode,
         preflight_fingerprint=resolved_req.preflight_fingerprint,
         seed=resolved_req.seed,

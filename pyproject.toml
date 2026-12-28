@@ -70,7 +70,7 @@ langchain-anthropic = [
     "langchain-anthropic>=1.9.3",
 ]
 langchain-gemini = [
-    "langchain-google-genai>=4.6.0",
+    "langchain-google-genai>=4.6.1",
 ]
 langchain-ollama = [
     "langchain-ollama>=1.2.0",
@@ -103,6 +103,9 @@ pqc = [
 vcs = [
     "GitPython==3.2.1",
 ]
+http-source-proofs = [
+    "http-message-signatures==3.1.0",
+]
 
 # 5. Composed Ecosystem Extras
 frameworks = [
@@ -113,7 +116,7 @@ langchain-all = [
 ]
 
 all = [
-    "agentv-runtime[nlp,docs,pqc,vcs,frameworks,langchain-all,provider-gemini]",
+    "agentv-runtime[nlp,docs,pqc,vcs,frameworks,langchain-all,provider-gemini,http-source-proofs]",
 ]
 
 [build-system]

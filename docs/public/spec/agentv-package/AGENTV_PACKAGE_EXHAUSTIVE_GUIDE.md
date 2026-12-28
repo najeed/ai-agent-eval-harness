@@ -84,6 +84,32 @@ Produced by the authoritative verifier (`verify_trace_certificate`), not by arti
 
 Each assertion row is linked to its exact source event by `_seq` plus a per-line content hash, or explicitly marked `UNRESOLVED`. Artifact hashes (`run.jsonl` → trace hash) anchor the graph to `evidence_manifest.artifacts`.
 
+### Detached RFC 9421 source proof verification
+
+Keep the exact `run.jsonl` bytes, canonical execution manifest and execution-bound
+scenario snapshot alongside the package. The existing trace hash commits to the
+proof in each pre or post observation identity. The existing manifest hash commits
+to the URL-to-policy digest mapping in `metadata.http_source_proof_policies`.
+Provision the historical public key and policy independently of these artifacts.
+The verifier resolves the approved profile and key for the manifest's exact scope
+and authority URL. A missing, revoked or mismatched policy or proof invalidates
+the corresponding authority claim.
+
+Each proof contains the original response body as base64 and bounded HTTP header
+name–value pairs. The verifier checks that the same signature covers the required
+request method and URI, status, media type, content digest and any fields required
+by operator policy. Signed response bytes and covered fields must be safe to export
+to authorized readers. Receipt timestamps anchor historical signature verification,
+so a verifier can replay the evidence offline after the live signature expires.
+
+The `agentv.http-source-proof.rfc9421.live-read.v1` profile requires a nonce and
+a policy-configured authenticated observation time. The nonce and the execution
+binding reconstruct the signed request challenge for the run, execution instance
+and phase. The `agentv.http-source-proof.rfc9421.signed-representation.v1` profile
+uses the vendor URI as configured, and authenticates the representation without
+establishing a live pre/post observation. The exact profile pinned by operator
+policy is required. Signed representations do not satisfy live-state certification.
+
 ## 7. Validation
 
 ```bash

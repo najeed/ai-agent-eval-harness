@@ -74,7 +74,7 @@ The following tables summarize the licenses of our core dependencies and optiona
 | :--- | :--- | :--- | :--- |
 | **aiohttp** | 3.14.5 | Apache 2.0 | [Apache-2.0.txt](LICENSES/Apache-2.0.txt) |
 | **click** | 8.5.1 | BSD-3-Clause | [BSD-3-Clause.txt](LICENSES/BSD-3-Clause.txt) |
-| **pandas** | 3.1.1 | BSD-3-Clause | [BSD-3-Clause.txt](LICENSES/BSD-3-Clause.txt) |
+| **pandas** | 3.1.2 | BSD-3-Clause | [BSD-3-Clause.txt](LICENSES/BSD-3-Clause.txt) |
 | **pyarrow** | 27.0.0 | Apache 2.0 | [Apache-2.0.txt](LICENSES/Apache-2.0.txt) |
 | **pydantic** | 2.14.4 | MIT | [MIT.txt](LICENSES/MIT.txt) |
 
@@ -86,10 +86,11 @@ The following tables summarize the licenses of our core dependencies and optiona
 | **datasets** | 5.2.0 | Apache 2.0 | [Apache-2.0.txt](LICENSES/Apache-2.0.txt) |
 | **GitPython** | 3.2.1 | BSD-3-Clause | [BSD-3-Clause.txt](LICENSES/BSD-3-Clause.txt) |
 | **google-genai** | 3.12.0 | Apache 2.0 | [Apache-2.0.txt](LICENSES/Apache-2.0.txt) |
+| **http-message-signatures** | 3.1.0 | Apache 2.0 | [Apache-2.0.txt](LICENSES/Apache-2.0.txt) |
 | **langchain** | 1.7.1 | MIT | [MIT.txt](LICENSES/MIT.txt) |
 | **langchain-anthropic** | 1.9.3 | MIT | [MIT.txt](LICENSES/MIT.txt) |
 | **langchain-core** | 1.9.7 | MIT | [MIT.txt](LICENSES/MIT.txt) |
-| **langchain-google-genai** | 4.6.0 | Apache 2.0 | [Apache-2.0.txt](LICENSES/Apache-2.0.txt) |
+| **langchain-google-genai** | 4.6.1 | Apache 2.0 | [Apache-2.0.txt](LICENSES/Apache-2.0.txt) |
 | **langchain-ollama** | 1.2.0 | MIT | [MIT.txt](LICENSES/MIT.txt) |
 | **langchain-openai** | 1.8.11 | MIT | [MIT.txt](LICENSES/MIT.txt) |
 | **langgraph** | 1.3.6 | MIT | [MIT.txt](LICENSES/MIT.txt) |

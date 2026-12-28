@@ -5,6 +5,7 @@ External State Observation Connectors (P0-05) and Bounded State Capture (P0-06).
 
 from __future__ import annotations
 
+import asyncio
 import copy
 import hashlib
 import inspect
@@ -26,6 +27,13 @@ import aiohttp
 from agentv_runtime.canonical import canonical_json_encode
 from agentv_runtime.contracts import EvidenceBoundednessLimits
 from eval_runner import config
+from eval_runner._http_source_proof import (
+    HttpSourceProof,
+    HttpSourceProofError,
+    HttpSourceProofPolicy,
+    VerifiedHttpRepresentation,
+    verify_http_source_proof,
+)
 from eval_runner.utils.path_resolver import PathResolver
 
 logger = logging.getLogger(__name__)
@@ -683,7 +691,6 @@ class HttpStateAuthorityConnector(StateAuthorityConnector):
         self.default_headers = default_headers or {}
         self.ssl_context = ssl_context
         self.signing_backend = signing_backend
-        self._last_source_attestation: dict[str, Any] | None = None
 
     def observation_identity(
         self,
@@ -692,6 +699,9 @@ class HttpStateAuthorityConnector(StateAuthorityConnector):
         timestamp: str | None = None,
         phase: str | None = None,
         run_id: str | None = None,
+        *,
+        source_attestation: dict[str, Any] | None = None,
+        signed_request_url: str | None = None,
     ) -> dict[str, Any]:
         credentials = any(
             name.lower() in {"authorization", "x-api-key", "api-key"}
@@ -700,7 +710,7 @@ class HttpStateAuthorityConnector(StateAuthorityConnector):
             for name, value in self.default_headers.items()
         )
         source_id = "sha3_256:" + hashlib.sha3_256(self.base_url.encode()).hexdigest()
-        is_auth = urlparse(self.base_url).scheme == "https" and credentials
+        is_auth = urlparse(self.base_url).scheme == "https" and (credentials or signed_request_url)
         from eval_runner.runtime_services import resolve_signing_backend
 
         backend = resolve_signing_backend(explicit=self.signing_backend)
@@ -715,8 +725,8 @@ class HttpStateAuthorityConnector(StateAuthorityConnector):
         receipt = create_authenticated_connector_receipt(
             connector_id=connector_id,
             source_id=source_id,
-            is_authenticated=is_auth,
-            request_spec=self.base_url,
+            is_authenticated=bool(is_auth),
+            request_spec=signed_request_url or self.base_url,
             response_digest=response_digest,
             execution_id=execution_id,
             phase=phase,
@@ -727,13 +737,13 @@ class HttpStateAuthorityConnector(StateAuthorityConnector):
         )
         identity_dict: dict[str, Any] = {
             "source_id": source_id,
-            "authenticated": is_auth,
+            "authenticated": bool(is_auth),
             "transport": urlparse(self.base_url).scheme,
             "connector_id": connector_id,
             "connector_receipt": receipt,
         }
-        if isinstance(self._last_source_attestation, dict) and response_digest:
-            identity_dict["source_attestation"] = dict(self._last_source_attestation)
+        if source_attestation is not None and response_digest:
+            identity_dict["source_attestation"] = source_attestation
             identity_dict["provenance_tier"] = "INDEPENDENTLY_AUTHORITATIVE"
         else:
             identity_dict["provenance_tier"] = "HARNESS_ATTESTED"
@@ -745,7 +755,73 @@ class HttpStateAuthorityConnector(StateAuthorityConnector):
         headers: dict[str, str] | None = None,
         timeout: float = 10.0,
     ) -> dict[str, Any]:
-        url = self.base_url
+        state, _ = await self._fetch_observation(endpoint_or_query, headers, timeout)
+        return state
+
+    async def _fetch_observation(
+        self,
+        endpoint_or_query: str | None = None,
+        headers: dict[str, str] | None = None,
+        timeout: float = 10.0,
+    ) -> tuple[dict[str, Any], dict[str, Any] | None]:
+        _, _, response_headers, raw_payload = await self._read_state_response(
+            endpoint_or_query, headers, timeout
+        )
+        source_attestation = None
+        raw_attestation = response_headers.get("X-AgentV-Source-Attestation")
+        if raw_attestation:
+            try:
+                parsed_att = json.loads(raw_attestation)
+                if isinstance(parsed_att, dict):
+                    source_attestation = parsed_att
+            except (TypeError, ValueError):
+                logger.debug("Ignoring a malformed source attestation header")
+        try:
+            payload = json.loads(raw_payload)
+        except (TypeError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValueError("External state authority returned invalid JSON") from exc
+        if not isinstance(payload, dict):
+            payload = {"data": payload}
+        return payload, source_attestation
+
+    async def _fetch_verified_http_state(
+        self, policy: HttpSourceProofPolicy, *, timeout: float = 10.0, url: str | None = None
+    ) -> tuple[VerifiedHttpRepresentation, HttpSourceProof]:
+        """Perform a configured signed read and retain its replay inputs."""
+        target = url or self.base_url
+        if policy.url != target or target.split("?", 1)[0] != self.base_url.split("?", 1)[0]:
+            raise HttpSourceProofError("Connector URL does not match the approved resource")
+        if self.ssl_context is not None and (
+            not isinstance(self.ssl_context, ssl.SSLContext)
+            or not self.ssl_context.check_hostname
+            or self.ssl_context.verify_mode != ssl.CERT_REQUIRED
+        ):
+            raise HttpSourceProofError("The pilot requires HTTPS certificate and hostname checks")
+        url, status, response_headers, body = await self._read_state_response(
+            None, {"Accept-Encoding": "identity"}, timeout, identity_encoding=True, target=target
+        )
+        proof = HttpSourceProof(
+            url=url,
+            status=status,
+            headers=tuple(
+                (name, value)
+                for name, value in response_headers.items()
+                if name.lower() in policy.proof_headers
+            ),
+            body=body,
+        )
+        return verify_http_source_proof(proof, policy, reference_time=datetime.now(UTC)), proof
+
+    async def _read_state_response(
+        self,
+        endpoint_or_query: str | None,
+        headers: dict[str, str] | None,
+        timeout: float,
+        *,
+        identity_encoding: bool = False,
+        target: str | None = None,
+    ) -> tuple[str, int, Mapping[str, str], bytes]:
+        url = target or self.base_url
         if endpoint_or_query:
             endpoint = urlparse(endpoint_or_query)
             if endpoint.scheme or endpoint.netloc:
@@ -756,16 +832,21 @@ class HttpStateAuthorityConnector(StateAuthorityConnector):
 
         _validate_external_authority_url(url)
 
-        self._last_source_attestation = None
         req_headers = {**self.default_headers, **(headers or {})}
         client_timeout = aiohttp.ClientTimeout(total=timeout)
 
-        async with aiohttp.ClientSession(timeout=client_timeout) as session:
+        async with aiohttp.ClientSession(
+            timeout=client_timeout, auto_decompress=not identity_encoding
+        ) as session:
             try:
                 async with session.get(
                     url, headers=req_headers, allow_redirects=False, ssl=self.ssl_context
                 ) as resp:
                     status_code = resp.status
+                    if identity_encoding and status_code != 200:
+                        raise HttpSourceProofError(
+                            "The pilot requires a complete HTTP 200 response"
+                        )
                     if not 200 <= status_code < 300:
                         err_text = await resp.text()
                         logger.warning(
@@ -777,14 +858,8 @@ class HttpStateAuthorityConnector(StateAuthorityConnector):
                             f"returned HTTP {status_code}: {err_text[:200]}"
                         )
 
-                    raw_attestation = resp.headers.get("X-AgentV-Source-Attestation")
-                    if raw_attestation:
-                        try:
-                            parsed_att = json.loads(raw_attestation)
-                            if isinstance(parsed_att, dict):
-                                self._last_source_attestation = parsed_att
-                        except (TypeError, ValueError, json.JSONDecodeError):
-                            self._last_source_attestation = None
+                    if identity_encoding and resp.headers.getall("Content-Encoding", []):
+                        raise HttpSourceProofError("The pilot accepts only unencoded content")
 
                     content_length = resp.content_length
                     max_response_bytes = EvidenceBoundednessLimits.MAX_SNAPSHOT_BYTES
@@ -792,19 +867,16 @@ class HttpStateAuthorityConnector(StateAuthorityConnector):
                         raise StateLimitExceededError(
                             "External state response exceeds bounded snapshot limit"
                         )
-                    raw_payload = await resp.content.read(max_response_bytes + 1)
+                    try:
+                        raw_payload = await resp.content.readexactly(max_response_bytes + 1)
+                    except asyncio.IncompleteReadError as exc:
+                        raw_payload = exc.partial
                     if len(raw_payload) > max_response_bytes:
                         raise StateLimitExceededError(
                             "External state response exceeds bounded snapshot limit"
                         )
-                    try:
-                        payload = json.loads(raw_payload)
-                    except (TypeError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-                        raise ValueError("External state authority returned invalid JSON") from exc
-                    if not isinstance(payload, dict):
-                        payload = {"data": payload}
-
-                    return payload
+                    effective_url = str(resp.url) if identity_encoding else url
+                    return effective_url, status_code, resp.headers, raw_payload
             except (aiohttp.ClientError, TimeoutError, OSError) as exc:
                 logger.error(f"[StateAuthority] Network error querying {url}: {exc}", exc_info=True)
                 raise ConnectionError(

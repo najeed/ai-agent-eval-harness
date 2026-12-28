@@ -965,6 +965,9 @@ class TestAnalyzeRepoModes:
         from unittest.mock import patch
 
         from eval_runner.analyzer import analyze_repo
+        from eval_runner.loader import validate_scenario_structure
+
+        monkeypatch.chdir(tmp_path)
 
         # Build in-memory tarball
         buf = io.BytesIO()
@@ -991,12 +994,19 @@ class TestAnalyzeRepoModes:
                 scenarios = await analyze_repo("https://github.com/o/r", acquire="tarball")
                 assert len(scenarios) >= 1
                 assert scenarios[0]["metadata"]["source_repo"] == "https://github.com/o/r"
+                ok, errs = validate_scenario_structure(
+                    scenarios[0], enforce_schema=True, profile="full"
+                )
+                assert ok, errs
 
     @pytest.mark.asyncio
-    async def test_analyze_repo_tree_mode_with_truncation_warning(self, monkeypatch):
+    async def test_analyze_repo_tree_mode_with_truncation_warning(self, tmp_path, monkeypatch):
         from unittest.mock import patch
 
         from eval_runner.analyzer import analyze_repo
+        from eval_runner.loader import validate_scenario_structure
+
+        monkeypatch.chdir(tmp_path)
 
         mock_findings = [
             {
@@ -1022,6 +1032,10 @@ class TestAnalyzeRepoModes:
             scenarios = await analyze_repo("https://github.com/o/r", acquire="tree")
             assert len(scenarios) == 1
             assert scenarios[0]["metadata"]["source_repo"] == "https://github.com/o/r"
+            ok, errs = validate_scenario_structure(
+                scenarios[0], enforce_schema=True, profile="full"
+            )
+            assert ok, errs
 
 
 class TestTarballAndAcquisitionEdgeCases:

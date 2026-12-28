@@ -189,6 +189,7 @@ class SessionManager:
         from .runtime_services import resolve_plugin_registry
 
         self.run_id = run_id
+        self._source_proof_manifest = None
         import random
 
         self.rng = random.Random(seed)
@@ -200,6 +201,7 @@ class SessionManager:
         from contextvars import ContextVar
 
         self._node_rng_context = ContextVar("execution_node_rng", default=None)
+        self._execution_instance_context = ContextVar("execution_instance", default=None)
         self.execution = execution
         import threading
 
@@ -1691,6 +1693,7 @@ class SessionManager:
         if self.execution is not None:
             self._node_rng_context.set(node_rng)
         self.current_execution_instance_id = exec_inst_id
+        self._execution_instance_context.set(exec_inst_id)
         sandbox.current_execution_instance_id = exec_inst_id
         parent_exec_id = execution_context.get("parent_execution_id") if execution_context else None
         attempt_id = getattr(self, "attempt_id", f"att-{self.run_id}-{attempt_number}")
@@ -3716,6 +3719,7 @@ class SessionManager:
         new_session.metadata["execution_mode_declared"] = self.metadata.get(
             "execution_mode_declared", False
         )
+        new_session._source_proof_manifest = getattr(self, "_source_proof_manifest", None)
         if hasattr(new_session, "turn_state_manager") and history:
             new_session.turn_state_manager.history = copy.deepcopy(history)
         print(f"   [Session] Forking trajectory with {len(history)} messages in history.")

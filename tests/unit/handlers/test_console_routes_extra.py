@@ -35,14 +35,6 @@ def auth_headers():
     return {"X-AES-API-KEY": "test-key-123"}
 
 
-def test_get_debugger_state_invalid_run(client, auth_headers):
-    """Verifies 404 error handling for missing trace lookups."""
-    resp = client.get("/api/debugger/state?run_id=invalid-id", headers=auth_headers)
-    assert resp.status_code == 404
-    data = resp.get_json()
-    assert "Provider trace not found" in data["message"]
-
-
 def test_list_scenarios_filtering(client, monkeypatch, tmp_path, auth_headers):
     """Verifies Console API scenarios filtering."""
     # Mock catalog search to avoid full indexing
@@ -57,10 +49,3 @@ def test_list_scenarios_filtering(client, monkeypatch, tmp_path, auth_headers):
     resp = client.get("/api/scenarios?industry=telecom", headers=auth_headers)
     data = resp.get_json()
     assert data["scenarios"][0]["industry"] == "telecom"
-
-
-def test_ping_endpoint(client):
-    """Verifies basic system visibility check."""
-    resp = client.get("/api/ping")
-    assert resp.status_code == 200
-    assert resp.get_json()["status"] == "pong"

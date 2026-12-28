@@ -182,9 +182,9 @@ async def test_session_observation_uses_its_selected_backend(observation_identit
     verifier = SessionStateParityVerifier(session)
     with patch.object(
         HttpStateAuthorityConnector,
-        "fetch_state",
+        "_fetch_observation",
         new_callable=AsyncMock,
-        return_value={"status": "ready"},
+        return_value=({"status": "ready"}, None),
     ):
         observations = await verifier.capture_external_prestate(
             {
@@ -319,9 +319,9 @@ async def test_http_receipts_verify_but_cannot_establish_source_authorship(
     verifier = SessionStateParityVerifier(session)
     with patch.object(
         HttpStateAuthorityConnector,
-        "fetch_state",
+        "_fetch_observation",
         new_callable=AsyncMock,
-        side_effect=[{"status": "pending"}, {"status": "settled"}],
+        side_effect=[({"status": "pending"}, None), ({"status": "settled"}, None)],
     ):
         before = await verifier.capture_external_prestate(node, None, [])
         passed, evidence = await verifier.verify_state_parity(
