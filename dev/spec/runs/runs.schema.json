@@ -2,6 +2,56 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "AgentV Run Trace Specification",
   "description": "Formal schema for high-fidelity evaluation event streams (run.jsonl).",
+  "definitions": {
+    "http_source_proof": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["profile", "headers", "body"],
+      "properties": {
+        "profile": {"type": "string"},
+        "nonce": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+        "headers": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 32,
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {"type": "string", "maxLength": 4096}
+          }
+        },
+        "body": {"type": "string", "contentEncoding": "base64", "maxLength": 87384}
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "profile": {"const": "agentv.http-source-proof.rfc9421.live-read.v1"}
+          },
+          "required": ["nonce"]
+        },
+        {
+          "properties": {
+            "profile": {"const": "agentv.http-source-proof.rfc9421.signed-representation.v1"}
+          },
+          "not": {"required": ["nonce"]}
+        }
+      ]
+    },
+    "state_observation_identity": {
+      "properties": {
+        "source_proof": {"$ref": "#/definitions/http_source_proof"}
+      }
+    },
+    "state_transition_evidence": {
+      "items": {
+        "properties": {
+          "pre_observation_identity": {"$ref": "#/definitions/state_observation_identity"},
+          "post_observation_identity": {"$ref": "#/definitions/state_observation_identity"}
+        }
+      }
+    }
+  },
   "type": "object",
   "required": [
     "event",
@@ -350,6 +400,12 @@
       "properties": {
         "event": {
           "const": "execution_graph_node"
+        },
+        "transition_evidence": {"$ref": "#/definitions/state_transition_evidence"},
+        "data": {
+          "properties": {
+            "transition_evidence": {"$ref": "#/definitions/state_transition_evidence"}
+          }
         },
         "scenario_node_id": {
           "type": "string",
