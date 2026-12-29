@@ -61,9 +61,8 @@ declared expected final-state subset to the post-run oracle observation.
 ### Signed HTTPS interoperability
 
 Pin `AGENTV_TESTER_SHA` to a published tester commit containing
-`requirements-signed-oracle.txt` and `server/signed_oracle.py`. Set the
-repository variable `AGENTV_REQUIRE_SIGNED_TESTER_ORACLE` to `1` to require the
-signed HTTPS check in the acceptance release job. The check runs the tester in
+`requirements-signed-oracle.txt` and `server/signed_oracle.py`. The signed HTTPS
+check runs in release acceptance and gates publication. It starts the tester in
 a dedicated Python environment with its own temporary TLS certificate, signing
 key, and synthetic ledger. Core verifies signed reads before and after a
 transfer and rejects a response replayed under another challenge.

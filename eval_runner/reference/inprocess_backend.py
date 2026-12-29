@@ -299,6 +299,7 @@ class InProcessExecutionBackend(ExecutionBackend):
                 "resumption_checkpoint": resumption_checkpoint,
                 "resumption_token": effective_token,
             }
+            active_entry = self._active_runs[run_id]
 
         # Wire dependency graph into self._runner if runner instance provided
         if self._runner and hasattr(self._runner, "set_dependency_graph"):
@@ -315,16 +316,31 @@ class InProcessExecutionBackend(ExecutionBackend):
         provider_submission = bool(kwargs.pop("provider_submission", False))
 
         async def _execute():
+            if provider_submission:
+                expected = (
+                    "PAUSED_FOR_APPROVAL" if resumption_checkpoint is not None else "DISPATCHED"
+                )
+                try:
+                    acknowledged = run_store.transition_submission(
+                        run_id, expected, "RUNNING", context=context or None
+                    )
+                    if not acknowledged or acknowledged.get("state") != "RUNNING":
+                        raise RuntimeError("Provider did not acknowledge execution ownership")
+                except (KeyError, OSError, RuntimeError) as exc:
+                    # A failed claim gives this worker no authority to update the
+                    # provider's run status. Another worker may own the run.
+                    logger.warning("Execution ownership claim failed for %s: %s", run_id, exc)
+                    with self._lock:
+                        if self._active_runs.get(run_id) is active_entry:
+                            active_entry.update(
+                                status="INDETERMINATE",
+                                error=str(exc),
+                                durable_status_acknowledged=False,
+                            )
+                    if not background:
+                        raise
+                    return None
             try:
-                if provider_submission and hasattr(run_store, "get_submission"):
-                    sub = run_store.get_submission(run_id, context=context or None)
-                    if sub and sub.get("state") in ("RESERVED", "DISPATCHED"):
-                        run_store.transition_submission(
-                            run_id,
-                            ("RESERVED", "DISPATCHED"),
-                            "RUNNING",
-                            context=sub.get("context", context or None),
-                        )
                 if self._runner_callable:
                     # Provide injected dependency graph as kwargs to custom callable
                     results = self._runner_callable(
@@ -374,12 +390,13 @@ class InProcessExecutionBackend(ExecutionBackend):
                 try:
                     submission = run_store.get_submission(run_id, context=context or None)
                     if submission:
-                        run_store.transition_submission(
+                        ack = run_store.transition_submission(
                             run_id,
                             ("RUNNING", "DISPATCHED"),
                             terminal_status,
                             context=submission.get("context", context or None),
                         )
+                        sub_ack = bool(ack and ack.get("state") == terminal_status)
                     elif provider_submission:
                         sub_ack = False
                 except Exception as admission_err:
@@ -420,19 +437,14 @@ class InProcessExecutionBackend(ExecutionBackend):
                         self._active_runs[run_id]["approval_token"] = susp.approval_token
                         self._active_runs[run_id]["checkpoint_id"] = susp.checkpoint_id
                         self._active_runs[run_id]["resumption_checkpoint"] = susp.checkpoint
-                try:
-                    submission = run_store.get_submission(run_id, context=context or None)
-                    if submission:
-                        run_store.transition_submission(
-                            run_id,
-                            "RUNNING",
-                            "PAUSED_FOR_APPROVAL",
-                            context=submission["context"],
-                        )
-                except Exception as admission_err:
-                    logger.debug(
-                        "Failed updating provider submission on suspension: %s", admission_err
+                if provider_submission:
+                    ack = run_store.transition_submission(
+                        run_id, "RUNNING", "PAUSED_FOR_APPROVAL", context=context or None
                     )
+                    if not ack or ack.get("state") != "PAUSED_FOR_APPROVAL":
+                        raise RuntimeError(
+                            "Provider did not acknowledge approval suspension"
+                        ) from susp
                 return {
                     "status": "PAUSED_FOR_APPROVAL",
                     "run_id": run_id,
@@ -727,6 +739,8 @@ class InProcessExecutionBackend(ExecutionBackend):
             decision = getattr(decision_request, "status", None)
             if decision not in {"APPROVED", "REJECTED"}:
                 raise PermissionError("ApprovalNotResolved")
+            if decision == "APPROVED" and (decision_request.metadata or {}).get("consumption"):
+                raise PermissionError("ApprovalReplayBlocked")
             requested_decision = (kwargs.get("metadata") or {}).get("resumption_decision", decision)
             if requested_decision != decision:
                 raise PermissionError("ApprovalDecisionMismatch")
@@ -752,6 +766,14 @@ class InProcessExecutionBackend(ExecutionBackend):
         if provider is None:
             raise RuntimeError(
                 f"Cannot resume run '{run_id}': Provider ownership is unavailable (fail-closed)."
+            )
+        if (
+            force_recovery
+            and not requires_approval
+            and provider.get_submission(run_id, context=requested_context)
+        ):
+            raise PermissionError(
+                "Provider-owned recovery requires a durable authorization boundary"
             )
         context = dict(bound_provider[1] or {}) if bound_provider else {}
         if requested_context:
@@ -823,6 +845,8 @@ class InProcessExecutionBackend(ExecutionBackend):
 
         background = kwargs.pop("background", False)
         kwargs["run_store"] = provider
+        if requires_approval and provider.get_submission(run_id, context=context or None):
+            kwargs["provider_submission"] = True
         if context:
             kwargs["context"] = context
         return self.submit(

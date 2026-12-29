@@ -701,35 +701,12 @@ def resume_run(run_id):
     decision = (data.get("decision") or "APPROVED").upper()
     reason = data.get("reason")
 
-    principal = getattr(g, "verified_principal", None)
-    if principal is not None:
-        reviewer = (
-            principal.get("name")
-            or principal.get("id")
-            or principal.get("principal_id")
-            or "authenticated_user"
-        )
-        roles = principal.get("roles") or []
-        if isinstance(roles, str):
-            roles = [roles]
-        reviewer_roles = set(roles)
-        if "role" in principal:
-            reviewer_roles.add(str(principal["role"]))
-    elif os.getenv("AGENTV_TEST_AUTH_BYPASS") == "1":
-        reviewer = data.get("reviewer") or "test_reviewer"
-        reviewer_role = data.get("reviewer_role")
-        reviewer_roles = {reviewer_role} if reviewer_role else {"admin", "reviewer"}
-    else:
-        return jsonify(
-            {"error": "Unauthorized: An authenticated principal is required to resolve approvals"}
-        ), 401
-
     try:
         outcome = resolve_and_resume_hitl(
             run_id=run_id,
             approval_token=resumption_token,
             decision=decision,
-            reviewer=reviewer,
+            verified_principal=getattr(g, "verified_principal", None),
             reason=reason,
             approval_store=resolve_approval_store(),
             run_store=store,
@@ -737,7 +714,6 @@ def resume_run(run_id):
             plugin_manager=resolve_plugin_registry(),
             context=context,
             scope=active_runtime_scope(),
-            reviewer_roles=reviewer_roles,
             allow_already_resolved=False,
             background=True,
         )

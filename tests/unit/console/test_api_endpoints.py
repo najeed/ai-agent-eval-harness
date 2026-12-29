@@ -98,13 +98,19 @@ def test_routes_scenarios_industrial_resilience(client, tmp_path, monkeypatch):
                 "metadata": {"id": "s1", "name": "g", "compliance_level": "Standard"},
             },
         ):
-            with patch(
-                "eval_runner.reference.inprocess_backend.InProcessExecutionBackend.submit",
-                return_value="run-resilience",
+            with (
+                patch(
+                    "eval_runner.reference.inprocess_backend.InProcessExecutionBackend.submit",
+                    return_value="run-resilience",
+                ),
+                patch(
+                    "eval_runner.services.execution_readiness.evaluate_execution_checks",
+                    return_value=[{"name": "Agent Endpoint", "status": "PASSED"}],
+                ),
             ):
                 resp = client.post(
                     "/v1/evaluate",
-                    json={"path": "scenarios/s1.json", "force_launch": True},
+                    json={"path": "scenarios/s1.json"},
                 )
                 assert resp.status_code == 200, resp.get_json()
 

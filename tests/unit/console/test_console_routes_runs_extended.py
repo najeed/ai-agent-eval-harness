@@ -581,15 +581,22 @@ def test_cancel_and_resume_run_branches(client, provider, monkeypatch):
         assert resp.status_code == 404
 
     with client.session_transaction() as sess:
-        sess["user"] = {"id": "u1", "permissions": ["*"]}
+        sess["user"] = {
+            "id": "u1",
+            "principal_type": "human",
+            "roles": ["admin"],
+            "permissions": ["*"],
+        }
 
     with patch.dict(os.environ, {"AGENTV_TEST_AUTH_BYPASS": "0"}):
         with patch("eval_runner.console.routes.runs.g", MagicMock(verified_principal=None)):
-            resp_unauth = client.post("/api/v1/runs/cancel-run/resume", json={})
+            resp_unauth = client.post(
+                "/api/v1/runs/cancel-run/resume", json={"approval_token": "tok-1"}
+            )
             assert resp_unauth.status_code == 401
             assert (
                 resp_unauth.get_json()["error"]
-                == "Unauthorized: An authenticated principal is required to resolve approvals"
+                == "An authenticated reviewer is required to resolve approvals"
             )
 
     resp_bad_decision = client.post("/api/v1/runs/cancel-run/resume", json={"decision": "MAYBE"})
@@ -600,34 +607,61 @@ def test_cancel_and_resume_run_branches(client, provider, monkeypatch):
 
     mock_store = MagicMock()
     mock_store.get_request.return_value = None
-    with patch("eval_runner.runtime_services.resolve_approval_store", return_value=mock_store):
+    with (
+        patch.dict(os.environ, {"AGENTV_TEST_AUTH_BYPASS": "0"}),
+        patch("eval_runner.runtime_services.resolve_approval_store", return_value=mock_store),
+    ):
         resp_tok_404 = client.post(
             "/api/v1/runs/cancel-run/resume",
             json={"resumption_token": "missing-tok", "decision": "APPROVED"},
         )
         assert resp_tok_404.status_code == 404
 
-    mock_req_wrong_run = MagicMock(run_id="other-run", status="PENDING")
+    mock_req_wrong_run = MagicMock(run_id="other-run", status="PENDING", scope={}, metadata={})
     mock_store.get_request.return_value = mock_req_wrong_run
-    with patch("eval_runner.runtime_services.resolve_approval_store", return_value=mock_store):
+    with (
+        patch.dict(os.environ, {"AGENTV_TEST_AUTH_BYPASS": "0"}),
+        patch("eval_runner.runtime_services.resolve_approval_store", return_value=mock_store),
+    ):
         resp_wrong_run = client.post(
             "/api/v1/runs/cancel-run/resume",
             json={"resumption_token": "tok-1", "decision": "APPROVED"},
         )
         assert resp_wrong_run.status_code == 409
 
-    mock_req_resolved = MagicMock(run_id="cancel-run", status="APPROVED")
+    mock_req_resolved = MagicMock(
+        run_id="cancel-run",
+        status="APPROVED",
+        required_role=None,
+        scope={},
+        metadata={},
+    )
     mock_store.get_request.return_value = mock_req_resolved
-    with patch("eval_runner.runtime_services.resolve_approval_store", return_value=mock_store):
+    with (
+        patch.dict(os.environ, {"AGENTV_TEST_AUTH_BYPASS": "0"}),
+        patch("eval_runner.runtime_services.resolve_approval_store", return_value=mock_store),
+    ):
         resp_not_pending = client.post(
             "/api/v1/runs/cancel-run/resume",
             json={"resumption_token": "tok-1", "decision": "APPROVED"},
         )
         assert resp_not_pending.status_code == 409
 
-    mock_req_pending = MagicMock(run_id="cancel-run", status="PENDING", required_role="secops")
+    mock_req_pending = MagicMock(
+        run_id="cancel-run",
+        status="PENDING",
+        required_role="secops",
+        scope={},
+        metadata={},
+    )
     mock_store.get_request.return_value = mock_req_pending
-    principal = {"name": "Alice", "roles": "admin", "role": "secops"}
+    principal = {
+        "id": "Alice",
+        "name": "Alice",
+        "principal_type": "human",
+        "roles": ["admin", "secops"],
+        "permissions": ["*"],
+    }
 
     mock_g = MagicMock()
     mock_g.verified_principal = principal

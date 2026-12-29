@@ -203,7 +203,7 @@ def test_server_side_preflight_fingerprint_enforcement(tmp_path, monkeypatch):
                     "id": "n1",
                     "task_description": "start task",
                     "required_tools": [],
-                    "success_criteria": [],
+                    "success_criteria": [{"metric": "accuracy", "threshold": 0.5}],
                 }
             ],
             "edges": [],
@@ -247,9 +247,15 @@ def test_server_side_preflight_fingerprint_enforcement(tmp_path, monkeypatch):
     assert "PreflightFingerprintMismatch" in res_mismatch.get_json()["error"]
 
     # 2. Matching fingerprint -> 200 Started
-    with patch(
-        "eval_runner.reference.inprocess_backend.InProcessExecutionBackend.submit",
-        return_value="queued",
+    with (
+        patch(
+            "eval_runner.reference.inprocess_backend.InProcessExecutionBackend.submit",
+            return_value="queued",
+        ),
+        patch(
+            "eval_runner.services.execution_readiness.evaluate_execution_checks",
+            return_value=[{"name": "Agent Endpoint", "status": "PASSED"}],
+        ),
     ):
         res_valid = client.post(
             "/api/v1/evaluate",

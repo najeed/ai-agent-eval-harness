@@ -275,20 +275,20 @@ def test_evaluate_composer_http_exception_and_submit_value_error(
         raise Forbidden("denied")
 
     app.extensions["agentv_execution_composer"] = forbidden_composer
-    assert (
-        client.post(
-            "/v1/evaluate", json={"path": "scenarios/sc1.json", "force_launch": True}
-        ).status_code
-        == 403
-    )
+    with patch(
+        "eval_runner.services.execution_readiness.evaluate_execution_checks",
+        return_value=[{"name": "Agent Endpoint", "status": "PASSED"}],
+    ):
+        assert client.post("/v1/evaluate", json={"path": "scenarios/sc1.json"}).status_code == 403
 
     app.extensions.pop("agentv_execution_composer", None)
-    with patch(
-        "eval_runner.execution_service.submit_evaluation", side_effect=ValueError("bad submit")
+    with (
+        patch(
+            "eval_runner.execution_service.submit_evaluation", side_effect=ValueError("bad submit")
+        ),
+        patch(
+            "eval_runner.services.execution_readiness.evaluate_execution_checks",
+            return_value=[{"name": "Agent Endpoint", "status": "PASSED"}],
+        ),
     ):
-        assert (
-            client.post(
-                "/v1/evaluate", json={"path": "scenarios/sc1.json", "force_launch": True}
-            ).status_code
-            == 400
-        )
+        assert client.post("/v1/evaluate", json={"path": "scenarios/sc1.json"}).status_code == 400

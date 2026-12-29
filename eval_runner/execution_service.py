@@ -305,9 +305,13 @@ def submit_evaluation(
     backend: Any,
     submit_deps: dict[str, Any] | None = None,
     background: bool,
+    provided_fingerprint: str | None = None,
+    bypass_readiness: bool = False,
+    bypass_principal: str | None = None,
 ) -> tuple[Any, Any]:
     """Validate, reserve and dispatch a scope-bound execution for either transport."""
     from eval_runner.loader import validate_scenario_structure
+    from eval_runner.services.execution_readiness import evaluate_execution_checks
     from eval_runner.services.run_access import is_safe_run_id
 
     if not is_safe_run_id(run_id):
@@ -315,8 +319,37 @@ def submit_evaluation(
     valid, errors = validate_scenario_structure(scenario_data, profile="full")
     if not valid:
         raise ValueError("Scenario failed executable validation: " + "; ".join(errors))
+    authorize_and_validate_preflight(
+        resolved_req,
+        provided_fingerprint,
+        bypass=bypass_readiness,
+        actor_can_bypass=bool(bypass_principal),
+        is_production=True,
+    )
 
     scope_dict = dict(scope)
+    runner = (submit_deps or {}).get("runner")
+    checks = evaluate_execution_checks(
+        resolved_req.agent_config,
+        scenario_data,
+        injected_adapters=getattr(runner, "adapters", None),
+    )
+    blocked = [
+        check
+        for check in checks
+        if check["status"] == "FAILED" and (check.get("non_bypassable") or not bypass_readiness)
+    ]
+    if blocked:
+        raise ExecutionPreflightError(
+            "ExecutionReadinessBlocked", "; ".join(check["message"] for check in blocked)
+        )
+    trusted_metadata = {
+        **trusted_metadata,
+        "admission_readiness": {
+            "checks": [{"name": check["name"], "status": check["status"]} for check in checks],
+            "bypassed_by": bypass_principal if bypass_readiness else None,
+        },
+    }
     manifest, execution_metadata = build_submission_plan(
         scenario_data=scenario_data,
         resolved_req=resolved_req,
@@ -434,12 +467,15 @@ async def submit_cli_evaluation(
     resolved_req = resolve_execution_request(
         req_payload, scen_dict, scope=scope, identifier=scen_id
     )
-    authorize_and_validate_preflight(
-        resolved_req,
-        clean_args.get("preflight_fingerprint"),
-        bypass=bool(clean_args.get("force_launch")),
-        actor_can_bypass=bool(clean_args.get("actor_can_bypass", False)),
-    )
+    bypass = bool(clean_args.get("force") or clean_args.get("force_launch"))
+    bypass_principal = None
+    if bypass:
+        from eval_runner.console.auth_manager import Permission, authenticate_cli_principal
+
+        principal, authorized_scope = authenticate_cli_principal(Permission.SYSTEM_CONFIG)
+        if dict(authorized_scope.tags) != {key: value for key, value in scope.items() if value}:
+            raise PermissionError("Bypass principal scope does not match execution scope")
+        bypass_principal = principal["id"]
     manifest_metadata = {
         **safe_rt_meta,
         "args": safe_args,
@@ -465,6 +501,9 @@ async def submit_cli_evaluation(
         backend=backend,
         submit_deps={"runner": runner} if runner is not None else None,
         background=False,
+        provided_fingerprint=clean_args.get("preflight_fingerprint"),
+        bypass_readiness=bypass,
+        bypass_principal=bypass_principal,
     )
     return await result if inspect.isawaitable(result) else result
 
@@ -483,7 +522,7 @@ def resolve_and_resume_hitl(
     run_id: str,
     approval_token: str,
     decision: str,
-    reviewer: str,
+    verified_principal: dict[str, Any] | None,
     reason: str | None = None,
     approval_store: Any,
     run_store: Any,
@@ -491,12 +530,16 @@ def resolve_and_resume_hitl(
     plugin_manager: Any,
     context: dict[str, Any] | None = None,
     scope: Any = None,
-    reviewer_roles: set[str] | None = None,
     allow_already_resolved: bool = False,
     background: bool = False,
 ) -> dict[str, Any]:
     """Canonical HITL approval resolution + backend resumption shared by CLI and REST."""
     from agentv_runtime.scope import ScopeToken
+    from eval_runner.console.auth_manager import (
+        Permission,
+        is_human_reviewer,
+        verified_principal_can,
+    )
     from eval_runner.session_components.approval_manager import SessionApprovalManager
 
     normalized_decision = (decision or "").upper().strip()
@@ -504,34 +547,45 @@ def resolve_and_resume_hitl(
         raise HitlResolutionError("decision must be APPROVED or REJECTED", 400)
     if not approval_token:
         raise HitlResolutionError("A durable approval token is required to resume a run", 400)
+    principal = verified_principal or {}
+    reviewer = principal.get("id") or principal.get("principal_id")
+    if not isinstance(reviewer, str) or not reviewer.strip():
+        raise HitlResolutionError("An authenticated reviewer is required to resolve approvals", 401)
 
-    req = approval_store.get_request(approval_token)
+    resolved_scope = scope or (ScopeToken.from_tags(context) if context else None)
+    if resolved_scope is not None and dict(resolved_scope.tags) != dict(context or {}):
+        raise HitlResolutionError("Reviewer scope does not match the request", 403)
+    if not is_human_reviewer(principal):
+        raise HitlResolutionError("This approval requires an authenticated human reviewer", 403)
+    if not verified_principal_can(principal, Permission.HITL_RESOLVE, resolved_scope):
+        raise HitlResolutionError("Reviewer lacks permission to resolve approvals", 403)
+    reviewer_roles = set(principal.get("roles") or ())
+    if principal.get("role"):
+        reviewer_roles.add(principal["role"])
+    req = approval_store.get_request(approval_token, scope=resolved_scope)
     if not req:
+        raise HitlResolutionError("Approval token was not found", 404)
+
+    request_context = dict(req.scope or {})
+    if dict(context or {}) != request_context:
         raise HitlResolutionError("Approval token was not found", 404)
     if req.run_id != run_id:
         raise HitlResolutionError("Approval token is not bound to this run", 409)
-
-    request_context = dict(req.scope or {})
-    if context is not None and request_context and dict(context) != request_context:
-        raise HitlResolutionError("Approval token was not found", 404)
-    run_context = context if context is not None else (request_context or None)
+    run_context = context
     if run_context and run_store.get_run(run_id, context=run_context) is None:
         raise HitlResolutionError("Run is not available in the execution scope", 404)
 
     already_resolved = req.status in ("APPROVED", "REJECTED")
-    if already_resolved and not allow_already_resolved:
-        raise HitlResolutionError("Approval token has already been resolved", 409)
-    if (
-        not already_resolved
-        and reviewer_roles is not None
-        and req.required_role
-        and req.required_role not in reviewer_roles
-    ):
+    if req.required_role and req.required_role not in reviewer_roles:
         raise HitlResolutionError(
             f"Reviewer role does not satisfy the approval requirement "
             f"(required: {req.required_role})",
             403,
         )
+    if already_resolved and not allow_already_resolved:
+        raise HitlResolutionError("Approval token has already been resolved", 409)
+    if (req.metadata or {}).get("consumption"):
+        raise HitlResolutionError("Consumed approval cannot authorize another execution", 409)
 
     if already_resolved and req.status == "REJECTED":
         normalized_decision = "REJECTED"
@@ -547,7 +601,6 @@ def resolve_and_resume_hitl(
     if already_resolved and req.status != normalized_decision:
         raise HitlResolutionError("Decision conflicts with the durable approval outcome", 409)
 
-    resolved_scope = scope or (ScopeToken.from_tags(run_context) if run_context else None)
     if not already_resolved:
         try:
             SessionApprovalManager(

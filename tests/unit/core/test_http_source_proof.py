@@ -984,7 +984,10 @@ async def test_connector_state_parity_and_certification_source_proof_paths(
             run_id="run-sp",
             require_source_authorship=True,
             require_temporal_bounds=False,
-        ) == [f"InvalidIndependentStateEvidence:n1:attempt:1:authority:{base_url}"]
+        ) == [
+            f"IndependentSourceAuthorshipRequired:n1:{base_url}",
+            f"InvalidIndependentStateEvidence:n1:attempt:1:authority:{base_url}",
+        ]
 
         # Unauthenticated transport
         ev_unauth = {

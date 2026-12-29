@@ -111,6 +111,16 @@ jobs:
           cat oracle.log
           exit 1
 
+      - name: Require independent signed-state acceptance
+        env:
+          AGENTV_REQUIRE_SIGNED_TESTER_ORACLE: '1'
+          AGENTV_SIGNED_TESTER_CHECKOUT: .ci/agentv-tester
+          AGENTV_SIGNED_TESTER_PYTHON: ${{ runner.temp }}/signed-tester/bin/python
+        run: |
+          python -m venv "${RUNNER_TEMP}/signed-tester"
+          "$AGENTV_SIGNED_TESTER_PYTHON" -m pip install -r .ci/agentv-tester/requirements-signed-oracle.txt
+          python -m pytest -o addopts= tests/acceptance/test_signed_tester_oracle.py tests/unit/core/test_http_source_proof.py --junitxml=reports/acceptance/signed-oracle.xml
+
       - name: Build Visual Console and install Chromium
         run: |
           npm ci --prefix ui/visual-console

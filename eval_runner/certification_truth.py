@@ -186,9 +186,9 @@ def state_claim_failures(
             except (ValueError, TypeError, KeyError, OSError):
                 failures.append(f"InvalidIndependentStateEvidence:{node_id}:{source}")
                 continue
+            if require_source_authorship and source_policy is None:
+                failures.append(f"IndependentSourceAuthorshipRequired:{node_id}:{name}")
             if not carriers:
-                if require_source_authorship:
-                    failures.append(f"IndependentSourceAuthorshipRequired:{node_id}:{name}")
                 failures.append(f"IndependentStateObservationMissing:{node_id}:{source}")
             for execution_id, rows in carriers.items():
                 matching = [row for row in rows if row.get("assertion") == assertion]
@@ -215,34 +215,6 @@ def state_claim_failures(
                                 raise ValueError("Missing trusted connector identity")
                             if source_policy is None and "source_proof" in identity:
                                 raise ValueError("Source proof was not bound to this execution")
-                            if require_source_authorship and source_policy is None:
-                                from eval_runner.state_authority import verify_source_attestation
-
-                                try:
-                                    verify_source_attestation(
-                                        identity.get("source_attestation"),
-                                        expected_source_id=expected_source,
-                                        expected_response_digest=str(
-                                            row.get(f"{phase}_snapshot_hash") or ""
-                                        ),
-                                        expected_authority_id=(
-                                            declaration.get("authority_id")
-                                            if isinstance(declaration, Mapping)
-                                            else None
-                                        ),
-                                        forbidden_identities={
-                                            str(connector_id),
-                                            "system_id",
-                                            "eval_kernel",
-                                        },
-                                    )
-                                except Exception:
-                                    logging.getLogger(__name__).debug(
-                                        "Source attestation verification failed", exc_info=True
-                                    )
-                                    msg = f"IndependentSourceAuthorshipRequired:{node_id}:{name}"
-                                    if msg not in failures:
-                                        failures.append(msg)
                             if not isinstance(receipt, Mapping):
                                 raise ValueError(
                                     "Missing authenticated connector retrieval receipt"

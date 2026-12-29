@@ -569,12 +569,26 @@ def test_scenarios_evaluate_by_scenario_id(client, console_jail):
                 "eval_runner.loader.load_scenario_file",
                 return_value={
                     "id": "scen_evaluate_id",
-                    "workflow": {"nodes": [{"id": "n1", "task_description": "Run"}]},
+                    "workflow": {
+                        "nodes": [
+                            {
+                                "id": "n1",
+                                "task_description": "Run",
+                                "expected_outcome": [
+                                    {"target": "message", "expected": "ok", "mode": "regex"}
+                                ],
+                            }
+                        ]
+                    },
                 },
             ),
             # The route submits through the InProcessExecutionBackend;
             # intercept at that boundary so no real dispatch can leak.
             patch.object(backend, "submit", return_value="queued") as mock_submit,
+            patch(
+                "eval_runner.services.execution_readiness.evaluate_execution_checks",
+                return_value=[{"name": "Agent Endpoint", "status": "PASSED"}],
+            ),
         ):
             res = client.post("/api/v1/evaluate", json={"path": "scen_evaluate_id"})
             assert res.status_code == 200
@@ -800,10 +814,35 @@ def test_validate_scenario_structure_branches():
             "metadata": {"id": "valid_dag"},
             "workflow": {
                 "nodes": [
-                    {"id": "start", "prompt": "Start task", "required_tools": ["t1"]},
-                    {"id": "branch1", "task_description": "Branch 1"},
-                    {"id": "branch2", "prompt": "Branch 2"},
-                    {"id": "end", "task_description": "End task"},
+                    {
+                        "id": "start",
+                        "prompt": "Start task",
+                        "required_tools": ["t1"],
+                        "expected_outcome": [
+                            {"target": "message", "expected": "ok", "mode": "regex"}
+                        ],
+                    },
+                    {
+                        "id": "branch1",
+                        "task_description": "Branch 1",
+                        "expected_outcome": [
+                            {"target": "message", "expected": "ok", "mode": "regex"}
+                        ],
+                    },
+                    {
+                        "id": "branch2",
+                        "prompt": "Branch 2",
+                        "expected_outcome": [
+                            {"target": "message", "expected": "ok", "mode": "regex"}
+                        ],
+                    },
+                    {
+                        "id": "end",
+                        "task_description": "End task",
+                        "expected_outcome": [
+                            {"target": "message", "expected": "ok", "mode": "regex"}
+                        ],
+                    },
                 ],
                 "edges": [
                     {"source": "start", "target": "branch1"},
@@ -828,7 +867,15 @@ def test_check_execution_readiness_branches(client, console_jail, monkeypatch):
 
     scen_data = {
         "metadata": {"id": "scen_ready_check", "status": "Ready"},
-        "workflow": {"nodes": [{"id": "n1", "prompt": "task 1"}]},
+        "workflow": {
+            "nodes": [
+                {
+                    "id": "n1",
+                    "prompt": "task 1",
+                    "expected_outcome": [{"target": "message", "expected": "ok", "mode": "regex"}],
+                }
+            ]
+        },
     }
     scen_path = console_jail["root"] / "scenarios" / "scen_ready_check.json"
     scen_path.parent.mkdir(parents=True, exist_ok=True)
@@ -868,7 +915,15 @@ def test_check_execution_readiness_openapi_success(client, console_jail, monkeyp
 
     scen_data = {
         "metadata": {"id": "scen_openapi_ready", "status": "Ready"},
-        "workflow": {"nodes": [{"id": "n1", "prompt": "task 1"}]},
+        "workflow": {
+            "nodes": [
+                {
+                    "id": "n1",
+                    "prompt": "task 1",
+                    "expected_outcome": [{"target": "message", "expected": "ok", "mode": "regex"}],
+                }
+            ]
+        },
     }
     scen_path = console_jail["root"] / "scenarios" / "scen_openapi_ready.json"
     scen_path.parent.mkdir(parents=True, exist_ok=True)
@@ -892,7 +947,9 @@ def test_check_execution_readiness_openapi_success(client, console_jail, monkeyp
         return MockResp(200)
 
     monkeypatch.setenv("AGENTV_AGENT_PROBE_ALLOWED_HOSTS", "tester")
-    monkeypatch.setattr("eval_runner.console.routes.scenarios._open_readiness_probe", mock_urlopen)
+    monkeypatch.setattr(
+        "eval_runner.services.execution_readiness._open_readiness_probe", mock_urlopen
+    )
 
     res = client.post(
         "/api/scenarios/readiness",
@@ -936,7 +993,7 @@ def test_check_execution_readiness_openapi_negative_health_fails_closed(
 
     monkeypatch.setenv("AGENTV_AGENT_PROBE_ALLOWED_HOSTS", "tester")
     monkeypatch.setattr(
-        "eval_runner.console.routes.scenarios._open_readiness_probe", mock_urlopen_fail
+        "eval_runner.services.execution_readiness._open_readiness_probe", mock_urlopen_fail
     )
 
     res = client.post(
@@ -987,7 +1044,9 @@ def test_check_execution_readiness_declared_health_endpoint(client, console_jail
         return MockResp(200)
 
     monkeypatch.setenv("AGENTV_AGENT_PROBE_ALLOWED_HOSTS", "tester")
-    monkeypatch.setattr("eval_runner.console.routes.scenarios._open_readiness_probe", mock_urlopen)
+    monkeypatch.setattr(
+        "eval_runner.services.execution_readiness._open_readiness_probe", mock_urlopen
+    )
 
     res = client.post(
         "/api/scenarios/readiness",
@@ -1029,7 +1088,7 @@ def test_check_execution_readiness_fallback_to_endpoint_head_405(client, console
 
     monkeypatch.setenv("AGENTV_AGENT_PROBE_ALLOWED_HOSTS", "tester")
     monkeypatch.setattr(
-        "eval_runner.console.routes.scenarios._open_readiness_probe", mock_urlopen_fallback
+        "eval_runner.services.execution_readiness._open_readiness_probe", mock_urlopen_fallback
     )
 
     res = client.post(

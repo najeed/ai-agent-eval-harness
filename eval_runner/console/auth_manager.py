@@ -440,6 +440,65 @@ def get_auth_provider() -> AuthManager:
     return StaticKeyProvider(config.SERVICE_API_KEY, backend=backend)
 
 
+def verified_principal_can(principal, permission, scope, *, provider=None) -> bool:
+    """Evaluate a permission against the same scope policy and provider on both transports."""
+    policy = get_active_scope_policy()
+    allows_permission = getattr(policy, "allows_permission", None)
+    decision = (
+        allows_permission(principal, permission, scope) if callable(allows_permission) else None
+    )
+    if decision is not None:
+        return decision is True
+    return (provider or get_auth_provider()).has_permission(principal, permission) is True
+
+
+def authenticate_cli_principal(permission):
+    """Authenticate an explicitly supplied existing bearer token or API key."""
+    import getpass
+    import sys
+    import warnings
+
+    if not sys.stdin.isatty():
+        raise PermissionError("An interactive credential is required for this CLI action")
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", getpass.GetPassWarning)
+            credential = getpass.getpass("Bearer token or API key: ")
+    except (EOFError, OSError, getpass.GetPassWarning) as exc:
+        raise PermissionError("An authenticated principal is required") from exc
+    provider = get_auth_provider()
+    principal = provider.authenticate(credential)
+    if not principal:
+        raise PermissionError("An authenticated principal is required")
+    policy = get_active_scope_policy()
+    scope = policy.resolve_scope(principal)
+    if scope is None or (policy.is_scope_mandatory() and not scope.tags):
+        raise PermissionError("An authorized execution scope is required")
+    if not verified_principal_can(principal, permission, scope, provider=provider):
+        raise PermissionError(f"Principal lacks permission '{permission}'")
+    return principal, scope
+
+
+def is_human_reviewer(principal) -> bool:
+    """Require a positive user identity signal from the authenticated provider."""
+    grant = principal.get("gty") or principal.get("grant_type")
+    kind = principal.get("principal_type") or principal.get("type")
+    if not isinstance(kind, str) or (grant is not None and not isinstance(grant, str)):
+        return False
+    if grant in {"client-credentials", "client_credentials"} or kind in {
+        "service",
+        "service-account",
+        "service_account",
+        "static-root",
+        "machine",
+        "api-key",
+    }:
+        return False
+    return kind in {"human", "user"} or (
+        principal.get("type") == "oidc-sso" and principal.get("email_verified") is True
+    )
+
+
 def extract_credentials_from_context(headers: dict, args: dict) -> tuple[str | None, str | None]:
     """
     Extracts Bearer token and/or API Key from headers and query parameters.
@@ -580,18 +639,11 @@ def require_permission(
                 """Delegate permission checking to active ScopePolicy, deferring to AuthProvider."""
                 from flask import g
 
-                policy = get_active_scope_policy()
                 scope = getattr(g, "runtime_scope", None)
-                for node in required_nodes:
-                    if hasattr(policy, "allows_permission"):
-                        decision = policy.allows_permission(principal, node, scope)
-                        if decision is not None:
-                            if bool(decision):
-                                return True
-                            continue
-                    if provider.has_permission(principal, node):
-                        return True
-                return False
+                return any(
+                    verified_principal_can(principal, node, scope, provider=provider)
+                    for node in required_nodes
+                )
 
             # NOTE: No implicit localhost trust, even in demo mode.
             # All API access — including local developer setups — requires a valid

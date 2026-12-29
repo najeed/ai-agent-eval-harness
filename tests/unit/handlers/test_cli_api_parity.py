@@ -3,12 +3,18 @@
 from __future__ import annotations
 
 import json
-from unittest.mock import patch
+import sys
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 import pytest
 
 from eval_runner import cli, config, loader
-from eval_runner.execution_service import resolve_execution_request
+from eval_runner.execution_service import (
+    HitlResolutionError,
+    resolve_and_resume_hitl,
+    resolve_execution_request,
+)
 from eval_runner.handlers import evaluation as eval_handlers, scenarios as scen_handlers
 from eval_runner.services.certification import (
     assess_certification_readiness,
@@ -19,6 +25,117 @@ from eval_runner.services.certification import (
 
 def parse_args(cmd_list):
     return cli.get_parser(is_help=True).parse_args(cmd_list)
+
+
+@pytest.mark.parametrize(
+    ("roles", "context", "status"),
+    [
+        (None, {"tenant_id": "tenant-a"}, 401),
+        ({"reviewer"}, {"tenant_id": "tenant-b"}, 404),
+        ({"reviewer"}, {"tenant_id": "tenant-a"}, 403),
+    ],
+)
+def test_hitl_shared_ingress_rejects_unverified_scope_or_roles(roles, context, status):
+    approvals = Mock()
+    approvals.get_request.return_value = SimpleNamespace(
+        run_id="run-a",
+        scope={"tenant_id": "tenant-a"},
+        status="PENDING",
+        required_role="project-approver",
+    )
+    backend = Mock()
+    with pytest.raises(HitlResolutionError) as caught:
+        resolve_and_resume_hitl(
+            run_id="run-a",
+            approval_token="approval-a",
+            decision="APPROVED",
+            verified_principal=(
+                {
+                    "id": "reviewer",
+                    "type": "human",
+                    "roles": sorted(roles),
+                    "permissions": ["hitl:resolve"],
+                }
+                if roles is not None
+                else None
+            ),
+            context=context,
+            approval_store=approvals,
+            run_store=Mock(),
+            backend=backend,
+            plugin_manager=Mock(),
+        )
+    assert caught.value.status_code == status
+    backend.resume.assert_not_called()
+    if roles is None:
+        approvals.get_request.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_cli_and_rest_reauthenticate_and_reject_consumed_approval(tmp_path, monkeypatch):
+    from agentv_runtime.interfaces import ApprovalRequest
+    from agentv_runtime.scope import ScopeToken
+    from eval_runner import runtime_services
+    from eval_runner.console import auth_manager
+    from eval_runner.console.app import create_app
+    from eval_runner.reference.approval_store import FileApprovalStore
+    from eval_runner.reference.auth import SimpleAPIKeyAuthBackend
+    from eval_runner.reference.local_run_store import LocalFileRunStore
+
+    scope = {"tenant_id": "tenant-one", "workspace_id": "workspace-one"}
+    runs = LocalFileRunStore(tmp_path / "runs")
+    approvals = FileApprovalStore(tmp_path / "approvals")
+    run_id, approval_token = "run-reviewed", "review-token"
+    runs.create_run(run_id, "scenario", context=scope)
+    payload_hash = "a" * 64
+    approvals.create_request(
+        ApprovalRequest(
+            approval_token,
+            run_id,
+            status="APPROVED",
+            required_role="wire-reviewer",
+            outbound_payload_hash=payload_hash,
+            scope=scope,
+        )
+    )
+    approvals.consume_request(
+        approval_token,
+        run_id=run_id,
+        payload_hash=payload_hash,
+        scope=ScopeToken.from_tags(scope),
+    )
+    provider = SimpleAPIKeyAuthBackend()
+    provider.register_key(
+        "person-test-token",
+        "reviewer",
+        roles=["wire-reviewer"],
+        permissions=["hitl:resolve"],
+        metadata={"type": "human", "context": scope},
+    )
+    provider.register_key(
+        "machine-test-token",
+        "robot",
+        roles=["wire-reviewer"],
+        permissions=["hitl:resolve"],
+        metadata={"type": "service", "context": scope},
+    )
+    app = create_app(run_store=runs)
+    monkeypatch.setattr(auth_manager, "_configured_authorization_backend", provider)
+    monkeypatch.setattr(runtime_services, "resolve_approval_store", lambda **kwargs: approvals)
+    monkeypatch.setattr(runtime_services, "resolve_run_store", lambda **kwargs: runs)
+    monkeypatch.setattr(sys, "stdin", SimpleNamespace(isatty=lambda: True))
+    args = parse_args(["hitl-resume", "--run-id", run_id, "--approval-token", approval_token])
+
+    for credential, expected_code in (("person-test-token", 409), ("machine-test-token", 403)):
+        with patch("getpass.getpass", return_value=credential):
+            assert await eval_handlers.handle_hitl_resume(args) == 1
+        with app.test_client() as client:
+            response = client.post(
+                f"/api/v1/runs/{run_id}/resume",
+                headers={"Authorization": f"Bearer {credential}"},
+                json={"approval_token": approval_token, "decision": "APPROVED"},
+            )
+        assert response.status_code == expected_code, response.get_json()
 
 
 def test_d7_preflight_and_launch_preserve_seed_zero():
@@ -160,13 +277,34 @@ async def test_d5_cli_run_attaches_canonical_execution_manifest(tmp_path, monkey
                     "name": "CLI Manifest Test",
                     "compliance_level": "Standard",
                 },
-                "workflow": {"nodes": [{"id": "t1", "task_description": "check"}], "edges": []},
+                "workflow": {
+                    "nodes": [
+                        {
+                            "id": "t1",
+                            "task_description": "check",
+                            "expected_outcome": [{"target": "message", "expected": "complete"}],
+                        }
+                    ],
+                    "edges": [],
+                },
                 "evaluation": {},
             }
         ),
         encoding="utf-8",
     )
-    args = parse_args(["run", "--scenario", str(scen_file), "--seed", "0"])
+    args = parse_args(
+        [
+            "run",
+            "--scenario",
+            str(scen_file),
+            "--seed",
+            "0",
+            "--protocol",
+            "local",
+            "--agent",
+            f'"{sys.executable}"',
+        ]
+    )
     with patch("eval_runner.runtime_services.resolve_execution_backend") as resolve_backend:
         backend = resolve_backend.return_value
         assert await eval_handlers.handle_run(args) == 0
@@ -325,7 +463,13 @@ async def test_cli_evaluate_separates_execution_evaluation_and_certification(tmp
                     "compliance_level": "Standard",
                 },
                 "workflow": {
-                    "nodes": [{"id": "n1", "task_description": "Run"}],
+                    "nodes": [
+                        {
+                            "id": "n1",
+                            "task_description": "Run",
+                            "expected_outcome": [{"target": "message", "expected": "complete"}],
+                        }
+                    ],
                     "edges": [],
                 },
                 "evaluation": {},
@@ -334,7 +478,19 @@ async def test_cli_evaluate_separates_execution_evaluation_and_certification(tmp
         encoding="utf-8",
     )
     out_file = tmp_path / "out.json"
-    args = parse_args(["evaluate", "--path", str(scen_file), "--output", str(out_file)])
+    args = parse_args(
+        [
+            "evaluate",
+            "--path",
+            str(scen_file),
+            "--output",
+            str(out_file),
+            "--protocol",
+            "local",
+            "--agent",
+            f'"{sys.executable}"',
+        ]
+    )
     with patch("eval_runner.runtime_services.resolve_execution_backend") as resolve_backend:
         resolve_backend.return_value.submit.return_value = EvaluationResult(
             run_id="cli-outcome",

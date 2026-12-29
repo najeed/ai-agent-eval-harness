@@ -241,7 +241,13 @@ async def test_scenarios_coverage_pure(mock_config):
         "industry": "generic",
         "metadata": {"id": "id1", "name": "n1", "compliance_level": "Standard"},
         "workflow": {
-            "nodes": [{"id": "n1", "task_description": "Evaluate the fixture"}],
+            "nodes": [
+                {
+                    "id": "n1",
+                    "task_description": "Evaluate the fixture",
+                    "expected_outcome": [{"target": "message", "expected": "ok", "mode": "regex"}],
+                }
+            ],
             "edges": [],
         },
         "evaluation": {"metrics": []},

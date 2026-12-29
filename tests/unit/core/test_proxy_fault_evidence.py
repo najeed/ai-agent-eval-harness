@@ -131,7 +131,7 @@ def test_required_mediation_capability_and_compile_proxy_fault_plan():
     assert compiled["required_faults"] == ["enum_drift", "retrieval_conflict"]
 
 
-def test_fault_receipt_failures_accepts_verified_proxy_observations():
+def test_hash_only_proxy_observations_cannot_prove_mutation_delivery():
     from eval_runner.mutations.mutation_evidence import fault_receipt_failures
 
     rec = build_proxy_fault_observation(
@@ -152,19 +152,19 @@ def test_fault_receipt_failures_accepts_verified_proxy_observations():
         },
         rec,
     ]
-    assert (
-        fault_receipt_failures(
-            events,
-            {("indirect_tool_injection", "n1")},
-            run_id="run-proxy-cert",
-        )
-        == []
-    )
     assert fault_receipt_failures(
         events,
-        {("indirect_tool_injection", "n1"), ("indirect_tool_injection", "n2")},
+        {("indirect_tool_injection", "n1")},
         run_id="run-proxy-cert",
-    ) == ["MutationDeliveryEvidenceMissing:indirect_tool_injection:n2"]
+    ) == ["MutationDeliveryEvidenceMissing:indirect_tool_injection:n1"]
+    assert fault_receipt_failures(
+        events,
+        [("indirect_tool_injection", "n1"), ("indirect_tool_injection", "n2")],
+        run_id="run-proxy-cert",
+    ) == [
+        "MutationDeliveryEvidenceMissing:indirect_tool_injection:n1",
+        "MutationDeliveryEvidenceMissing:indirect_tool_injection:n2",
+    ]
 
     tampered = copy.deepcopy(rec)
     tampered["evidence"]["fault"] = "other"

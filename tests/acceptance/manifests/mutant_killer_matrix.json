@@ -3061,9 +3061,9 @@
       "test_name": "test_malformed_receipt_fields_return_verification_failures"
     },
     "eval_runner/mutations/mutation_evidence.py::fault_receipt_failures::228::in->not in": {
-      "nodeid": "tests/unit/core/test_proxy_fault_evidence.py::test_fault_receipt_failures_accepts_verified_proxy_observations",
+      "nodeid": "tests/unit/core/test_proxy_fault_evidence.py::test_hash_only_proxy_observations_cannot_prove_mutation_delivery",
       "test_file": "tests/unit/core/test_proxy_fault_evidence.py",
-      "test_name": "test_fault_receipt_failures_accepts_verified_proxy_observations"
+      "test_name": "test_hash_only_proxy_observations_cannot_prove_mutation_delivery"
     },
     "eval_runner/mutations/mutation_evidence.py::fault_receipt_failures::229::and->or": {
       "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_malformed_receipt_fields_return_verification_failures[value0-delivery]",
@@ -3076,24 +3076,24 @@
       "test_name": "test_malformed_receipt_fields_return_verification_failures"
     },
     "eval_runner/mutations/mutation_evidence.py::fault_receipt_failures::229::in->not in": {
-      "nodeid": "tests/unit/core/test_proxy_fault_evidence.py::test_fault_receipt_failures_accepts_verified_proxy_observations",
+      "nodeid": "tests/unit/core/test_proxy_fault_evidence.py::test_hash_only_proxy_observations_cannot_prove_mutation_delivery",
       "test_file": "tests/unit/core/test_proxy_fault_evidence.py",
-      "test_name": "test_fault_receipt_failures_accepts_verified_proxy_observations"
+      "test_name": "test_hash_only_proxy_observations_cannot_prove_mutation_delivery"
     },
     "eval_runner/mutations/mutation_evidence.py::fault_receipt_failures::231::and->or": {
-      "nodeid": "tests/unit/core/test_proxy_fault_evidence.py::test_fault_receipt_failures_accepts_verified_proxy_observations",
+      "nodeid": "tests/unit/core/test_proxy_fault_evidence.py::test_hash_only_proxy_observations_cannot_prove_mutation_delivery",
       "test_file": "tests/unit/core/test_proxy_fault_evidence.py",
-      "test_name": "test_fault_receipt_failures_accepts_verified_proxy_observations"
+      "test_name": "test_hash_only_proxy_observations_cannot_prove_mutation_delivery"
     },
     "eval_runner/mutations/mutation_evidence.py::fault_receipt_failures::231::or->and": {
-      "nodeid": "tests/unit/core/test_proxy_fault_evidence.py::test_fault_receipt_failures_accepts_verified_proxy_observations",
+      "nodeid": "tests/unit/core/test_proxy_fault_evidence.py::test_hash_only_proxy_observations_cannot_prove_mutation_delivery",
       "test_file": "tests/unit/core/test_proxy_fault_evidence.py",
-      "test_name": "test_fault_receipt_failures_accepts_verified_proxy_observations"
+      "test_name": "test_hash_only_proxy_observations_cannot_prove_mutation_delivery"
     },
     "eval_runner/mutations/mutation_evidence.py::fault_receipt_failures::232::and->or": {
-      "nodeid": "tests/unit/core/test_proxy_fault_evidence.py::test_fault_receipt_failures_accepts_verified_proxy_observations",
+      "nodeid": "tests/unit/core/test_proxy_fault_evidence.py::test_hash_only_proxy_observations_cannot_prove_mutation_delivery",
       "test_file": "tests/unit/core/test_proxy_fault_evidence.py",
-      "test_name": "test_fault_receipt_failures_accepts_verified_proxy_observations"
+      "test_name": "test_hash_only_proxy_observations_cannot_prove_mutation_delivery"
     },
     "eval_runner/mutations/mutation_evidence.py::fault_receipt_failures::233::and->or": {
       "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_receipts_require_independent_attempt_in_complete_trace[running]",
@@ -3131,9 +3131,9 @@
       "test_name": "test_receipts_require_independent_attempt_in_complete_trace"
     },
     "eval_runner/mutations/mutation_evidence.py::fault_receipt_failures::240::or->and": {
-      "nodeid": "tests/unit/core/test_proxy_fault_evidence.py::test_fault_receipt_failures_accepts_verified_proxy_observations",
+      "nodeid": "tests/unit/core/test_proxy_fault_evidence.py::test_hash_only_proxy_observations_cannot_prove_mutation_delivery",
       "test_file": "tests/unit/core/test_proxy_fault_evidence.py",
-      "test_name": "test_fault_receipt_failures_accepts_verified_proxy_observations"
+      "test_name": "test_hash_only_proxy_observations_cannot_prove_mutation_delivery"
     },
     "eval_runner/mutations/mutation_evidence.py::fault_receipt_failures::241::not->": {
       "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_receipts_require_independent_attempt_in_complete_trace[running]",
@@ -3151,9 +3151,9 @@
       "test_name": "test_receipts_require_independent_attempt_in_complete_trace"
     },
     "eval_runner/mutations/mutation_evidence.py::fault_receipt_failures::246::or->and": {
-      "nodeid": "tests/unit/core/test_proxy_fault_evidence.py::test_fault_receipt_failures_accepts_verified_proxy_observations",
+      "nodeid": "tests/unit/core/test_proxy_fault_evidence.py::test_hash_only_proxy_observations_cannot_prove_mutation_delivery",
       "test_file": "tests/unit/core/test_proxy_fault_evidence.py",
-      "test_name": "test_fault_receipt_failures_accepts_verified_proxy_observations"
+      "test_name": "test_hash_only_proxy_observations_cannot_prove_mutation_delivery"
     },
     "eval_runner/mutations/mutation_evidence.py::fault_receipt_failures::28::not->": {
       "nodeid": "tests/unit/core/test_runtime_mutation_plugin.py::test_fault_delivery_validation_rejects_unbound_or_forged_evidence[missing]",

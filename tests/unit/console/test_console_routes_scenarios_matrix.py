@@ -19,10 +19,10 @@ from flask import Flask
 from eval_runner import config
 from eval_runner.console.auth_manager import Permission
 from eval_runner.console.routes.scenarios import (
-    _assert_safe_probe_destination,
     scenario_bp,
     validate_scenario_structure,
 )
+from eval_runner.services.execution_readiness import _assert_safe_probe_destination
 
 
 def _valid_mutation_variant():
@@ -402,7 +402,18 @@ def test_scenario_validation_endpoints(client, tmp_path):
                     "name": "Disk Scenario",
                     "compliance_level": "Standard",
                 },
-                "workflow": {"nodes": [{"id": "n1", "task_description": "d"}], "edges": []},
+                "workflow": {
+                    "nodes": [
+                        {
+                            "id": "n1",
+                            "task_description": "d",
+                            "expected_outcome": [
+                                {"target": "message", "expected": "ok", "mode": "regex"}
+                            ],
+                        }
+                    ],
+                    "edges": [],
+                },
                 "evaluation": {},
             }
         ),
@@ -456,8 +467,8 @@ def test_execution_readiness_comprehensive(client, tmp_path):
 
     # 4. HTTP protocol probe reachability
     with (
-        patch("eval_runner.console.routes.scenarios._assert_safe_probe_destination"),
-        patch("eval_runner.console.routes.scenarios._open_readiness_probe") as mock_open,
+        patch("eval_runner.services.execution_readiness._assert_safe_probe_destination"),
+        patch("eval_runner.services.execution_readiness._open_readiness_probe") as mock_open,
     ):
         mock_resp = MagicMock()
         mock_resp.status = 200
@@ -468,7 +479,17 @@ def test_execution_readiness_comprehensive(client, tmp_path):
             json={
                 "scenario_data": {
                     "metadata": {"id": "ok_sc"},
-                    "workflow": {"nodes": [{"id": "n1", "task_description": "task"}]},
+                    "workflow": {
+                        "nodes": [
+                            {
+                                "id": "n1",
+                                "task_description": "task",
+                                "expected_outcome": [
+                                    {"target": "message", "expected": "ok", "mode": "regex"}
+                                ],
+                            }
+                        ]
+                    },
                 },
                 "agent_config": {"protocol": "http_rest", "endpoint": "http://localhost:8000"},
             },
@@ -657,12 +678,18 @@ def test_evaluate_scenario_fingerprint_enforcement(client, tmp_path):
         assert "PreflightRequired" in res_req.get_json()["error"]
 
     # 3. Successful evaluate launch with mocked backend submit
-    with patch(
-        "eval_runner.reference.inprocess_backend.InProcessExecutionBackend.get_instance"
-    ) as mock_inst:
+    with (
+        patch(
+            "eval_runner.reference.inprocess_backend.InProcessExecutionBackend.get_instance"
+        ) as mock_inst,
+        patch(
+            "eval_runner.services.execution_readiness.evaluate_execution_checks",
+            return_value=[{"name": "Agent Endpoint", "status": "PASSED"}],
+        ),
+    ):
         mock_backend = MagicMock()
         mock_inst.return_value = mock_backend
-        res_ok = client.post("/v1/evaluate", json={"path": str(sc_file), "force_launch": True})
+        res_ok = client.post("/v1/evaluate", json={"path": str(sc_file)})
         assert res_ok.status_code == 200
         assert res_ok.get_json()["status"] == "started"
 
@@ -691,7 +718,10 @@ def test_evaluate_scenario_fingerprint_enforcement(client, tmp_path):
             json={"path": str(sc_file), "force_launch": True},
         )
         assert res_force_forbidden.status_code == 403
-        assert "force_launch is prohibited in production" in res_force_forbidden.get_json()["error"]
+        assert (
+            "Bypassing operational readiness requires authorization"
+            in (res_force_forbidden.get_json()["error"])
+        )
 
 
 def test_taxonomy_mutate_and_spec_endpoints(client, tmp_path):
@@ -863,7 +893,7 @@ def test_scenario_json_schema_draft07_lifecycle_validation_and_rejection(client,
 
     res_val_good = client.post(
         "/scenarios/validate",
-        json={"scenario": valid_aes_scenario, "enforce_schema": True},
+        json={"scenario": valid_aes_scenario, "enforce_schema": True, "profile": "aes_schema"},
     )
     assert res_val_good.status_code == 200
     assert res_val_good.get_json()["valid"] is True
@@ -897,6 +927,16 @@ def test_scenario_json_schema_draft07_lifecycle_validation_and_rejection(client,
     clean_sc_payload["metadata"] = dict(valid_aes_scenario["metadata"])
     clean_sc_payload["metadata"]["id"] = "sc_clean_root"
     clean_sc_payload["metadata"]["status"] = "Draft"
+    clean_sc_payload["workflow"] = {
+        "nodes": [
+            {
+                "id": "n1",
+                "task_description": "Run",
+                "expected_outcome": [{"target": "message", "expected": "ok", "mode": "regex"}],
+            }
+        ],
+        "edges": [],
+    }
     clean_sc_file.write_text(json.dumps(clean_sc_payload), encoding="utf-8")
 
     res_trans_pass = client.post(
@@ -1019,7 +1059,6 @@ def test_execution_scope_for_request_and_redirect_handler():
 
 
 def test_assert_safe_probe_destination_extended():
-    from eval_runner.console.routes.scenarios import _assert_safe_probe_destination
 
     with pytest.raises(ValueError, match="requires an absolute HTTP"):
         _assert_safe_probe_destination("ftp://localhost:8000")
@@ -1070,8 +1109,16 @@ def test_validate_scenario_structure_edges_and_priority_matrix():
         "metadata": {"id": "sc_p_str"},
         "workflow": {
             "nodes": [
-                {"id": "n1", "task_description": "t1"},
-                {"id": "n2", "task_description": "t2"},
+                {
+                    "id": "n1",
+                    "task_description": "t1",
+                    "expected_outcome": [{"target": "message", "expected": "ok", "mode": "regex"}],
+                },
+                {
+                    "id": "n2",
+                    "task_description": "t2",
+                    "expected_outcome": [{"target": "message", "expected": "ok", "mode": "regex"}],
+                },
             ],
             "edges": [{"source": "n1", "target": "n2", "priority": "2.5"}],
         },
@@ -1099,9 +1146,21 @@ def test_validate_scenario_structure_edges_and_priority_matrix():
         "metadata": {"id": "sc_dag_chain"},
         "workflow": {
             "nodes": [
-                {"id": "n1", "task_description": "t1"},
-                {"id": "n2", "task_description": "t2"},
-                {"id": "n3", "task_description": "t3"},
+                {
+                    "id": "n1",
+                    "task_description": "t1",
+                    "expected_outcome": [{"target": "message", "expected": "ok", "mode": "regex"}],
+                },
+                {
+                    "id": "n2",
+                    "task_description": "t2",
+                    "expected_outcome": [{"target": "message", "expected": "ok", "mode": "regex"}],
+                },
+                {
+                    "id": "n3",
+                    "task_description": "t3",
+                    "expected_outcome": [{"target": "message", "expected": "ok", "mode": "regex"}],
+                },
             ],
             "edges": [
                 {"source": "n1", "target": "n2"},
@@ -1230,7 +1289,16 @@ def test_execution_readiness_extended_matrix(client, tmp_path):
     sc_data = {
         "aes_version": 1.4,
         "metadata": {"id": "ready_sc", "name": "Ready Scenario", "compliance_level": "Standard"},
-        "workflow": {"nodes": [{"id": "n1", "task_description": "Task 1"}], "edges": []},
+        "workflow": {
+            "nodes": [
+                {
+                    "id": "n1",
+                    "task_description": "Task 1",
+                    "expected_outcome": [{"target": "message", "expected": "ok", "mode": "regex"}],
+                }
+            ],
+            "edges": [],
+        },
         "evaluation": {},
     }
 
@@ -1306,7 +1374,7 @@ def test_execution_readiness_extended_matrix(client, tmp_path):
     assert res_stdio_ep.status_code == 200
 
     # Non-HTTP scheme probe target
-    with patch("eval_runner.console.routes.scenarios._assert_safe_probe_destination"):
+    with patch("eval_runner.services.execution_readiness._assert_safe_probe_destination"):
         res_non_http = client.post(
             "/scenarios/readiness",
             json={
@@ -1319,11 +1387,11 @@ def test_execution_readiness_extended_matrix(client, tmp_path):
         assert chk["status"] == "FAILED"
 
     # HTTP Probe status tiers: Redirect, Warning, and Unhealthy
-    with patch("eval_runner.console.routes.scenarios._assert_safe_probe_destination"):
+    with patch("eval_runner.services.execution_readiness._assert_safe_probe_destination"):
         # Redirect -> PASSED (REACHABLE)
         mock_resp_301 = MagicMock()
         mock_resp_301.status = 301
-        with patch("eval_runner.console.routes.scenarios._open_readiness_probe") as mock_probe:
+        with patch("eval_runner.services.execution_readiness._open_readiness_probe") as mock_probe:
             mock_probe.return_value.__enter__.return_value = mock_resp_301
             res_301 = client.post(
                 "/scenarios/readiness",
@@ -1357,7 +1425,7 @@ def test_execution_readiness_extended_matrix(client, tmp_path):
                 return False
 
         with patch(
-            "eval_runner.console.routes.scenarios._open_readiness_probe",
+            "eval_runner.services.execution_readiness._open_readiness_probe",
             return_value=WarningProbe(),
         ):
             res_warn = client.post(
@@ -1376,7 +1444,7 @@ def test_execution_readiness_extended_matrix(client, tmp_path):
         # Unhealthy -> FAILED (CONFIGURED)
         mock_resp_503 = MagicMock()
         mock_resp_503.status = 503
-        with patch("eval_runner.console.routes.scenarios._open_readiness_probe") as mock_probe:
+        with patch("eval_runner.services.execution_readiness._open_readiness_probe") as mock_probe:
             mock_probe.return_value.__enter__.return_value = mock_resp_503
             res_503 = client.post(
                 "/scenarios/readiness",
@@ -1391,7 +1459,7 @@ def test_execution_readiness_extended_matrix(client, tmp_path):
 
         # Authentication Required
         with patch(
-            "eval_runner.console.routes.scenarios._open_readiness_probe",
+            "eval_runner.services.execution_readiness._open_readiness_probe",
             side_effect=urllib.error.HTTPError(
                 "http://localhost:8000/health", 401, "Auth Required", {}, None
             ),
@@ -1412,7 +1480,7 @@ def test_execution_readiness_extended_matrix(client, tmp_path):
         mock_ep_resp_200 = MagicMock()
         mock_ep_resp_200.status = 200
         with patch(
-            "eval_runner.console.routes.scenarios._open_readiness_probe",
+            "eval_runner.services.execution_readiness._open_readiness_probe",
             side_effect=[
                 urllib.error.HTTPError("http://localhost:8000/health", 404, "Not Found", {}, None),
                 MagicMock(__enter__=MagicMock(return_value=mock_ep_resp_200)),
@@ -1435,7 +1503,7 @@ def test_execution_readiness_extended_matrix(client, tmp_path):
         mock_ep_resp_500 = MagicMock()
         mock_ep_resp_500.status = 500
         with patch(
-            "eval_runner.console.routes.scenarios._open_readiness_probe",
+            "eval_runner.services.execution_readiness._open_readiness_probe",
             side_effect=[
                 urllib.error.HTTPError("http://localhost:8000/health", 404, "Not Found", {}, None),
                 MagicMock(__enter__=MagicMock(return_value=mock_ep_resp_500)),
@@ -1456,7 +1524,7 @@ def test_execution_readiness_extended_matrix(client, tmp_path):
 
         # 404 on health handler -> fallback endpoint raises HTTPError 401
         with patch(
-            "eval_runner.console.routes.scenarios._open_readiness_probe",
+            "eval_runner.services.execution_readiness._open_readiness_probe",
             side_effect=[
                 urllib.error.HTTPError("http://localhost:8000/health", 404, "Not Found", {}, None),
                 urllib.error.HTTPError("http://localhost:8000", 401, "Auth Required", {}, None),
@@ -1478,7 +1546,7 @@ def test_execution_readiness_extended_matrix(client, tmp_path):
 
         # 404 on health handler -> fallback endpoint raises HTTPError 500
         with patch(
-            "eval_runner.console.routes.scenarios._open_readiness_probe",
+            "eval_runner.services.execution_readiness._open_readiness_probe",
             side_effect=[
                 urllib.error.HTTPError("http://localhost:8000/health", 404, "Not Found", {}, None),
                 urllib.error.HTTPError("http://localhost:8000", 500, "Server Error", {}, None),
@@ -1499,7 +1567,7 @@ def test_execution_readiness_extended_matrix(client, tmp_path):
 
         # 404 on health handler -> fallback endpoint raises URLError
         with patch(
-            "eval_runner.console.routes.scenarios._open_readiness_probe",
+            "eval_runner.services.execution_readiness._open_readiness_probe",
             side_effect=[
                 urllib.error.HTTPError("http://localhost:8000/health", 404, "Not Found", {}, None),
                 urllib.error.URLError("Connection reset"),
@@ -1520,7 +1588,7 @@ def test_execution_readiness_extended_matrix(client, tmp_path):
 
         # 404 with declared_health URL set
         with patch(
-            "eval_runner.console.routes.scenarios._open_readiness_probe",
+            "eval_runner.services.execution_readiness._open_readiness_probe",
             side_effect=urllib.error.HTTPError(
                 "http://localhost:8000/declared_h", 404, "Not Found", {}, None
             ),
@@ -1547,8 +1615,14 @@ def test_execution_readiness_extended_matrix(client, tmp_path):
         def health_check(self):
             raise RuntimeError("Sim crashed")
 
-    with patch("eval_runner.simulators.get_simulator_registry", return_value={"sim1": BrokenSim()}):
-        res_sim_fail = client.post("/scenarios/readiness", json={"scenario_data": sc_data})
+    with (
+        patch("eval_runner.simulators.get_simulator_registry", return_value={"sim1": BrokenSim()}),
+        patch.object(config, "GLOBAL_ENABLED_SHIMS", ["sim1"]),
+    ):
+        res_sim_fail = client.post(
+            "/scenarios/readiness",
+            json={"scenario_data": {**sc_data, "enabled_shims": ["sim1"]}},
+        )
         assert res_sim_fail.status_code == 200
         chk_sim_f = next(
             c for c in res_sim_fail.get_json()["checks"] if c["name"] == "Simulator Environment"
@@ -1753,7 +1827,15 @@ def test_scenario_transition_and_evaluate_extended(client, tmp_path):
     # 2. Transition: write file raises OSError -> 500
     clean_data = {
         "metadata": {"id": "sc_trans_err", "status": "Draft"},
-        "workflow": {"nodes": [{"id": "n1", "task_description": "t"}]},
+        "workflow": {
+            "nodes": [
+                {
+                    "id": "n1",
+                    "task_description": "t",
+                    "expected_outcome": [{"target": "message", "expected": "ok", "mode": "regex"}],
+                }
+            ]
+        },
     }
     sc_file.write_text(json.dumps(clean_data), encoding="utf-8")
     orig_open = open
@@ -1800,7 +1882,9 @@ def test_scenario_transition_and_evaluate_extended(client, tmp_path):
                         {
                             "id": "n1",
                             "task_description": "task",
-                            "expected_outcome": [],
+                            "expected_outcome": [
+                                {"target": "message", "expected": "ok", "mode": "regex"}
+                            ],
                             "required_tools": [],
                         }
                     ],
@@ -1900,7 +1984,6 @@ def test_mutate_scenario_extended_matrix(client):
 
 def test_scenarios_final_missing_branches(client, tmp_path):
     from eval_runner.console.routes.scenarios import (
-        _assert_safe_probe_destination,
         validate_scenario_structure,
     )
     from eval_runner.signing_readiness import SigningReadinessResult
@@ -1918,8 +2001,16 @@ def test_scenarios_final_missing_branches(client, tmp_path):
         "metadata": {"id": "sc_edge_test"},
         "workflow": {
             "nodes": [
-                {"id": "n1", "task_description": "task 1"},
-                {"id": "n2", "task_description": "task 2"},
+                {
+                    "id": "n1",
+                    "task_description": "task 1",
+                    "expected_outcome": [{"target": "message", "expected": "ok", "mode": "regex"}],
+                },
+                {
+                    "id": "n2",
+                    "task_description": "task 2",
+                    "expected_outcome": [{"target": "message", "expected": "ok", "mode": "regex"}],
+                },
             ],
             "edges": [
                 {
@@ -1972,8 +2063,23 @@ def test_scenarios_final_missing_branches(client, tmp_path):
             return_value={
                 "id": "sc_fp_match",
                 "metadata": {"id": "sc_fp_match"},
-                "workflow": {"nodes": [{"id": "n1", "task_description": "Run"}], "edges": []},
+                "workflow": {
+                    "nodes": [
+                        {
+                            "id": "n1",
+                            "task_description": "Run",
+                            "expected_outcome": [
+                                {"target": "message", "expected": "ok", "mode": "regex"}
+                            ],
+                        }
+                    ],
+                    "edges": [],
+                },
             },
+        ),
+        patch(
+            "eval_runner.services.execution_readiness.evaluate_execution_checks",
+            return_value=[{"name": "Agent Endpoint", "status": "PASSED"}],
         ),
         patch(
             "eval_runner.console.routes.scenarios.compute_preflight_fingerprint",

@@ -1,21 +1,14 @@
 import asyncio
 import copy
-import ipaddress
 import json
 import logging
 import os
 import re
-import shlex
-import shutil
-import socket
-import urllib.error
-import urllib.parse
-import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from flask import Blueprint, current_app, g, jsonify, request, session
+from flask import Blueprint, current_app, g, jsonify, request
 from werkzeug.exceptions import HTTPException
 
 import eval_runner
@@ -29,12 +22,18 @@ from eval_runner.console.scenario_store import (
 )
 from eval_runner.execution_service import (
     ExecutionPreflightError,
-    authorize_and_validate_preflight,
     resolve_execution_configs,
     resolve_execution_request,
 )
 from eval_runner.loader import VALID_VALIDATION_PROFILES, validate_scenario_structure
 from eval_runner.mutations.mutation_registry import capability as mutation_capability
+from eval_runner.services.execution_readiness import (  # noqa: F401
+    UnsafeProbeDestination,
+    _assert_safe_probe_destination,
+    _NoRedirect,
+    _open_readiness_probe,
+    evaluate_execution_checks,
+)
 
 from ..auth_manager import Permission, active_runtime_context, require_permission
 from ..providers import get_run_store
@@ -68,67 +67,6 @@ def _execution_scope_for_request(data: dict[str, Any]) -> dict[str, str] | None:
             "active_environment": str(data.get("active_environment", "test")),
         }
     return None
-
-
-_PRIVATE_NETWORKS = (
-    ipaddress.ip_network("0.0.0.0/8"),
-    ipaddress.ip_network("10.0.0.0/8"),
-    ipaddress.ip_network("127.0.0.0/8"),
-    ipaddress.ip_network("169.254.0.0/16"),
-    ipaddress.ip_network("172.16.0.0/12"),
-    ipaddress.ip_network("192.168.0.0/16"),
-    ipaddress.ip_network("::1/128"),
-    ipaddress.ip_network("fc00::/7"),
-    ipaddress.ip_network("fe80::/10"),
-)
-
-
-class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    """Treat redirects as failed readiness probes rather than following them."""
-
-    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: N802
-        return None
-
-
-def _assert_safe_probe_destination(url: str) -> None:
-    """Block SSRF probe targets unless the host is explicitly allowlisted."""
-    parsed = urllib.parse.urlparse(url)
-    if parsed.scheme.lower() not in {"http", "https"} or not parsed.hostname:
-        raise ValueError("readiness probe requires an absolute HTTP(S) URL with a hostname")
-    if parsed.username or parsed.password:
-        raise ValueError("readiness probe URLs must not include credentials")
-    host = parsed.hostname.lower()
-    allowed_hosts = {
-        candidate.strip().lower()
-        for candidate in os.getenv("AGENTV_AGENT_PROBE_ALLOWED_HOSTS", "").split(",")
-        if candidate.strip()
-    }
-    if host in allowed_hosts:
-        return
-    try:
-        addresses = socket.getaddrinfo(
-            host,
-            parsed.port or (443 if parsed.scheme.lower() == "https" else 80),
-            type=socket.SOCK_STREAM,
-        )
-    except OSError as exc:
-        raise ValueError(f"readiness probe DNS resolution failed for '{host}': {exc}") from exc
-    for address in {result[4][0] for result in addresses}:
-        ip = ipaddress.ip_address(address)
-        if (
-            ip.is_unspecified
-            or ip.is_multicast
-            or any(ip in network for network in _PRIVATE_NETWORKS)
-        ):
-            raise ValueError(
-                f"readiness probe target '{host}' resolves to blocked address '{address}'; "
-                "set AGENTV_AGENT_PROBE_ALLOWED_HOSTS for an approved private target"
-            )
-
-
-def _open_readiness_probe(request_obj: urllib.request.Request, timeout: float):
-    """Open a validated probe without allowing cross-destination redirects."""
-    return urllib.request.build_opener(_NoRedirect).open(request_obj, timeout=timeout)
 
 
 # Server-authoritative lifecycle state machine adjacency matrix.
@@ -403,10 +341,6 @@ def check_execution_readiness():
     Validates true Execution Readiness across scenario, agent endpoint,
     tools, policies, environment, credentials, simulator dependencies, and signing configuration.
     """
-    import time as _time
-
-    from eval_runner.simulators import get_simulator_registry
-
     data = request.json or {}
     if not isinstance(data, dict):
         return jsonify({"error": "Request body must be a JSON object"}), 400
@@ -431,6 +365,7 @@ def check_execution_readiness():
         except (OSError, ValueError, ValidationError):
             logger.debug("Scenario preflight loading failed", exc_info=True)
 
+    valid = False
     if not scen_data:
         checks.append(
             {
@@ -461,331 +396,9 @@ def check_execution_readiness():
                 }
             )
 
-    agent_config, runtime_config = resolve_execution_configs(data, scen_data)
-
-    # 2. Agent Endpoint Probe
-    endpoint = agent_config.get("endpoint") or agent_config.get("url") or ""
-    proto = str(agent_config.get("protocol", "http_rest")).lower()
-    proto_base = proto.split(":")[0]
-
-    agent_check = {"name": "Agent Endpoint", "protocol": proto, "endpoint": endpoint}
-
-    _network_protocols = {
-        "http",
-        "http_rest",
-        "openapi",
-        "custom",
-        "openai_assistants",
-        "crewai",
-        "langgraph",
-        "langchain",
-        "autogen",
-        "ag2",
-        "ollama",
-        "sse",
-        "socket",
-    }
-    _http_probed_protocols = _network_protocols
-
-    if not endpoint:
-        if proto_base in ("stdio", "in_process", "local"):
-            agent_check.update(
-                {
-                    "status": "WARNING",
-                    "tier": "CONFIGURED",
-                    "message": (
-                        f"Agent protocol '{proto}' uses local execution "
-                        "and is unverified by a preflight probe."
-                    ),
-                }
-            )
-        else:
-            agent_check.update(
-                {
-                    "status": "FAILED",
-                    "tier": "CONFIGURED",
-                    "message": "No endpoint configured for network agent. Execution blocked.",
-                }
-            )
-    elif proto_base in ("stdio", "in_process", "local"):
-        if proto_base == "in_process":
-            agent_check.update(
-                {
-                    "status": "WARNING",
-                    "tier": "CONFIGURED",
-                    "message": (
-                        f"Agent protocol '{proto}' uses in-process execution "
-                        "and is unverified by a preflight probe."
-                    ),
-                }
-            )
-        else:
-            raw_ep = str(endpoint).strip()
-            parts = shlex.split(raw_ep, posix=os.name != "nt") if raw_ep else []
-            exe = parts[0] if parts else ""
-            if exe and (shutil.which(exe) or Path(exe).exists()):
-                agent_check.update(
-                    {
-                        "status": "PASSED",
-                        "tier": "EXECUTABLE",
-                        "message": f"Local/stdio executable '{exe}' resolved on host.",
-                    }
-                )
-            else:
-                agent_check.update(
-                    {
-                        "status": "FAILED",
-                        "tier": "CONFIGURED",
-                        "message": f"Configured local/stdio executable '{exe}' not found.",
-                    }
-                )
-    elif proto_base in (
-        "gemini",
-        "google",
-        "openai",
-        "anthropic",
-        "claude",
-        "azure_openai",
-        "mistral",
-        "bedrock",
-        "groq",
-        "grok",
-    ):
-        key_env_vars = {
-            "gemini": ["GOOGLE_API_KEY", "GEMINI_API_KEY"],
-            "google": ["GOOGLE_API_KEY", "GEMINI_API_KEY"],
-            "openai": ["OPENAI_API_KEY"],
-            "anthropic": ["ANTHROPIC_API_KEY"],
-            "claude": ["ANTHROPIC_API_KEY"],
-            "azure_openai": ["AZURE_OPENAI_API_KEY"],
-            "mistral": ["MISTRAL_API_KEY"],
-            "bedrock": ["AWS_ACCESS_KEY_ID"],
-            "groq": ["GROQ_API_KEY"],
-            "grok": ["GROQ_API_KEY", "XAI_API_KEY"],
-        }
-        needed_vars = key_env_vars.get(proto_base, [])
-        has_key = any(os.getenv(v) for v in needed_vars) if needed_vars else True
-        if has_key:
-            agent_check.update(
-                {
-                    "status": "PASSED",
-                    "tier": "CONFIGURED",
-                    "message": (
-                        f"Agent provider '{proto}' credentials are configured; "
-                        "authentication has not been verified by a provider probe."
-                    ),
-                }
-            )
-        else:
-            agent_check.update(
-                {
-                    "status": "FAILED",
-                    "tier": "CONFIGURED",
-                    "message": (
-                        f"Provider '{proto}' missing required environment variable "
-                        f"({'/'.join(needed_vars)})."
-                    ),
-                }
-            )
-    elif proto_base in _network_protocols:
-        # Attempt real HTTP HEAD probe with strict status code tiering
-        t0 = _time.monotonic()
-        probe_status = "FAILED"
-        probe_tier = "CONFIGURED"
-        probe_msg = ""
-        try:
-            parsed_ep = urllib.parse.urlparse(str(endpoint))
-            endpoint_scheme = parsed_ep.scheme.lower()
-            if endpoint_scheme not in ("http", "https"):
-                raise urllib.error.URLError(
-                    f"Refused non-HTTP scheme '{endpoint_scheme or '(none)'}' "
-                    "for connectivity probe"
-                )
-            # Resolve health probe URL: explicit configuration takes precedence over origin /health
-            declared_health = agent_config.get("health_url")
-            if not declared_health and agent_config.get("health_endpoint"):
-                declared_health = urllib.parse.urljoin(endpoint, agent_config["health_endpoint"])
-
-            health_url = declared_health or f"{parsed_ep.scheme}://{parsed_ep.netloc}/health"
-            _assert_safe_probe_destination(str(endpoint))
-            _assert_safe_probe_destination(str(health_url))
-            req = urllib.request.Request(health_url, method="HEAD")
-            req.add_header("User-Agent", "AgentV-Preflight/2.0")
-            with _open_readiness_probe(req, timeout=3) as resp:
-                if 200 <= resp.status < 300:
-                    probe_status = "PASSED"
-                    probe_tier = "HEALTHY"
-                    probe_msg = f"HTTP {resp.status} (Healthy)"
-                elif 300 <= resp.status < 400:
-                    probe_status = "PASSED"
-                    probe_tier = "REACHABLE"
-                    probe_msg = f"HTTP {resp.status} (Redirect)"
-                else:
-                    probe_status = "FAILED"
-                    probe_tier = "CONFIGURED"
-                    probe_msg = f"HTTP {resp.status} (Unhealthy Response)"
-        except urllib.error.HTTPError as he:
-            if he.code in (401, 403):
-                probe_status = "FAILED"
-                probe_tier = "REACHABLE"
-                probe_msg = f"HTTP {he.code} (Authentication Required)"
-            elif he.code in (404, 405):
-                # Origin /health does not exist; probe the declared endpoint directly if distinct
-                if not declared_health and health_url != endpoint:
-                    try:
-                        ep_req = urllib.request.Request(endpoint, method="HEAD")
-                        ep_req.add_header("User-Agent", "AgentV-Preflight/2.0")
-                        with _open_readiness_probe(ep_req, timeout=3) as ep_resp:
-                            if 200 <= ep_resp.status < 400:
-                                probe_status = "PASSED"
-                                probe_tier = "REACHABLE"
-                                probe_msg = (
-                                    f"HTTP {ep_resp.status} (Endpoint Reachable, No Health Handler)"
-                                )
-                            else:
-                                probe_status = "FAILED"
-                                probe_tier = "CONFIGURED"
-                                probe_msg = f"HTTP {ep_resp.status} (Unhealthy Response)"
-                    except urllib.error.HTTPError as ep_he:
-                        if ep_he.code in (401, 403):
-                            probe_status = "FAILED"
-                            probe_tier = "REACHABLE"
-                            probe_msg = f"HTTP {ep_he.code} (Authentication Required)"
-                        elif ep_he.code == 405:
-                            # 405 Method Not Allowed on HEAD confirms endpoint is
-                            # reachable and responsive (POST only)
-                            probe_status = "PASSED"
-                            probe_tier = "REACHABLE"
-                            probe_msg = f"HTTP {ep_he.code} "
-                            "(Endpoint Reachable, Method Not Allowed for HEAD)"
-                        else:
-                            probe_status = "FAILED"
-                            probe_tier = "CONFIGURED"
-                            probe_msg = f"HTTP {ep_he.code} (Endpoint Error)"
-                    except (urllib.error.URLError, OSError, TimeoutError) as ep_ue:
-                        probe_status = "FAILED"
-                        probe_tier = "CONFIGURED"
-                        probe_msg = f"Unreachable: {ep_ue}"
-                else:
-                    probe_status = "FAILED"
-                    probe_tier = "CONFIGURED"
-                    probe_msg = (
-                        f"HTTP {he.code} (Endpoint Reachable, No Health Handler)"
-                        if declared_health
-                        else f"HTTP {he.code} (Not Found)"
-                    )
-            else:
-                # Negative endpoint health fails closed!
-                probe_status = "FAILED"
-                probe_tier = "CONFIGURED"
-                probe_msg = f"HTTP {he.code} (Server Error / Unhealthy)"
-        except (urllib.error.URLError, OSError, TimeoutError, ValueError) as ue:
-            probe_status = "FAILED"
-            probe_tier = "CONFIGURED"
-            probe_msg = f"Unreachable: {ue}"
-        latency_ms = int((_time.monotonic() - t0) * 1000)
-
-        if probe_status == "PASSED":
-            agent_check.update(
-                {
-                    "status": "PASSED",
-                    "tier": probe_tier,
-                    "message": (
-                        f"Endpoint '{endpoint}' reachable and responsive ({probe_msg}). "
-                        f"Protocol: {proto}."
-                    ),
-                    "latency_ms": latency_ms,
-                }
-            )
-        elif probe_status == "WARNING":
-            agent_check.update(
-                {
-                    "status": "WARNING",
-                    "tier": probe_tier,
-                    "message": (
-                        f"Endpoint '{endpoint}' responded with warning ({probe_msg}). "
-                        "Protocol configured; verify agent server health before execution."
-                    ),
-                    "latency_ms": latency_ms,
-                }
-            )
-        else:
-            agent_check.update(
-                {
-                    "status": "FAILED",
-                    "tier": probe_tier,
-                    "message": (
-                        f"Endpoint '{endpoint}' failed readiness check ({probe_msg}). "
-                        "Protocol configured; start the agent server to enable execution."
-                    ),
-                    "latency_ms": latency_ms,
-                }
-            )
-    else:
-        agent_check.update(
-            {
-                "status": "WARNING",
-                "tier": "CONFIGURED",
-                "message": (
-                    f"Custom protocol '{proto}' specified. "
-                    "Ensure the custom adapter handler is installed."
-                ),
-            }
-        )
-
-    checks.append(agent_check)
-
-    # 3. Simulator Registry — truthful per-simulator health
-    sim_registry = get_simulator_registry()
-    sim_count = len(sim_registry)
-    sim_healthy = 0
-    sim_failed_names: list[str] = []
-    for sim_name, sim_obj in sim_registry.items() if isinstance(sim_registry, dict) else []:
-        try:
-            ping = getattr(sim_obj, "health_check", None) or getattr(sim_obj, "ping", None)
-            if callable(ping):
-                ping()
-            sim_healthy += 1
-        except Exception as sim_err:
-            logger.debug(
-                "check_execution_readiness failed",
-                extra={"operation": "check_execution_readiness"},
-                exc_info=True,
-            )
-            sim_failed_names.append(f"{sim_name}: {sim_err}")
-    if not isinstance(sim_registry, dict):
-        sim_healthy = sim_count
-
-    if sim_failed_names:
-        checks.append(
-            {
-                "name": "Simulator Environment",
-                "status": "FAILED",
-                "tier": "CONFIGURED",
-                "message": (
-                    f"{sim_healthy}/{sim_count} simulators healthy. "
-                    f"Failed: {'; '.join(sim_failed_names[:3])}"
-                ),
-            }
-        )
-    elif sim_count == 0:
-        checks.append(
-            {
-                "name": "Simulator Environment",
-                "status": "PASSED",
-                "tier": "EXECUTABLE",
-                "message": "No domain simulators registered. Stateless evaluation.",
-            }
-        )
-    else:
-        checks.append(
-            {
-                "name": "Simulator Environment",
-                "status": "PASSED",
-                "tier": "EXECUTABLE",
-                "message": f"{sim_count} domain simulators registered and healthy.",
-            }
-        )
+    agent_config, _ = resolve_execution_configs(data, scen_data)
+    operational_checks = evaluate_execution_checks(agent_config, scen_data if valid else None)
+    checks.extend(operational_checks)
 
     # 4. Signing Backend & Vault
     from eval_runner.signing_readiness import check_signing_readiness
@@ -839,7 +452,6 @@ def check_execution_readiness():
 
     from agentv_runtime.contracts import ReadinessState
 
-    has_failed = any(c.get("status") == "FAILED" for c in checks)
     has_warnings = any(c.get("status") == "WARNING" for c in checks)
 
     # Core execution prerequisites: scenario and simulators must be valid,
@@ -853,21 +465,7 @@ def check_execution_readiness():
         SigningReadiness,
     )
 
-    # Agent endpoint is executable if strictly PASSED, or if an unprobed
-    # local/custom protocol is configured without probe failure
-    agent_status = agent_check.get("status")
-    agent_ok = (agent_status == "PASSED") or (
-        agent_status == "WARNING"
-        and (
-            (proto_base not in _http_probed_protocols and bool(endpoint))
-            or proto_base in ("stdio", "in_process", "local")
-        )
-    )
-    sim_ok = any(
-        c.get("name") == "Simulator Environment" and c.get("status") == "PASSED" for c in checks
-    )
-
-    can_execute = scenario_ok and agent_ok and sim_ok and not has_failed
+    can_execute = scenario_ok and all(check["status"] != "FAILED" for check in operational_checks)
     has_trusted_signer = signing_state.is_verifiable
     post_run_evidence_complete = False
     run_id = data.get("run_id")
@@ -1334,14 +932,20 @@ def evaluate_scenario():
         or meta.get("fingerprint")
     )
 
-    is_prod = config.is_production()
-    actor_can_bypass = False
-    if force_launch and is_prod:
-        from eval_runner.console.auth_manager import Permission, get_auth_provider
+    principal = getattr(g, "verified_principal", None)
+    bypass_principal = None
+    if force_launch:
+        from eval_runner.console.auth_manager import (
+            active_runtime_scope,
+            verified_principal_can,
+        )
 
-        provider = get_auth_provider()
-        user = session.get("user")
-        actor_can_bypass = bool(user and provider.has_permission(user, Permission.SYSTEM_CONFIG))
+        identity = principal and (principal.get("id") or principal.get("principal_id"))
+        if not identity or not verified_principal_can(
+            principal, Permission.SYSTEM_CONFIG, active_runtime_scope()
+        ):
+            return jsonify({"error": "Bypassing operational readiness requires authorization"}), 403
+        bypass_principal = identity
 
     try:
         resolved_req = resolve_execution_request(
@@ -1353,26 +957,6 @@ def evaluate_scenario():
         )
     except ValueError as exc:
         return jsonify({"error": str(exc), "message": str(exc)}), 400
-    try:
-        authorize_and_validate_preflight(
-            resolved_req,
-            provided_fingerprint,
-            bypass=force_launch,
-            actor_can_bypass=actor_can_bypass,
-            is_production=is_prod,
-        )
-    except PermissionError as exc:
-        return jsonify({"error": str(exc)}), 403
-    except ExecutionPreflightError as exc:
-        return jsonify(
-            {
-                "error": str(exc),
-                "message": exc.message,
-                "expected_fingerprint": resolved_req.preflight_fingerprint,
-                "provided_fingerprint": provided_fingerprint,
-            }
-        ), 400
-
     run_store = get_run_store()
     composed = {}
     if "agentv_execution_composer" in current_app.extensions:
@@ -1442,7 +1026,21 @@ def evaluate_scenario():
             backend=backend,
             submit_deps=submit_deps,
             background=True,
+            provided_fingerprint=provided_fingerprint,
+            bypass_readiness=force_launch,
+            bypass_principal=bypass_principal,
         )
+    except PermissionError as exc:
+        return jsonify({"error": str(exc)}), 403
+    except ExecutionPreflightError as exc:
+        return jsonify(
+            {
+                "error": str(exc),
+                "message": exc.message,
+                "expected_fingerprint": resolved_req.preflight_fingerprint,
+                "provided_fingerprint": provided_fingerprint,
+            }
+        ), 400
     except ValueError as exc:
         return jsonify({"error": str(exc), "message": str(exc)}), 400
 
@@ -1472,6 +1070,8 @@ def get_taxonomy():
 @require_permission(Permission.SCENARIOS_READ)
 def list_available_mutations():
     """Returns the unified mutation catalog (Core + Enterprise + Tenant), tenant-filtered."""
+    import eval_runner.mutations.mutator
+
     context = active_runtime_context()
     # Query parameters are presentation inputs, never mutation catalog scope.
     org_id = context.get("org_id") if context is not None else None

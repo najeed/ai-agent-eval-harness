@@ -119,10 +119,14 @@ def test_plugin_blueprint_registration(client):
 @patch("threading.Thread")
 def test_evaluate_endpoint(mock_thread, client):
     """Test that the evaluation endpoint is functional."""
-    response = client.post(
-        "/api/v1/evaluate",
-        json={"path": "scenarios/healthcare_refill_complex.aes.json"},
-    )
+    with patch(
+        "eval_runner.services.execution_readiness.evaluate_execution_checks",
+        return_value=[{"name": "Agent Endpoint", "status": "PASSED"}],
+    ):
+        response = client.post(
+            "/api/v1/evaluate",
+            json={"path": "scenarios/healthcare_refill_complex.aes.json"},
+        )
     assert response.status_code == 200
     data = response.get_json()
     assert data["status"] == "started"

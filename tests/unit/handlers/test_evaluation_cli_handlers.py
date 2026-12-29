@@ -1051,7 +1051,9 @@ async def test_handle_hitl_resume_all_branches():
         )
 
     # 6. Provider scope mismatch
-    scoped_req = MagicMock(run_id="r1", scope={"tenant": "t1"}, status="PENDING")
+    from agentv_runtime.scope import ScopeToken
+
+    scoped_req = MagicMock(run_id="r1", scope={"tenant": "t1"}, status="PENDING", metadata={})
     mock_store.get_request.return_value = scoped_req
     mock_run_store = MagicMock()
     mock_run_store.get_run.side_effect = lambda run_id, context=None: (
@@ -1060,6 +1062,18 @@ async def test_handle_hitl_resume_all_branches():
     with (
         patch("eval_runner.runtime_services.resolve_approval_store", return_value=mock_store),
         patch("eval_runner.runtime_services.resolve_run_store", return_value=mock_run_store),
+        patch(
+            "eval_runner.console.auth_manager.authenticate_cli_principal",
+            return_value=(
+                {
+                    "id": "auditor",
+                    "principal_type": "human",
+                    "roles": ["admin"],
+                    "permissions": ["*"],
+                },
+                ScopeToken.from_tags({"tenant": "t1"}),
+            ),
+        ),
     ):
         assert (
             await evaluation.handle_hitl_resume(
@@ -1069,13 +1083,32 @@ async def test_handle_hitl_resume_all_branches():
         )
 
     # 7. Already resolved as REJECTED
-    rejected_req = MagicMock(run_id="r1", scope={}, status="REJECTED", decided_by="auditor")
+    rejected_req = MagicMock(
+        run_id="r1",
+        scope={},
+        status="REJECTED",
+        decided_by="auditor",
+        required_role=None,
+        metadata={},
+    )
     mock_store.get_request.return_value = rejected_req
     mock_run_store_ok = MagicMock()
     mock_run_store_ok.get_run.return_value = {"run_id": "r1"}
     with (
         patch("eval_runner.runtime_services.resolve_approval_store", return_value=mock_store),
         patch("eval_runner.runtime_services.resolve_run_store", return_value=mock_run_store_ok),
+        patch(
+            "eval_runner.console.auth_manager.authenticate_cli_principal",
+            return_value=(
+                {
+                    "id": "auditor",
+                    "principal_type": "human",
+                    "roles": ["admin"],
+                    "permissions": ["*"],
+                },
+                ScopeToken.from_tags({}, is_system=True),
+            ),
+        ),
     ):
         assert (
             await evaluation.handle_hitl_resume(
@@ -1085,7 +1118,9 @@ async def test_handle_hitl_resume_all_branches():
         )
 
     # 8. Pending request resolved as REJECTED with reason
-    pending_req = MagicMock(run_id="r1", scope={}, status="PENDING")
+    pending_req = MagicMock(
+        run_id="r1", scope={}, status="PENDING", required_role=None, metadata={}
+    )
     mock_store.get_request.return_value = pending_req
     mock_mgr = MagicMock()
     with (
@@ -1094,6 +1129,18 @@ async def test_handle_hitl_resume_all_branches():
         patch(
             "eval_runner.session_components.approval_manager.SessionApprovalManager",
             return_value=mock_mgr,
+        ),
+        patch(
+            "eval_runner.console.auth_manager.authenticate_cli_principal",
+            return_value=(
+                {
+                    "id": "auditor",
+                    "principal_type": "human",
+                    "roles": ["admin"],
+                    "permissions": ["*"],
+                },
+                ScopeToken.from_tags({}, is_system=True),
+            ),
         ),
     ):
         args_reject = MagicMock(
@@ -1114,6 +1161,18 @@ async def test_handle_hitl_resume_all_branches():
             "eval_runner.session_components.approval_manager.SessionApprovalManager",
             return_value=mock_mgr,
         ),
+        patch(
+            "eval_runner.console.auth_manager.authenticate_cli_principal",
+            return_value=(
+                {
+                    "id": "auditor",
+                    "principal_type": "human",
+                    "roles": ["admin"],
+                    "permissions": ["*"],
+                },
+                ScopeToken.from_tags({}, is_system=True),
+            ),
+        ),
     ):
         args_reject_no_reason = MagicMock(
             run_id="r1",
@@ -1125,7 +1184,14 @@ async def test_handle_hitl_resume_all_branches():
         assert await evaluation.handle_hitl_resume(args_reject_no_reason) == 0
 
     # Already resolved as APPROVED
-    approved_req = MagicMock(run_id="r1", scope={}, status="APPROVED", decided_by="auditor")
+    approved_req = MagicMock(
+        run_id="r1",
+        scope={},
+        status="APPROVED",
+        decided_by="auditor",
+        required_role=None,
+        metadata={},
+    )
     mock_store.get_request.return_value = approved_req
     mock_backend_res = MagicMock()
     with (
@@ -1133,6 +1199,18 @@ async def test_handle_hitl_resume_all_branches():
         patch("eval_runner.runtime_services.resolve_run_store", return_value=mock_run_store_ok),
         patch(
             "eval_runner.runtime_services.resolve_execution_backend", return_value=mock_backend_res
+        ),
+        patch(
+            "eval_runner.console.auth_manager.authenticate_cli_principal",
+            return_value=(
+                {
+                    "id": "auditor",
+                    "principal_type": "human",
+                    "roles": ["admin"],
+                    "permissions": ["*"],
+                },
+                ScopeToken.from_tags({}, is_system=True),
+            ),
         ),
     ):
         assert (
@@ -1144,7 +1222,13 @@ async def test_handle_hitl_resume_all_branches():
         mock_backend_res.resume.assert_called_once()
 
     # 9. Pending request resolved as APPROVED with context and backend resume
-    pending_scoped_req = MagicMock(run_id="r1", scope={"tenant": "t1"}, status="PENDING")
+    pending_scoped_req = MagicMock(
+        run_id="r1",
+        scope={"tenant": "t1"},
+        status="PENDING",
+        required_role=None,
+        metadata={},
+    )
     mock_store.get_request.return_value = pending_scoped_req
     mock_backend = MagicMock()
     with (
@@ -1155,6 +1239,18 @@ async def test_handle_hitl_resume_all_branches():
             return_value=mock_mgr,
         ),
         patch("eval_runner.runtime_services.resolve_execution_backend", return_value=mock_backend),
+        patch(
+            "eval_runner.console.auth_manager.authenticate_cli_principal",
+            return_value=(
+                {
+                    "id": "auditor",
+                    "principal_type": "human",
+                    "roles": ["admin"],
+                    "permissions": ["*"],
+                },
+                ScopeToken.from_tags({"tenant": "t1"}),
+            ),
+        ),
     ):
         args_approve = MagicMock(
             run_id="r1", approval_token="tok1", decision="APPROVED", reviewer="auditor", reason=None

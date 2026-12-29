@@ -761,38 +761,10 @@ class ToolSandbox(AbstractSandbox):
         [Forensic Relevance Engine] Extracts all shims explicitly mentioned in the
         scenario contracts (expected_outcome, success_criteria, etc.) or required tools.
         """
-        relevant = set()
-        workflow = self.scenario.get("workflow", {})
-        if isinstance(workflow, list):
-            nodes = workflow
-        elif isinstance(workflow, dict):
-            nodes = workflow.get("nodes", [])
-        else:
-            nodes = []
         from . import simulators
 
-        all_registered = set(
-            simulators.get_simulator_registry(plugin_manager=self.plugin_manager).keys()
-        )
-        all_tools = set(self.scenario.get("tools", {}).keys())
-        for node in nodes:
-            all_tools.update(node.get("required_tools", []))
-        for tool in all_tools:
-            for prefix in all_registered:
-                if tool.startswith(f"{prefix}_"):
-                    relevant.add(prefix)
-        for node in nodes:
-            outcomes = node.get("expected_outcome", [])
-            if outcomes:
-                outcome_list = [outcomes] if isinstance(outcomes, dict) else outcomes
-                for outcome in outcome_list:
-                    if not isinstance(outcome, dict):
-                        continue
-                    target = outcome.get("target", "")
-                    if target.startswith("shim:"):
-                        shim_id = target.split("shim:", 1)[1].split(".", 1)[0]
-                        relevant.add(shim_id)
-        return relevant
+        registry = simulators.get_simulator_registry(plugin_manager=self.plugin_manager)
+        return simulators.scenario_relevant_shims(self.scenario, registry)
 
     def get_active_simulators(self) -> dict:
         """

@@ -67,6 +67,9 @@ def test_submit_dependency_overrides_affinity_scope_and_error_branches(monkeypat
     chk = _InMemoryCheckpointStore()
     store1 = MagicMock()
     store1.get_submission.return_value = {"state": "RUNNING", "context": None}
+    store1.transition_submission.side_effect = lambda run_id, expected, target, **kw: {
+        "state": target
+    }
     store1.get_manifest.return_value = {}
     store2 = MagicMock()
 
@@ -302,8 +305,12 @@ def test_resume_recovery_active_fallback_and_provider_none(tmp_path, monkeypatch
     with pytest.raises(RuntimeError, match="Provider ownership is unavailable"):
         backend_no_store2.resume("r-mode")
 
-    # force_recovery rejected by provider
+    # Provider-owned recovery without approval is rejected; unowned recovery checks provider
     backend = InProcessExecutionBackend(checkpoint_store=chk, run_store=store1)
+    store1.get_submission.return_value = {"state": "PAUSED", "context": None}
+    with pytest.raises(PermissionError, match="durable authorization boundary"):
+        backend.resume("r-mode", force_recovery=True)
+    store1.get_submission.return_value = None
     with pytest.raises(RuntimeError, match="RunStorageProvider rejected recovery"):
         backend.resume("r-mode", force_recovery=True)
 

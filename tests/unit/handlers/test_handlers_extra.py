@@ -33,7 +33,15 @@ async def test_aes_validate_success(tmp_path, capsys):
                 "aes_version": 1.4,
                 "metadata": {"name": "test", "id": "test_v", "compliance_level": "Standard"},
                 "workflow": {
-                    "nodes": [{"id": "n1", "task_description": "Run"}],
+                    "nodes": [
+                        {
+                            "id": "n1",
+                            "task_description": "Run",
+                            "expected_outcome": [
+                                {"target": "message", "expected": "ok", "mode": "regex"}
+                            ],
+                        }
+                    ],
                     "edges": [],
                 },
                 "evaluation": {"consensus": {"strategy": "Majority_Vote", "min_judges": 1}},

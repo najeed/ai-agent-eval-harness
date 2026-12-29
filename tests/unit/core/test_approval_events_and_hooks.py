@@ -398,6 +398,8 @@ class TestHitlResumeChannelsDispatch:
         audit_plugin = DummyAuditPlugin()
         plugins.manager.plugins.append(audit_plugin)
 
+        from agentv_runtime.scope import ScopeToken
+
         args = argparse.Namespace(
             run_id="run_resume_01",
             approval_token="tok_resume_dispatch",
@@ -407,7 +409,19 @@ class TestHitlResumeChannelsDispatch:
             store="file",
         )
 
-        code = await handle_hitl_resume(args)
+        with patch(
+            "eval_runner.console.auth_manager.authenticate_cli_principal",
+            return_value=(
+                {
+                    "id": "ops_team",
+                    "principal_type": "human",
+                    "roles": ["admin"],
+                    "permissions": ["*"],
+                },
+                ScopeToken.from_tags({}, is_system=True),
+            ),
+        ):
+            code = await handle_hitl_resume(args)
         assert code == 0
 
         # Check plugin hook
@@ -441,6 +455,8 @@ class TestHitlResumeChannelsDispatch:
             "eval_runner.console.routes.runs._run_is_in_active_context", lambda *a, **k: True
         )
         app = Flask(__name__)
+        app.secret_key = "test-secret"
+        monkeypatch.setenv("AGENTV_TEST_AUTH_BYPASS", "0")
         run_store = LocalFileRunStore(tmp_path / "runs")
         run_store.create_run("run_console_01", "approval-resume", context={})
         app.extensions["agentv_run_store"] = run_store
@@ -466,7 +482,29 @@ class TestHitlResumeChannelsDispatch:
         audit_plugin = DummyAuditPlugin()
         plugins.manager.plugins.append(audit_plugin)
 
-        with patch("eval_runner.runtime_services.resolve_execution_backend") as mock_backend:
+        with client.session_transaction() as sess:
+            sess["user"] = {
+                "id": "compliance_lead",
+                "principal_type": "human",
+                "roles": ["admin"],
+                "permissions": ["*"],
+            }
+        run_store.create_run(
+            "run_console_01",
+            "approval-resume",
+            context={},
+        )
+        with (
+            patch(
+                "eval_runner.console.routes.runs.active_runtime_scope",
+                return_value=None,
+            ),
+            patch(
+                "eval_runner.console.routes.runs.active_runtime_context",
+                return_value={},
+            ),
+            patch("eval_runner.runtime_services.resolve_execution_backend") as mock_backend,
+        ):
             mock_backend.return_value.resume.return_value = {"status": "SUCCESS"}
             resp = client.post(
                 "/api/v1/runs/run_console_01/resume",
@@ -517,7 +555,23 @@ class TestHitlResumeChannelsDispatch:
             store="file",
         )
 
-        with patch.object(events, "emit", side_effect=RuntimeError("Bus emit error")):
+        from agentv_runtime.scope import ScopeToken
+
+        with (
+            patch.object(events, "emit", side_effect=RuntimeError("Bus emit error")),
+            patch(
+                "eval_runner.console.auth_manager.authenticate_cli_principal",
+                return_value=(
+                    {
+                        "id": "ops_team",
+                        "principal_type": "human",
+                        "roles": ["admin"],
+                        "permissions": ["*"],
+                    },
+                    ScopeToken.from_tags({}, is_system=True),
+                ),
+            ),
+        ):
             code = await handle_hitl_resume(args)
             assert code == 0
 
@@ -535,6 +589,8 @@ class TestHitlResumeChannelsDispatch:
             "eval_runner.console.routes.runs._run_is_in_active_context", lambda *a, **k: True
         )
         app = Flask(__name__)
+        app.secret_key = "test-secret"
+        monkeypatch.setenv("AGENTV_TEST_AUTH_BYPASS", "0")
         run_store = LocalFileRunStore(tmp_path / "runs")
         run_store.create_run("run_console_fail", "approval-resume", context={})
         app.extensions["agentv_run_store"] = run_store
@@ -553,6 +609,13 @@ class TestHitlResumeChannelsDispatch:
         )
         store.create_request(req)
 
+        with client.session_transaction() as sess:
+            sess["user"] = {
+                "id": "compliance_lead",
+                "principal_type": "human",
+                "roles": ["admin"],
+                "permissions": ["*"],
+            }
         with patch("eval_runner.runtime_services.resolve_execution_backend") as mock_backend:
             mock_backend.return_value.resume.return_value = {"status": "SUCCESS"}
             with patch.object(events, "emit", side_effect=RuntimeError("Console event bus error")):

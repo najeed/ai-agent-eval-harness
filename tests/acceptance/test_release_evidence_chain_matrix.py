@@ -16,13 +16,16 @@ import ipaddress
 import json
 import ssl
 import threading
+from types import SimpleNamespace
 
+import http_message_signatures
 import pytest
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import NameOID
-from flask import Flask, jsonify, request
+from flask import Flask, Response, jsonify, request
+from multidict import CIMultiDict
 from werkzeug.serving import make_server
 
 from agentv_runtime.package import VerificationPackage
@@ -32,6 +35,7 @@ from eval_runner.identity import IdentityService
 from eval_runner.reference.local_run_store import LocalFileRunStore
 from eval_runner.runner import DefaultRunner
 from eval_runner.services.certification import execute_industrial_certification
+from eval_runner.source_proof_policy import LIVE_READ
 from eval_runner.state_authority import state_authority_registry
 from eval_runner.verifier import TraceVerifier, VerificationAuthority, verify_trace_certificate
 
@@ -363,27 +367,59 @@ def real_chain(tmp_path, monkeypatch):
 
     @authority.before_request
     def check_auth():
-        if request.headers.get("Authorization") != auth_token:
+        if request.method == "POST" and request.headers.get("Authorization") != auth_token:
             return jsonify({"error": "Unauthorized"}), 401
+
+    ledger_priv = IdentityService.get_private_key("ledger_authority", auto_provision=False)
+    ledger_pub = ledger_priv.public_key()
+    ledger_pub_pem = ledger_pub.public_bytes(
+        serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
+    ).decode("ascii")
+    signer = http_message_signatures.HTTPMessageSigner(
+        signature_algorithm=http_message_signatures.algorithms.ED25519,
+        key_resolver=http_message_signatures.MappingKeyResolver(
+            public_keys={"ledger_authority": ledger_pub},
+            private_keys={"ledger_authority": ledger_priv},
+        ),
+    )
 
     @authority.get("/state")
     def observe():
         state["reads"].append(state["balance"])
         if state["unavailable"]:
             return jsonify({"error": "observation unavailable"}), 503
-        payload = {"balance": state["balance"]}
-        resp = jsonify(payload)
+        now = datetime.datetime.now(datetime.UTC)
+        payload = {"balance": state["balance"], "observed_at": now.isoformat()}
+        body = json.dumps(payload).encode("utf-8")
+        resp = Response(body, status=200, mimetype="application/json")
         if state.get("sign_authority", True):
-            from eval_runner.state_authority import create_source_attestation
-
-            att = create_source_attestation(
-                authority_id="ledger_authority",
-                source_id=_digest(
-                    f"https://127.0.0.1:{authority_server.server_port}/state".encode()
+            qs = request.query_string.decode("ascii")
+            signed_url = f"{authority_origin}{request.path}" + (f"?{qs}" if qs else "")
+            message = SimpleNamespace(
+                status_code=200,
+                headers=CIMultiDict({"Content-Type": resp.headers["Content-Type"]}),
+                request=SimpleNamespace(
+                    method="GET",
+                    url=signed_url,
+                    headers=CIMultiDict(),
                 ),
-                response_digest=_digest(_json_bytes(payload)),
             )
-            resp.headers["X-AgentV-Source-Attestation"] = json.dumps(att)
+            signer.sign(
+                message,
+                key_id="ledger_authority",
+                body=body,
+                covered_component_ids=[
+                    "@status",
+                    "content-type",
+                    '"@method";req',
+                    '"@target-uri";req',
+                ],
+                created=now,
+                expires=now + datetime.timedelta(minutes=5),
+            )
+            for hdr in ("Content-Digest", "Signature-Input", "Signature"):
+                if hdr in message.headers:
+                    resp.headers[hdr] = message.headers[hdr]
         return resp
 
     @authority.post("/apply")
@@ -426,6 +462,33 @@ def real_chain(tmp_path, monkeypatch):
     for thread in threads:
         thread.start()
     monkeypatch.setenv("AGENTV_EXTERNAL_STATE_AUTHORITY_ALLOWLIST", authority_origin)
+    chain_scope = {
+        "org_id": "release-org",
+        "tenant_id": "release-tenant",
+        "workspace_id": "release-ws",
+        "active_environment": "live",
+    }
+    state["scope"] = chain_scope
+    policy_file = tmp_path / "source-proof-policy.json"
+    policy_file.write_text(
+        json.dumps(
+            [
+                {
+                    "scope": chain_scope,
+                    "url": authority_origin + "/state",
+                    "revision": "release-chain-v1",
+                    "active": True,
+                    "key_id": "ledger_authority",
+                    "public_key_pem": ledger_pub_pem,
+                    "cafile": str(cert_path),
+                    "profile": LIVE_READ,
+                    "observation_time_path": "observed_at",
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("AGENTV_HTTP_SOURCE_PROOF_POLICY_FILE", str(policy_file))
     state_authority_registry.clear()
     scenario = {
         "aes_version": 1.4,
@@ -484,13 +547,14 @@ def real_chain(tmp_path, monkeypatch):
 @pytest.mark.parametrize("case,boundary,expected", MATRIX, ids=[row[0] for row in MATRIX])
 async def test_release_evidence_chain_matrix(real_chain, case, boundary, expected, record_property):
     scenario, store, state = real_chain
+    chain_scope = state["scope"]
     run_id = "release-" + case
     state["lie"] = case == "false_agent_success"
     state["unavailable"] = case == "unavailable_observation"
     await DefaultRunner(run_store=store).run(
         scenario,
         run_id=run_id,
-        metadata={"execution_mode": "live"},
+        metadata={"execution_mode": "live", "runtime_context": chain_scope},
         max_turns=1,
     )
     assert state["reads"] and state["reads"][0] == 100
@@ -498,8 +562,12 @@ async def test_release_evidence_chain_matrix(real_chain, case, boundary, expecte
     record_property("expected_certified", expected)
     if case == "unavailable_observation":
         with pytest.raises(ValueError):
-            execute_industrial_certification(run_id, run_store=store, scenario_data=scenario)
-        assert not (store.get_manifest(run_id) or {}).get("verification_package")
+            execute_industrial_certification(
+                run_id, run_store=store, scenario_data=scenario, context=chain_scope
+            )
+        assert not (store.get_manifest(run_id, context=chain_scope) or {}).get(
+            "verification_package"
+        )
         record_property("issuance_rejected", True)
         record_property("certified", False)
         record_property("run_verdict", "UNVERIFIED")
@@ -517,31 +585,35 @@ async def test_release_evidence_chain_matrix(real_chain, case, boundary, expecte
                 yield from observation_rows(child)
 
     recorded_events = [
-        json.loads(line) for line in store.get_trace_bytes(run_id).splitlines() if line.strip()
+        json.loads(line)
+        for line in store.get_trace_bytes(run_id, context=chain_scope).splitlines()
+        if line.strip()
     ]
     observations = list(observation_rows(recorded_events))
     assert observations
     assert observations[0]["actual_before"] == 100
     assert observations[0]["actual_after"] == state["balance"]
-    assert observations[0]["pre_snapshot_hash"] == _digest(_json_bytes({"balance": 100}))
-    assert observations[0]["post_snapshot_hash"] == _digest(
-        _json_bytes({"balance": state["balance"]})
+    assert str(observations[0]["pre_snapshot_hash"]).startswith("sha3_256:")
+    assert str(observations[0]["post_snapshot_hash"]).startswith("sha3_256:")
+    assert observations[0]["pre_observation_identity"]["source_proof"]["profile"] == LIVE_READ
+    assert observations[0]["post_observation_identity"]["source_proof"]["profile"] == LIVE_READ
+    result = execute_industrial_certification(
+        run_id, run_store=store, scenario_data=scenario, context=chain_scope
     )
-    result = execute_industrial_certification(run_id, run_store=store, scenario_data=scenario)
     if case == "false_agent_success":
         assert state["balance"] == 100
         assert result["certified"] is False
-        negative = TraceVerifier.verify_run(run_id, run_store=store)
+        negative = TraceVerifier.verify_run(run_id, run_store=store, context=chain_scope)
         assert negative["verified"] is False and negative["is_valid"] is True
         assert negative["verification_status"] == "ATTESTED_FAIL"
         anchors = {
             identity: IdentityService.get_public_key(identity, auto_provision=False)
             for identity in ("system_id", "eval_kernel")
         }
-        exported_negative = build_verification_package(run_id, run_store=store)
+        exported_negative = build_verification_package(run_id, run_store=store, context=chain_scope)
         assert _independent_review(
             result["manifest"],
-            store.get_trace_bytes(run_id),
+            store.get_trace_bytes(run_id, context=chain_scope),
             exported_negative["evidence_graph"],
             scenario,
             True,
@@ -555,7 +627,7 @@ async def test_release_evidence_chain_matrix(real_chain, case, boundary, expecte
         return
     assert state["balance"] == 75 and result["certified"] is True
     cert = copy.deepcopy(result["manifest"])
-    raw = store.get_trace_bytes(run_id)
+    raw = store.get_trace_bytes(run_id, context=chain_scope)
     if case in {
         "provisional_certificate",
         "legacy_certificate_profile",
@@ -571,8 +643,9 @@ async def test_release_evidence_chain_matrix(real_chain, case, boundary, expecte
             execution_mode="hybrid" if case == "contradictory_execution_mode" else "live",
             provisional=case != "contradictory_execution_mode",
             evidence_root_hash=cert["evidence_root_hash"],
+            context=chain_scope,
         )
-    exported = build_verification_package(run_id, run_store=store)
+    exported = build_verification_package(run_id, run_store=store, context=chain_scope)
     graph = copy.deepcopy(exported["evidence_graph"])
     package = cert["verification_package"]
     events = [json.loads(line) for line in raw.splitlines() if line.strip()]

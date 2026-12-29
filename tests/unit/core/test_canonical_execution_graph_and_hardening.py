@@ -242,8 +242,17 @@ def test_scenario_validation_and_concurrency(tmp_path, monkeypatch):
         "metadata": {"id": "scen_valid", "name": "Valid Scenario"},
         "workflow": {
             "nodes": [
-                {"id": "n1", "task_description": "Task 1", "required_tools": ["calc"]},
-                {"id": "n2", "task_description": "Task 2"},
+                {
+                    "id": "n1",
+                    "task_description": "Task 1",
+                    "required_tools": ["calc"],
+                    "expected_outcome": [{"target": "message", "expected": "ok", "mode": "regex"}],
+                },
+                {
+                    "id": "n2",
+                    "task_description": "Task 2",
+                    "expected_outcome": [{"target": "message", "expected": "ok", "mode": "regex"}],
+                },
             ],
             "edges": [{"from": "n1", "to": "n2"}],
         },
@@ -282,7 +291,7 @@ def test_scenario_validation_and_concurrency(tmp_path, monkeypatch):
         sess["user"] = {"id": "tester", "roles": ["admin"]}
     with (
         patch("eval_runner.console.auth_manager.get_auth_provider") as get_provider,
-        patch("eval_runner.console.routes.scenarios._open_readiness_probe") as mock_probe,
+        patch("eval_runner.services.execution_readiness._open_readiness_probe") as mock_probe,
     ):
         provider = MagicMock()
         provider.has_permission.return_value = True

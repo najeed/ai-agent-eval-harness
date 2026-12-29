@@ -149,7 +149,15 @@ def test_save_scenario_lifecycle_bypass_closed(auth_client, tmp_path):
             "version": "1.0.0",
         },
         "description": "Test lifecycle status preservation",
-        "nodes": [{"id": "start", "task_description": "Initialize security context"}],
+        "workflow": {
+            "nodes": [
+                {
+                    "id": "start",
+                    "task_description": "Initialize security context",
+                    "expected_outcome": [{"target": "message", "expected": "initialized"}],
+                }
+            ]
+        },
     }
 
     # First save: create -> MUST be Draft
@@ -163,7 +171,7 @@ def test_save_scenario_lifecycle_bypass_closed(auth_client, tmp_path):
         f"/api/scenarios/{scen_id}/transition",
         json={"target_status": "Validated", "reason": "Passed structure check"},
     )
-    assert res_trans.status_code == 200
+    assert res_trans.status_code == 200, res_trans.get_json()
     assert res_trans.get_json()["lifecycle_status"] == "Validated"
 
     # Subsequent save without transition -> MUST preserve Validated status, not overwrite to Ready
@@ -191,7 +199,9 @@ def test_preflight_truthful_probe_failing_closed_on_http_error(auth_client, monk
         )
 
     monkeypatch.setenv("AGENTV_AGENT_PROBE_ALLOWED_HOSTS", "127.0.0.1")
-    monkeypatch.setattr("eval_runner.console.routes.scenarios._open_readiness_probe", mock_probe)
+    monkeypatch.setattr(
+        "eval_runner.services.execution_readiness._open_readiness_probe", mock_probe
+    )
 
     payload = {
         "scenario_id": "test_preflight",

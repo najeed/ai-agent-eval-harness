@@ -39,7 +39,7 @@ def ent_client(tmp_path):
                     "id": "node_1",
                     "task_description": "run_test",
                     "required_tools": [],
-                    "expected_outcome": [],
+                    "expected_outcome": [{"target": "message", "expected": "ok", "mode": "regex"}],
                 }
             ],
             "edges": [],
@@ -296,7 +296,7 @@ def test_check_execution_readiness(ent_client, monkeypatch):
 
     monkeypatch.setenv("AGENTV_AGENT_PROBE_ALLOWED_HOSTS", "localhost")
     with patch(
-        "eval_runner.console.routes.scenarios._open_readiness_probe",
+        "eval_runner.services.execution_readiness._open_readiness_probe",
         return_value=MockResponse(),
     ):
         res = client.post("/api/scenarios/readiness", json=payload)
@@ -503,7 +503,17 @@ def test_scenario_transition_and_readiness_edge_cases(ent_client):
         json={
             "scenario_data": {
                 "metadata": {"id": "demo_scen"},
-                "workflow": {"nodes": [{"id": "n1", "task_description": "demo task"}]},
+                "workflow": {
+                    "nodes": [
+                        {
+                            "id": "n1",
+                            "task_description": "demo task",
+                            "expected_outcome": [
+                                {"target": "message", "expected": "ok", "mode": "regex"}
+                            ],
+                        }
+                    ]
+                },
             },
             "agent_config": {
                 "protocol": "custom_grpc",

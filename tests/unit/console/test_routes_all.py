@@ -138,18 +138,31 @@ def test_list_runs(client, console_jail):
 def test_evaluate_scenario(mock_submit, mock_load, client, console_jail):
     mock_load.return_value = {
         "id": "scen_1",
-        "workflow": {"nodes": [{"id": "n1", "task_description": "Run"}], "edges": []},
+        "workflow": {
+            "nodes": [
+                {
+                    "id": "n1",
+                    "task_description": "Run",
+                    "expected_outcome": [{"target": "message", "expected": "ok", "mode": "regex"}],
+                }
+            ],
+            "edges": [],
+        },
     }
     mock_submit.return_value = "run_test_1"
     root = console_jail["root"]
     scen_file = root / "scenarios" / "test.json"
     scen_file.parent.mkdir(parents=True, exist_ok=True)
     scen_file.write_text("{}", encoding="utf-8")
-    res = client.post(
-        "/api/v1/evaluate",
-        json={"path": "scenarios/test.json"},
-        headers={"X-AES-API-KEY": "test-key-123"},
-    )
+    with patch(
+        "eval_runner.services.execution_readiness.evaluate_execution_checks",
+        return_value=[{"name": "Agent Endpoint", "status": "PASSED"}],
+    ):
+        res = client.post(
+            "/api/v1/evaluate",
+            json={"path": "scenarios/test.json"},
+            headers={"X-AES-API-KEY": "test-key-123"},
+        )
     assert res.status_code == 200
 
 

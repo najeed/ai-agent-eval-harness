@@ -949,7 +949,7 @@ FAULT_GUARD_CORPORA: dict[str, tuple[str, ...]] = {
         "tests/unit/core/test_fault_delivery_guard_contracts.py::test_payload_hash_string_comparison_controls",
     ),
     "mutation_evidence.py": (
-        "tests/unit/core/test_proxy_fault_evidence.py::test_fault_receipt_failures_accepts_verified_proxy_observations",
+        "tests/unit/core/test_proxy_fault_evidence.py::test_hash_only_proxy_observations_cannot_prove_mutation_delivery",
     ),
     "mutation_rules.py": (
         "tests/unit/core/test_ci_mutation_boundary_contracts.py::test_partial_commit_requires_exact_keys_and_strict_boolean_existence",
@@ -1145,7 +1145,7 @@ CRITICAL_MUTATION_TARGETS += tuple(
                     "test_fault_receipt_failures_preflight_rejection_matrix",
                     "test_fault_delivery_validation_rejects_unbound_or_forged_evidence",
                     "test_fault_delivery_requires_successful_mandatory_evidence_acknowledgement",
-                    "test_fault_receipt_failures_accepts_verified_proxy_observations",
+                    "test_hash_only_proxy_observations_cannot_prove_mutation_delivery",
                 ),
                 "_valid_fault_observations": (
                     "test_malformed_nested_authorization_evidence_returns_failures",

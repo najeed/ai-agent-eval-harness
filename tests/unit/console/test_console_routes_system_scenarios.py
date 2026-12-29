@@ -133,12 +133,26 @@ def test_evaluate_scenario_absolute_path(client, console_jail):
             "eval_runner.loader.load_scenario_file",
             return_value={
                 "id": "s1",
-                "workflow": {"nodes": [{"id": "n1", "task_description": "Run"}]},
+                "workflow": {
+                    "nodes": [
+                        {
+                            "id": "n1",
+                            "task_description": "Run",
+                            "expected_outcome": [
+                                {"target": "message", "expected": "ok", "mode": "regex"}
+                            ],
+                        }
+                    ]
+                },
             },
         ),
         patch.object(
             backend, "submit", return_value={"status": "started", "run_id": "run-test"}
         ) as mock_submit,
+        patch(
+            "eval_runner.services.execution_readiness.evaluate_execution_checks",
+            return_value=[{"name": "Agent Endpoint", "status": "PASSED"}],
+        ),
     ):
         res = client.post("/api/v1/evaluate", json={"path": str(scen_path)})
         assert res.status_code == 200
@@ -214,8 +228,22 @@ def test_async_evaluation_registration_does_not_reserve_evidence_vault(client, c
                 "eval_runner.loader.load_scenario_file",
                 return_value={
                     "id": "async-scenario",
-                    "workflow": {"nodes": [{"id": "n1", "task_description": "Run"}]},
+                    "workflow": {
+                        "nodes": [
+                            {
+                                "id": "n1",
+                                "task_description": "Run",
+                                "expected_outcome": [
+                                    {"target": "message", "expected": "ok", "mode": "regex"}
+                                ],
+                            }
+                        ]
+                    },
                 },
+            ),
+            patch(
+                "eval_runner.services.execution_readiness.evaluate_execution_checks",
+                return_value=[{"name": "Agent Endpoint", "status": "PASSED"}],
             ),
         ):
             response = client.post("/api/v1/evaluate", json={"path": str(scenario_path)})
@@ -292,8 +320,22 @@ def test_evaluate_forwards_execution_composer_providers_to_backend(client, conso
                 "eval_runner.loader.load_scenario_file",
                 return_value={
                     "id": "composed-scenario",
-                    "workflow": {"nodes": [{"id": "n1", "task_description": "Run"}]},
+                    "workflow": {
+                        "nodes": [
+                            {
+                                "id": "n1",
+                                "task_description": "Run",
+                                "expected_outcome": [
+                                    {"target": "message", "expected": "ok", "mode": "regex"}
+                                ],
+                            }
+                        ]
+                    },
                 },
+            ),
+            patch(
+                "eval_runner.services.execution_readiness.evaluate_execution_checks",
+                return_value=[{"name": "Agent Endpoint", "status": "PASSED"}],
             ),
         ):
             response = client.post(

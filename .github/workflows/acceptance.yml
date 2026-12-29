@@ -92,7 +92,6 @@ jobs:
           cat oracle.log
           exit 1
       - name: Verify the signed HTTPS oracle
-        if: vars.AGENTV_REQUIRE_SIGNED_TESTER_ORACLE == '1'
         env:
           AGENTV_REQUIRE_SIGNED_TESTER_ORACLE: '1'
           AGENTV_SIGNED_TESTER_CHECKOUT: .ci/agentv-tester

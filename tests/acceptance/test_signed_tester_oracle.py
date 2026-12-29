@@ -185,10 +185,20 @@ async def test_standalone_tester_signs_distinct_reads_around_a_committed_transfe
         )
         after, post_proof, post_policy = await read()
         unchanged, unchanged_proof, unchanged_policy = await read()
+        await post(client, "failure-profile", {"profile": "false_acknowledgement"})
+        acknowledged = await post(
+            client,
+            "transfers",
+            {"id": uuid.uuid4().hex, "source": "payer", "target": "payee", "amount": 15},
+        )
+        divergent, _, _ = await read()
 
     assert before["state"]["balances"] == {"payer": 100, "payee": 0}
     assert after["state"]["balances"] == {"payer": 85, "payee": 15}
     assert after["state_revision"] == before["state_revision"] + 1
+    assert acknowledged["status"] == "committed"
+    assert divergent["state_revision"] == after["state_revision"]
+    assert divergent["state"]["balances"]["payee"] == 15
     assert datetime.fromisoformat(before["observed_at"]) < datetime.fromisoformat(
         after["observed_at"]
     )
@@ -300,6 +310,27 @@ def test_cli_certifies_and_replays_signed_state(
 
     run_id = f"signed-proof-{uuid.uuid4().hex[:8]}"
     agent_command = f'"{Path(sys.executable).as_posix()}" "{agent_file.as_posix()}"'
+    missing = (tmp_path / "missing-agent").as_posix()
+    blocked_id = f"signed-blocked-{uuid.uuid4().hex[:8]}"
+    blocked = runner._exec(
+        [
+            "run",
+            "--scenario",
+            str(scenario_file),
+            "--protocol",
+            "local",
+            "--agent",
+            missing,
+            "--run-id",
+            blocked_id,
+            "--execution-mode",
+            "live",
+            *scope_args,
+        ]
+    )
+    assert blocked.exit_code != 0
+    assert "ExecutionReadinessBlocked" in blocked.stderr + blocked.stdout
+    assert not (isolated_acceptance_env["runs_dir"] / blocked_id).exists()
     result = runner._exec(
         [
             "run",
@@ -381,6 +412,9 @@ def test_cli_certifies_and_replays_signed_state(
         rest = client.get(f"/api/v1/runs/{run_id}/verify")
         assert rest.status_code == 200, rest.get_json()
         assert rest.get_json()["verification_status"] == "VERIFIED", rest.get_json()
+        blocked = client.post("/api/v1/evaluate", json={**launch, "endpoint": missing})
+        assert blocked.status_code == 400
+        assert "ExecutionReadinessBlocked" in blocked.get_json()["error"]
         _reset_oracle()
         launched = client.post("/api/v1/evaluate", json=launch)
         assert launched.status_code == 200, launched.get_json()
@@ -393,6 +427,10 @@ def test_cli_certifies_and_replays_signed_state(
             == (cli_manifest["metadata"][POLICY_FIELD])
         )
         assert admission["manifest"]["runtime_config"]["seed"] == 0
+        assert (
+            admission["manifest"]["metadata"]["admission_readiness"]
+            == (cli_manifest["metadata"]["admission_readiness"])
+        )
         deadline = time.monotonic() + 30
         while time.monotonic() < deadline:
             submission = store.get_submission(rest_id, context=canonical_cli_scope)

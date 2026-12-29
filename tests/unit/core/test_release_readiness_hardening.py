@@ -40,6 +40,9 @@ from eval_runner.signing_readiness import SigningReadinessResult
 def test_durable_status_rejection_marks_run_indeterminate_and_blocks_sync_return(monkeypatch):
     store = MagicMock()
     store.get_submission.return_value = {"state": "DISPATCHED", "context": None}
+    store.transition_submission.side_effect = lambda _run_id, _expected, state, **_: {
+        "state": state
+    }
     store.update_run_status.return_value = False
     store.get_manifest.return_value = {}
 
@@ -78,7 +81,9 @@ def test_submit_evaluation_rolls_back_dispatched_and_reconciles_dead_pid_orphans
         },
         "evaluation": {},
     }
-    req = resolve_execution_request({}, scen, scope=ctx, identifier="sc-orphan")
+    req = resolve_execution_request(
+        {"protocol": "in_process"}, scen, scope=ctx, identifier="sc-orphan"
+    )
 
     failing_backend = MagicMock()
     failing_backend.submit.side_effect = RuntimeError("dispatch boom")
@@ -119,6 +124,31 @@ def test_submit_evaluation_rolls_back_dispatched_and_reconciles_dead_pid_orphans
     assert store.get_submission("run-dead-pid", context=ctx)["reconciled_orphan"] is True
 
 
+def test_resume_claim_preserves_paused_lifecycle_and_can_recover_dead_owner(tmp_path):
+    store = LocalFileRunStore(tmp_path)
+    scope = {"tenant_id": "tenant-one"}
+    run_id = "run-paused-owner"
+    store.reserve_submission(
+        run_id=run_id,
+        scenario_id="scenario",
+        agent_id="agent",
+        metadata={},
+        context=scope,
+        idempotency_key="paused-manifest",
+    )
+    store.transition_submission(run_id, "RESERVED", "DISPATCHED", context=scope)
+    store.transition_submission(run_id, "DISPATCHED", "RUNNING", context=scope)
+    store.transition_submission(run_id, "RUNNING", "PAUSED_FOR_APPROVAL", context=scope)
+    claim = store.transition_submission(run_id, "PAUSED_FOR_APPROVAL", "RUNNING", context=scope)
+    assert claim["metadata"]["owner_pid"] == os.getpid()
+    assert store.get_lifecycle(run_id, context=scope) == "PAUSED_FOR_APPROVAL"
+    with pytest.raises(RuntimeError, match="SubmissionTransitionConflict"):
+        store.transition_submission(run_id, "PAUSED_FOR_APPROVAL", "RUNNING", context=scope)
+    with patch("eval_runner.reference.local_run_store._process_is_alive", return_value=False):
+        assert store.reconcile_orphaned_submissions(context=scope) == [run_id]
+    assert store.get_submission(run_id, context=scope)["state"] == "PAUSED_FOR_APPROVAL"
+
+
 def test_authorize_and_validate_preflight_shared_policy():
     scen = {
         "id": "sc-pfp",
@@ -137,6 +167,68 @@ def test_authorize_and_validate_preflight_shared_policy():
         authorize_and_validate_preflight(
             req, "wrong", bypass=True, actor_can_bypass=True, is_production=True
         )
+
+
+def test_admission_reruns_checks_and_never_bypasses_network_policy(tmp_path):
+    store = LocalFileRunStore(tmp_path / "runs")
+    backend = MagicMock()
+    scope = {"tenant_id": "launch-test"}
+    scenario = {
+        "id": "s",
+        "workflow": {
+            "nodes": [
+                {
+                    "id": "n",
+                    "task_description": "run",
+                    "expected_outcome": [{"target": "message", "expected": "done"}],
+                }
+            ]
+        },
+    }
+    kwargs = {
+        "scenario_data": scenario,
+        "identifier": "s",
+        "scope": scope,
+        "created_by": "actor",
+        "trusted_metadata": {},
+        "run_store": store,
+        "backend": backend,
+        "background": False,
+    }
+    unavailable = resolve_execution_request(
+        {"protocol": "local", "endpoint": str(tmp_path / "missing")}, scenario, scope=scope
+    )
+    with pytest.raises(ExecutionPreflightError, match="ExecutionReadinessBlocked"):
+        submit_evaluation(
+            run_id="blocked",
+            resolved_req=unavailable,
+            provided_fingerprint=unavailable.preflight_fingerprint,
+            **kwargs,
+        )
+    unsafe = resolve_execution_request(
+        {"protocol": "http", "endpoint": "file:///test"}, scenario, scope=scope
+    )
+    with pytest.raises(ExecutionPreflightError, match="ExecutionReadinessBlocked"):
+        submit_evaluation(
+            run_id="unsafe",
+            resolved_req=unsafe,
+            provided_fingerprint=unsafe.preflight_fingerprint,
+            bypass_readiness=True,
+            bypass_principal="operator",
+            **kwargs,
+        )
+    backend.submit.assert_not_called()
+    assert store.get_run("blocked", context=scope) is None
+    assert store.get_run("unsafe", context=scope) is None
+    manifest, _ = submit_evaluation(
+        run_id="bypassed",
+        resolved_req=unavailable,
+        bypass_readiness=True,
+        bypass_principal="operator",
+        **kwargs,
+    )
+    assert manifest.metadata["admission_readiness"]["bypassed_by"] == "operator"
+    assert manifest.metadata["admission_readiness"]["checks"][0]["status"] == "FAILED"
 
 
 def test_orthogonal_readiness_dimensions_and_local_executable_probe(tmp_path, monkeypatch):

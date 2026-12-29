@@ -599,11 +599,23 @@ def test_scenario_validation_rejects_invalid_edge_types_and_priority():
     valid_scenario = {
         "id": "scen_valid",
         "version": "1.0.0",
-        "nodes": [
-            {"id": "node1", "type": "task", "task_description": "First task"},
-            {"id": "node2", "type": "task", "task_description": "Second task"},
-        ],
-        "edges": [{"from": "node1", "to": "node2", "type": "sequential", "priority": 10}],
+        "workflow": {
+            "nodes": [
+                {
+                    "id": "node1",
+                    "type": "task",
+                    "task_description": "First task",
+                    "expected_outcome": [{"target": "message", "expected": "ok", "mode": "regex"}],
+                },
+                {
+                    "id": "node2",
+                    "type": "task",
+                    "task_description": "Second task",
+                    "expected_outcome": [{"target": "message", "expected": "ok", "mode": "regex"}],
+                },
+            ],
+            "edges": [{"from": "node1", "to": "node2", "type": "sequential", "priority": 10}],
+        },
     }
     res_v, err_v = validate_scenario_structure(valid_scenario)
     assert res_v is True

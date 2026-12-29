@@ -55,7 +55,15 @@ def test_evaluate_endpoint_security_service_key(client, tmp_path):
                     "compliance_level": "Standard",
                 },
                 "workflow": {
-                    "nodes": [{"id": "start", "task_description": "Verify programmatic auth"}],
+                    "nodes": [
+                        {
+                            "id": "start",
+                            "task_description": "Verify programmatic auth",
+                            "expected_outcome": [
+                                {"target": "message", "expected": "ok", "mode": "regex"}
+                            ],
+                        }
+                    ],
                     "edges": [],
                 },
                 "evaluation": {"metrics": []},
@@ -67,7 +75,13 @@ def test_evaluate_endpoint_security_service_key(client, tmp_path):
     headers = {"X-Api-Key": "test_service_key_67890"}
 
     # We must patch PROJECT_ROOT carefully before routes utilize it
-    with patch("eval_runner.config.PROJECT_ROOT", tmp_path):
+    with (
+        patch("eval_runner.config.PROJECT_ROOT", tmp_path),
+        patch(
+            "eval_runner.services.execution_readiness.evaluate_execution_checks",
+            return_value=[{"name": "Agent Endpoint", "status": "PASSED"}],
+        ),
+    ):
         # We still mock Thread to avoid side effects of actual execution
         with patch("threading.Thread") as mock_thread:
             response = client.post(
@@ -105,7 +119,15 @@ def test_evaluate_endpoint_security_dash_key_fallback(client, tmp_path):
                     "compliance_level": "Standard",
                 },
                 "workflow": {
-                    "nodes": [{"id": "start", "task_description": "Verify fallback execution"}],
+                    "nodes": [
+                        {
+                            "id": "start",
+                            "task_description": "Verify fallback execution",
+                            "expected_outcome": [
+                                {"target": "message", "expected": "ok", "mode": "regex"}
+                            ],
+                        }
+                    ],
                     "edges": [],
                 },
                 "evaluation": {"metrics": []},
@@ -123,6 +145,10 @@ def test_evaluate_endpoint_security_dash_key_fallback(client, tmp_path):
         patch("eval_runner.config.SERVICE_API_KEY", "fallback_dash_key"),
         patch("eval_runner.config.PROJECT_ROOT", tmp_path),
         patch.object(backend, "submit", return_value={"status": "started", "run_id": "run-test"}),
+        patch(
+            "eval_runner.services.execution_readiness.evaluate_execution_checks",
+            return_value=[{"name": "Agent Endpoint", "status": "PASSED"}],
+        ),
     ):
         app = create_app()
         app.config["TESTING"] = True

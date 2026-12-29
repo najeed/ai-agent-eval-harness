@@ -68,11 +68,15 @@ CASES = ["complete_chain", "altered_payload", "unsigned", "unknown_profile", "mi
 @pytest.mark.parametrize("case", CASES)
 async def test_digest_signature_release_matrix(real_chain, case, record_property):
     scenario, store, state = real_chain
+    chain_scope = state["scope"]
     # Ensure both artifact projections exceed the remote RAW limit.
     scenario["metadata"]["large_payload_release_probe"] = "x" * 12000
     run_id = "digest-release-" + case
     await DefaultRunner(run_store=store).run(
-        scenario, run_id=run_id, metadata={"execution_mode": "live"}, max_turns=1
+        scenario,
+        run_id=run_id,
+        metadata={"execution_mode": "live", "runtime_context": chain_scope},
+        max_turns=1,
     )
     assert state["balance"] == 75 and state["reads"][0] == 100
     key = IdentityService.get_private_key("system_id", auto_provision=False)
@@ -82,18 +86,22 @@ async def test_digest_signature_release_matrix(real_chain, case, record_property
         SignaturePolicy("system_id", "sha256:" + fingerprint(key.public_key()), key.public_key()),
     )
     issued = execute_industrial_certification(
-        run_id, run_store=store, scenario_data=scenario, signing_backend=backend
+        run_id,
+        run_store=store,
+        scenario_data=scenario,
+        signing_backend=backend,
+        context=chain_scope,
     )
     assert issued["certified"]
     assert len(raw_backend.calls) == 2
     certificate = copy.deepcopy(issued["manifest"])
-    exported = build_verification_package(run_id, run_store=store)
-    raw_trace = store.get_trace_bytes(run_id)
+    exported = build_verification_package(run_id, run_store=store, context=chain_scope)
+    raw_trace = store.get_trace_bytes(run_id, context=chain_scope)
     anchors = {
         identity: IdentityService.get_public_key(identity, auto_provision=False)
         for identity in ("system_id", "eval_kernel")
     }
-    _vr = TraceVerifier.verify_run(run_id, run_store=store)
+    _vr = TraceVerifier.verify_run(run_id, run_store=store, context=chain_scope)
     assert _vr["verified"]
     assert _independent_review(
         certificate, raw_trace, exported["evidence_graph"], scenario, True, anchors, strict=True

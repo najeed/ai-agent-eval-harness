@@ -207,6 +207,24 @@ class TestExecutionLifecycleContract:
             assert status["status"] == "FAILED"
             assert "Engine crash" in status.get("error", "")
 
+    def test_background_worker_without_a_submission_does_not_execute(self, tmp_path):
+        from unittest.mock import Mock
+
+        from eval_runner.reference.local_run_store import LocalFileRunStore
+
+        store = LocalFileRunStore(tmp_path)
+        execute = Mock()
+        backend = InProcessExecutionBackend(run_store=store, runner_callable=execute)
+        run_id = "bg-unclaimed-submission"
+        backend.submit(run_id, _STUB_SCENARIO, background=True, provider_submission=True)
+        thread = backend._threads[run_id]
+        thread.join(timeout=5)
+
+        assert not thread.is_alive()
+        execute.assert_not_called()
+        assert backend.status(run_id)["status"] == "INDETERMINATE"
+        assert store.get_run(run_id) is None
+
     def test_synchronous_submit_failure_re_raises_to_caller(self):
         """
         Contract: When background=False and execution raises, InProcessExecutionBackend

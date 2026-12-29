@@ -13,6 +13,29 @@ from eval_runner import loader
 pytestmark = pytest.mark.trust_root("empty")
 
 
+def test_executable_validation_reports_ambiguous_sequential_fanout():
+    scenario = {
+        "metadata": {"id": "fanout"},
+        "workflow": {
+            "nodes": [
+                {
+                    "id": name,
+                    "task_description": "Run task",
+                    "expected_outcome": [{"target": "message", "expected": "complete"}],
+                }
+                for name in ("start", "left", "right")
+            ],
+            "edges": [
+                {"source": "start", "target": "left", "type": "sequential"},
+                {"source": "start", "target": "right", "type": "sequential"},
+            ],
+        },
+    }
+    valid, errors = loader.validate_scenario_structure(scenario)
+    assert not valid
+    assert any("multiple sequential edges" in error for error in errors)
+
+
 def test_load_valid_scenario(tmp_path, monkeypatch):
     """Test loading a valid scenario file with proper v1.4 JSON structure."""
     scenario_content = {

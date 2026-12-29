@@ -85,7 +85,13 @@ async def test_execution_graph_canonical_identity(tmp_path, monkeypatch):
         ]
     )
 
-    with patch("eval_runner.engine.AgentAdapterRegistry.call_agent", side_effect=mock_call_agent):
+    with (
+        patch("eval_runner.engine.AgentAdapterRegistry.call_agent", side_effect=mock_call_agent),
+        patch(
+            "eval_runner.services.execution_readiness.evaluate_execution_checks",
+            return_value=[{"name": "Agent Endpoint", "status": "PASSED"}],
+        ),
+    ):
         res = await handle_run(args_run)
         assert res == 0
 
@@ -201,9 +207,15 @@ async def test_execution_graph_retry_and_failure(tmp_path, monkeypatch):
         ]
     )
 
-    with patch(
-        "eval_runner.engine.AgentAdapterRegistry.call_agent",
-        side_effect=mock_call_agent_with_retry,
+    with (
+        patch(
+            "eval_runner.engine.AgentAdapterRegistry.call_agent",
+            side_effect=mock_call_agent_with_retry,
+        ),
+        patch(
+            "eval_runner.services.execution_readiness.evaluate_execution_checks",
+            return_value=[{"name": "Agent Endpoint", "status": "PASSED"}],
+        ),
     ):
         res = await handle_run(args_run)
         assert res == 0

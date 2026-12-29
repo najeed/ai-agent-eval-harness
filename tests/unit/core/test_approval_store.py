@@ -1036,9 +1036,25 @@ class TestHitlResumeCliHandler:
                 outbound_payload_hash="h_rej",
             )
         )
-        with patch(
-            "eval_runner.reference.approval_store.get_default_approval_store",
-            return_value=store,
+        from agentv_runtime.scope import ScopeToken
+
+        with (
+            patch(
+                "eval_runner.reference.approval_store.get_default_approval_store",
+                return_value=store,
+            ),
+            patch(
+                "eval_runner.console.auth_manager.authenticate_cli_principal",
+                return_value=(
+                    {
+                        "id": "dr_bob",
+                        "principal_type": "human",
+                        "roles": ["admin"],
+                        "permissions": ["*"],
+                    },
+                    ScopeToken.from_tags({}, is_system=True),
+                ),
+            ),
         ):
             args = argparse.Namespace(
                 run_id="run_rej",
@@ -1070,9 +1086,25 @@ class TestHitlResumeCliHandler:
         )
         store.create_request(req)
 
-        with patch(
-            "eval_runner.reference.approval_store.get_default_approval_store",
-            return_value=store,
+        from agentv_runtime.scope import ScopeToken
+
+        with (
+            patch(
+                "eval_runner.reference.approval_store.get_default_approval_store",
+                return_value=store,
+            ),
+            patch(
+                "eval_runner.console.auth_manager.authenticate_cli_principal",
+                return_value=(
+                    {
+                        "id": "admin",
+                        "principal_type": "human",
+                        "roles": ["admin"],
+                        "permissions": ["*"],
+                    },
+                    ScopeToken.from_tags({}, is_system=True),
+                ),
+            ),
         ):
             args = argparse.Namespace(
                 run_id="run_done",
@@ -1098,10 +1130,24 @@ class TestHitlResumeCliHandler:
         )
         backend = MagicMock()
 
+        from agentv_runtime.scope import ScopeToken
+
         with (
             patch(
                 "eval_runner.reference.approval_store.get_default_approval_store",
                 return_value=store,
+            ),
+            patch(
+                "eval_runner.console.auth_manager.authenticate_cli_principal",
+                return_value=(
+                    {
+                        "id": "cli_reviewer",
+                        "principal_type": "human",
+                        "roles": ["admin"],
+                        "permissions": ["*"],
+                    },
+                    ScopeToken.from_tags({}, is_system=True),
+                ),
             ),
             patch(
                 "eval_runner.session_components.approval_manager.SessionApprovalManager",
@@ -1148,12 +1194,26 @@ class TestHitlResumeCliHandler:
             )
         )
 
+        from agentv_runtime.scope import ScopeToken
+
         with (
             patch(
                 "eval_runner.reference.approval_store.SQLiteApprovalStore", return_value=sql_store
             ),
             patch(
                 "eval_runner.reference.approval_store.FileApprovalStore", return_value=file_store
+            ),
+            patch(
+                "eval_runner.console.auth_manager.authenticate_cli_principal",
+                return_value=(
+                    {
+                        "id": "dr_sql",
+                        "principal_type": "human",
+                        "roles": ["admin"],
+                        "permissions": ["*"],
+                    },
+                    ScopeToken.from_tags({}, is_system=True),
+                ),
             ),
         ):
             # Sqlite override
@@ -1192,6 +1252,8 @@ class TestHitlResumeCliHandler:
         mock_backend = MagicMock()
         mock_backend.resume.return_value = {"status": "SUCCESS"}
 
+        from agentv_runtime.scope import ScopeToken
+
         with (
             patch(
                 "eval_runner.reference.approval_store.get_default_approval_store",
@@ -1200,6 +1262,18 @@ class TestHitlResumeCliHandler:
             patch(
                 "eval_runner.runtime_services.resolve_execution_backend",
                 return_value=mock_backend,
+            ),
+            patch(
+                "eval_runner.console.auth_manager.authenticate_cli_principal",
+                return_value=(
+                    {
+                        "id": "dr_alice",
+                        "principal_type": "human",
+                        "roles": ["admin"],
+                        "permissions": ["*"],
+                    },
+                    ScopeToken.from_tags({}, is_system=True),
+                ),
             ),
         ):
             args = argparse.Namespace(

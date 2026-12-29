@@ -813,6 +813,7 @@ class TestInProcessExecutionBackend:
         mock_sign = MagicMock()
         mock_cfg = MagicMock()
         mock_run_store = MagicMock()
+        mock_run_store.get_submission.return_value = None
 
         backend = InProcessExecutionBackend(
             runner_callable=mock_runner,
@@ -1082,6 +1083,7 @@ class TestInProcessExecutionBackend:
         mock_sign = MagicMock()
         mock_cfg = MagicMock()
         mock_run_store = MagicMock()
+        mock_run_store.get_submission.return_value = None
 
         b2 = InProcessExecutionBackend.get_instance(
             runner=mock_runner,

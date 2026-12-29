@@ -17,7 +17,13 @@ from typing import Any
 from jsonschema import ValidationError
 
 from . import config
-from .execution_ir import EdgeType, PlanValidationError, normalize_edge_type, workflow_cycle_errors
+from .execution_ir import (
+    EdgeType,
+    PlanValidationError,
+    compile_workflow,
+    normalize_edge_type,
+    workflow_cycle_errors,
+)
 from .trace_utils import load_events
 from .utils import normalize_uri
 
@@ -303,6 +309,11 @@ def validate_scenario_structure(
     if enforce_schema or "aes_version" in raw_data or "$schema" in raw_data:
         errors.extend(validate_scenario_schema(raw_data))
 
+    if not errors:
+        try:
+            compile_workflow(raw_data)
+        except (PlanValidationError, TypeError, ValueError) as exc:
+            errors.append(str(exc))
     return len(errors) == 0, errors
 
 

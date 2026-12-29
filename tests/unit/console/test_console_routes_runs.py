@@ -421,15 +421,31 @@ def test_resume_derives_reviewer_from_verified_principal(app, provider_scope):
 
     provider_scope.get_run.return_value = {"run_id": "r1"}
     approval_store = MagicMock()
-    req = MagicMock(run_id="r1", status="PENDING", required_role="compliance_officer")
+    req = MagicMock(
+        run_id="r1",
+        status="PENDING",
+        required_role="compliance_officer",
+        scope={},
+        metadata={},
+    )
     approval_store.get_request.return_value = req
 
-    with patch("eval_runner.runtime_services.resolve_approval_store", return_value=approval_store):
+    with (
+        patch("eval_runner.runtime_services.resolve_approval_store", return_value=approval_store),
+        patch("eval_runner.console.routes.runs.active_runtime_scope", return_value=None),
+        patch("eval_runner.console.routes.runs.active_runtime_context", return_value={}),
+    ):
         # 1. Reject when principal lacks required_role
         with app.test_request_context(
             "/v1/runs/r1/resume", method="POST", json={"approval_token": "tok1"}
         ):
-            g.verified_principal = {"name": "alice", "roles": ["developer"]}
+            g.verified_principal = {
+                "id": "alice",
+                "name": "alice",
+                "principal_type": "human",
+                "roles": ["developer"],
+                "permissions": ["*"],
+            }
             res, status = runs.resume_run("r1")
             assert status == 403
             assert "Reviewer role does not satisfy" in res.get_json()["error"]
@@ -450,7 +466,13 @@ def test_resume_derives_reviewer_from_verified_principal(app, provider_scope):
                 "/v1/runs/r1/resume", method="POST", json={"approval_token": "tok1"}
             ),
         ):
-            g.verified_principal = {"name": "alice", "roles": ["compliance_officer"]}
+            g.verified_principal = {
+                "id": "alice",
+                "name": "alice",
+                "principal_type": "human",
+                "roles": ["compliance_officer"],
+                "permissions": ["*"],
+            }
             res = runs.resume_run("r1")
             assert res.status_code == 200
             resolve_mock.assert_called_once()

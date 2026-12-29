@@ -726,12 +726,19 @@ class LocalFileRunStore(RunStore):
                     f"SubmissionTransitionConflict: expected {allowed}, "
                     f"found {submission.get('state')}"
                 )
+            claiming_resume = submission["state"] == "PAUSED_FOR_APPROVAL" and state == "RUNNING"
             record = self._read_json(self._record_path(vault)) or {}
             submission["state"] = state
+            if state == "RUNNING":
+                submission["metadata"] = {
+                    **(submission.get("metadata") or {}),
+                    "owner_pid": os.getpid(),
+                }
             submission["updated_at"] = datetime.now().astimezone().isoformat()
             record["submission"] = submission
-            record["status"] = state
-            record["lifecycle"] = state
+            if not claiming_resume:
+                record["status"] = state
+                record["lifecycle"] = state
             self._write_json(self._record_path(vault), record)
             return dict(submission)
 
@@ -1632,17 +1639,24 @@ class LocalFileRunStore(RunStore):
             with self._mutation_lock(entry):
                 latest = self._read_json(self._record_path(entry)) or {}
                 sub = latest.get("submission")
-                if isinstance(sub, dict) and sub.get("state") in (
-                    "RESERVED",
-                    "DISPATCHED",
-                    "RUNNING",
+                if (
+                    isinstance(sub, dict)
+                    and sub.get("state")
+                    in (
+                        "RESERVED",
+                        "DISPATCHED",
+                        "RUNNING",
+                    )
+                    and (sub.get("metadata") or {}).get("owner_pid") == owner_pid
                 ):
-                    sub["state"] = "FAILED"
+                    paused = latest.get("lifecycle") == "PAUSED_FOR_APPROVAL"
+                    recovery_state = "PAUSED_FOR_APPROVAL" if paused else "FAILED"
+                    sub["state"] = recovery_state
                     sub["reconciled_orphan"] = True
                     sub["updated_at"] = datetime.now().astimezone().isoformat()
                     latest["submission"] = sub
-                    latest["status"] = "FAILED"
-                    latest["lifecycle"] = "FAILED"
+                    latest["status"] = recovery_state
+                    latest["lifecycle"] = recovery_state
                     self._write_json(self._record_path(entry), latest)
                     reconciled.append(str(latest.get("run_id") or entry.name))
         return reconciled

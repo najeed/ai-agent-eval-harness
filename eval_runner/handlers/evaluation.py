@@ -728,7 +728,6 @@ async def handle_hitl_resume(args):
     run_id = getattr(args, "run_id", None)
     approval_token = getattr(args, "approval_token", None)
     decision = getattr(args, "decision", "APPROVED") or "APPROVED"
-    reviewer = getattr(args, "reviewer", "cli_reviewer") or "cli_reviewer"
     reason = getattr(args, "reason", None)
     store_override = getattr(args, "store", None)
 
@@ -745,6 +744,7 @@ async def handle_hitl_resume(args):
         return 1
 
     try:
+        from eval_runner.console.auth_manager import Permission, authenticate_cli_principal
         from eval_runner.execution_service import HitlResolutionError, resolve_and_resume_hitl
 
         from ..runtime_services import (
@@ -754,16 +754,20 @@ async def handle_hitl_resume(args):
             resolve_run_store,
         )
 
+        principal, scope = authenticate_cli_principal(Permission.HITL_RESOLVE)
+        reviewer = principal["id"]
         outcome = resolve_and_resume_hitl(
             run_id=run_id,
             approval_token=approval_token,
             decision=normalized_decision,
-            reviewer=reviewer,
+            verified_principal=principal,
             reason=reason,
             approval_store=resolve_approval_store(store_type=store_override),
             run_store=resolve_run_store(),
             backend=resolve_execution_backend(),
             plugin_manager=resolve_plugin_registry(),
+            scope=scope,
+            context=dict(scope.tags) or None,
             allow_already_resolved=True,
             background=False,
         )

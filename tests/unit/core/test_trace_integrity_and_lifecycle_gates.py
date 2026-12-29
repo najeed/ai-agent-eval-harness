@@ -751,7 +751,7 @@ def test_scenarios_readiness_and_evaluate_endpoints_with_fingerprint(tmp_path, m
                     "id": "n1",
                     "task_description": "probe",
                     "required_tools": [],
-                    "expected_outcome": [],
+                    "expected_outcome": [{"target": "message", "expected": "ok", "mode": "regex"}],
                 }
             ],
             "edges": [],
@@ -779,6 +779,10 @@ def test_scenarios_readiness_and_evaluate_endpoints_with_fingerprint(tmp_path, m
         patch.object(config, "PROJECT_ROOT", tmp_path),
         patch.object(config, "RUN_LOG_DIR", runs_dir),
         patch("eval_runner.reference.inprocess_backend.InProcessExecutionBackend.submit"),
+        patch(
+            "eval_runner.services.execution_readiness.evaluate_execution_checks",
+            return_value=[{"name": "Agent Endpoint", "status": "PASSED"}],
+        ),
     ):
         app = create_app()
         app.secret_key = "test_secret_key"

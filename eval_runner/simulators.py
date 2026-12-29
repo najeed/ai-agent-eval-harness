@@ -1684,6 +1684,37 @@ _INTERNAL_SIMULATOR_CLASSES = {
 }
 
 
+def scenario_relevant_shims(scenario, all_registered):
+    """Find registry shims referenced by the scenario workflow."""
+    relevant = set()
+    workflow = scenario.get("workflow", {})
+    if isinstance(workflow, list):
+        nodes = workflow
+    elif isinstance(workflow, dict):
+        nodes = workflow.get("nodes", [])
+    else:
+        nodes = []
+    all_tools = set(scenario.get("tools", {}).keys())
+    for node in nodes:
+        all_tools.update(node.get("required_tools", []))
+    for tool in all_tools:
+        for prefix in all_registered:
+            if tool.startswith(f"{prefix}_"):
+                relevant.add(prefix)
+    for node in nodes:
+        outcomes = node.get("expected_outcome", [])
+        if outcomes:
+            outcome_list = [outcomes] if isinstance(outcomes, dict) else outcomes
+            for outcome in outcome_list:
+                if not isinstance(outcome, dict):
+                    continue
+                target = outcome.get("target", "")
+                if target.startswith("shim:"):
+                    shim_id = target.split("shim:", 1)[1].split(".", 1)[0]
+                    relevant.add(shim_id)
+    return relevant
+
+
 def get_simulator_registry(plugin_manager=None) -> dict:
     """
     Returns a fresh registry of world shims (new instances).

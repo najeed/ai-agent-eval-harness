@@ -1206,11 +1206,16 @@ class DefaultRunner(BaseRunner):
             admitted_manifest = adapter_meta.get("execution_manifest")
             admitted_policies = None
             if provider_submission:
-                admitted_policies = (
-                    (admitted_manifest.get("metadata") or {}).get(POLICY_FIELD) or {}
+                admitted_metadata = (
+                    admitted_manifest.get("metadata") or {}
                     if isinstance(admitted_manifest, Mapping)
                     else {}
                 )
+                admitted_policies = admitted_metadata.get(POLICY_FIELD) or {}
+                if "admission_readiness" in admitted_metadata:
+                    cleaned_manifest_metadata["admission_readiness"] = admitted_metadata[
+                        "admission_readiness"
+                    ]
             source_policies = bind_source_proof_policies(
                 scenario_snapshot, exec_manifest_scope_digest, admitted=admitted_policies
             )
@@ -1874,6 +1879,28 @@ class DefaultRunner(BaseRunner):
                 span_context=ctx.span_context,
             )
 
+            from eval_runner.mutations.mutation_evidence import verify_proxy_fault_observations
+
+            proxy_records = [
+                record
+                for plugin in getattr(plugin_registry, "plugins", ()) or ()
+                if callable(collector := getattr(plugin, "collect_proxy_fault_observations", None))
+                for record in collector(ctx) or ()
+            ]
+            proxy_failures = verify_proxy_fault_observations(proxy_records, run_id=effective_run_id)
+            if proxy_failures:
+                raise ValueError("; ".join(proxy_failures))
+            for record in proxy_records:
+                emit(
+                    events.CoreEvents.PROXY_FAULT_OBSERVATION,
+                    {
+                        "run_id": effective_run_id,
+                        "evidence": dict(record["evidence"]),
+                        "evidence_hash": record["evidence_hash"],
+                    },
+                    span_context=ctx.span_context,
+                )
+
             trace_events: list[tuple[dict[str, Any], str]] = []
             trace_read_error: str | None = None
             raw_bytes = None
@@ -1910,6 +1937,20 @@ class DefaultRunner(BaseRunner):
                         if isinstance(event, dict)
                     ]
 
+                if proxy_records:
+                    persisted_proxy = {
+                        (event.get("evidence") or {}).get("event_id"): event.get("evidence_hash")
+                        for event, _ in trace_events
+                        if event.get("event") == events.CoreEvents.PROXY_FAULT_OBSERVATION
+                    }
+                    if any(
+                        persisted_proxy.get(record["evidence"]["event_id"])
+                        != record["evidence_hash"]
+                        for record in proxy_records
+                    ):
+                        raise ValueError(
+                            "Provider did not persist collected proxy fault observations"
+                        )
                 if not trace_events:
                     trace_read_error = "RunStorageProvider returned no trace events."
             except Exception as read_err:
@@ -1924,7 +1965,7 @@ class DefaultRunner(BaseRunner):
             physical_trace = (
                 isinstance(raw_bytes, bytes) and bool(raw_bytes) and trace_read_error is None
             )
-            if is_certification and not physical_trace:
+            if (is_certification or proxy_records) and not physical_trace:
                 fail_msg = (
                     f"Authoritative physical trace unreadable or missing for certification: "
                     f"{trace_read_error or 'trace stream was empty'}. "
@@ -2176,33 +2217,6 @@ class DefaultRunner(BaseRunner):
                 )
 
             fin_dict = finalization_record.to_dict()
-
-            seen_proxy_ids: set[str] = set()
-            for plugin in getattr(plugin_registry, "plugins", ()) or ():
-                collector = getattr(plugin, "collect_proxy_fault_observations", None)
-                if not callable(collector):
-                    continue
-                for rec in collector(ctx) or ():
-                    if not isinstance(rec, Mapping):
-                        continue
-                    ev = rec.get("evidence")
-                    ev_hash = rec.get("evidence_hash")
-                    if not isinstance(ev, Mapping) or not isinstance(ev_hash, str) or not ev_hash:
-                        continue
-                    ev_id = ev.get("event_id")
-                    if isinstance(ev_id, str) and ev_id:
-                        if ev_id in seen_proxy_ids:
-                            continue
-                        seen_proxy_ids.add(ev_id)
-                    emit(
-                        events.CoreEvents.PROXY_FAULT_OBSERVATION,
-                        {
-                            "run_id": effective_run_id,
-                            "evidence": dict(ev),
-                            "evidence_hash": ev_hash,
-                        },
-                        span_context=ctx.span_context,
-                    )
 
             emit(
                 events.CoreEvents.RUN_END,

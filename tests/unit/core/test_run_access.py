@@ -262,14 +262,30 @@ async def test_cli_submission_binds_same_scope_to_manifest_and_execution_metadat
     from eval_runner.execution_service import submit_cli_evaluation
 
     monkeypatch.setattr(config, "RUN_LOG_DIR", tmp_path / "runs")
-    with patch("eval_runner.runtime_services.resolve_execution_backend") as resolve_backend:
+    with (
+        patch("eval_runner.runtime_services.resolve_execution_backend") as resolve_backend,
+        patch(
+            "eval_runner.services.execution_readiness.evaluate_execution_checks",
+            return_value=[{"name": "Agent Endpoint", "status": "PASSED"}],
+        ),
+    ):
         backend = resolve_backend.return_value
         backend.submit.return_value = "submitted"
         result = await submit_cli_evaluation(
             scenario={
                 "id": "scoped-scenario",
                 "metadata": {"version": "1.0.0"},
-                "workflow": {"nodes": [{"id": "n1", "task_description": "Check"}]},
+                "workflow": {
+                    "nodes": [
+                        {
+                            "id": "n1",
+                            "task_description": "Check",
+                            "expected_outcome": [
+                                {"target": "message", "expected": "ok", "mode": "regex"}
+                            ],
+                        }
+                    ]
+                },
             },
             run_id="owned",
             attempts=1,

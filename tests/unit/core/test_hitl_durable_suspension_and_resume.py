@@ -1209,6 +1209,7 @@ async def test_evaluation_handler_catches_run_suspended_for_approval(capsys):
     args = argparse.Namespace(
         scenario="scen_dummy",
         agent=None,
+        protocol="in_process",
         k=1,
         mode=None,
         resumption_token=None,
@@ -1224,7 +1225,15 @@ async def test_evaluation_handler_catches_run_suspended_for_approval(capsys):
             "eval_runner.handlers.evaluation.loader.load_scenario",
             return_value={
                 "id": "scen_dummy",
-                "workflow": {"nodes": [{"id": "n1", "task_description": "Wire"}]},
+                "workflow": {
+                    "nodes": [
+                        {
+                            "id": "n1",
+                            "task_description": "Wire",
+                            "expected_outcome": [{"target": "message", "expected": "complete"}],
+                        }
+                    ]
+                },
             },
         ),
         patch("eval_runner.runtime_services.resolve_execution_backend") as resolve_backend,

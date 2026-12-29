@@ -122,7 +122,9 @@ def test_basic_field_policy_evaluator():
 def test_inprocess_execution_backend_lifecycle():
     from unittest.mock import MagicMock
 
-    backend = InProcessExecutionBackend(run_store=MagicMock())
+    mock_store = MagicMock()
+    mock_store.get_submission.return_value = None
+    backend = InProcessExecutionBackend(run_store=mock_store)
     assert backend.status("unknown") == {"status": "UNKNOWN"}
 
     # Mock submission state

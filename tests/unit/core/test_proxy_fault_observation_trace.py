@@ -83,14 +83,11 @@ def test_proxy_fault_observation_schema_and_mutation_delivery(tmp_path):
     assert errors == [], [e.message for e in errors]
 
     assert verify_proxy_fault_observations(proxy_events, ["tool_duplicate"], run_id=run_id) == []
-    assert (
-        fault_receipt_failures(
-            events,
-            required_faults=[("tool_duplicate", "process_legitimate_wire")],
-            run_id=run_id,
-        )
-        == []
-    )
+    assert fault_receipt_failures(
+        events,
+        required_faults=[("tool_duplicate", "process_legitimate_wire")],
+        run_id=run_id,
+    ) == ["MutationDeliveryEvidenceMissing:tool_duplicate:process_legitimate_wire"]
 
     for fault_name in ("stale_read", "false_acknowledgement"):
         f_obs = build_proxy_fault_observation(
@@ -112,14 +109,11 @@ def test_proxy_fault_observation_schema_and_mutation_delivery(tmp_path):
             },
         ]
         assert list(validator.iter_errors(f_events[1])) == []
-        assert (
-            fault_receipt_failures(
-                f_events,
-                required_faults=[(fault_name, "process_legitimate_wire")],
-                run_id=run_id,
-            )
-            == []
-        )
+        assert fault_receipt_failures(
+            f_events,
+            required_faults=[(fault_name, "process_legitimate_wire")],
+            run_id=run_id,
+        ) == [f"MutationDeliveryEvidenceMissing:{fault_name}:process_legitimate_wire"]
 
 
 def test_http_state_authority_connector_custom_attestation_header(monkeypatch):
