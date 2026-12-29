@@ -162,9 +162,8 @@ authority. It exposes:</p>
 declared expected final-state subset to the post-run oracle observation.</p>
 <div class="sl-heading-wrapper level-h3"><h3 id="signed-https-interoperability">Signed HTTPS interoperability</h3><a class="sl-anchor-link" href="#signed-https-interoperability"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore="">Section titled “Signed HTTPS interoperability”</span></a></div>
 <p>Pin <code dir="auto">AGENTV_TESTER_SHA</code> to a published tester commit containing
-<code dir="auto">requirements-signed-oracle.txt</code> and <code dir="auto">server/signed_oracle.py</code>. Set the
-repository variable <code dir="auto">AGENTV_REQUIRE_SIGNED_TESTER_ORACLE</code> to <code dir="auto">1</code> to require the
-signed HTTPS check in the acceptance release job. The check runs the tester in
+<code dir="auto">requirements-signed-oracle.txt</code> and <code dir="auto">server/signed_oracle.py</code>. The signed HTTPS
+check runs in release acceptance and gates publication. It starts the tester in
 a dedicated Python environment with its own temporary TLS certificate, signing
 key, and synthetic ledger. Core verifies signed reads before and after a
 transfer and rejects a response replayed under another challenge.</p>
