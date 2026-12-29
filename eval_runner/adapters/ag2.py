@@ -13,6 +13,8 @@ from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
+from eval_runner.run_event_payloads import external_human_input_payload
+
 from .. import config
 from ..events import CoreEvents, emit
 from ..plugins import BaseEvalPlugin
@@ -1067,18 +1069,20 @@ class AG2AdapterPlugin(BaseEvalPlugin, BaseAdapter):
                 summary["hitl_requests"] += 1
 
                 emit(
-                    CoreEvents.HITL_PAUSE,
-                    {
-                        "adapter": "ag2",
-                        "agent_id": agent_id,
-                        "message": self._event_value(
-                            event,
-                            "content",
-                            "message",
-                            "prompt",
-                            default="AG2 requested human input.",
-                        ),
-                    },
+                    CoreEvents.EXTERNAL_HUMAN_INPUT_REQUESTED,
+                    external_human_input_payload(
+                        **{
+                            "adapter": "ag2",
+                            "agent_id": agent_id,
+                            "message": self._event_value(
+                                event,
+                                "content",
+                                "message",
+                                "prompt",
+                                default="AG2 requested human input.",
+                            ),
+                        }
+                    ),
                     span_context=span_context,
                 )
                 continue

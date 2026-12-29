@@ -7,10 +7,10 @@ Orchestration logic for evaluation tasks.
 Supports multi-attempt (pass@k) loops and plugin interception.
 Returns first-class EvaluationResult contracts.
 """
-
 import asyncio  # noqa: E402
 import logging  # noqa: E402
 import os  # noqa: E402
+import time  # noqa: E402
 import uuid  # noqa: E402
 import warnings  # noqa: E402
 from abc import ABC, abstractmethod  # noqa: E402
@@ -19,6 +19,10 @@ from pathlib import Path  # noqa: E402
 from typing import Any  # noqa: E402
 
 from agentv_runtime.results import EvaluationResult  # noqa: E402
+from eval_runner.run_event_payloads import (  # noqa: E402
+    hitl_resume_payload,
+    public_approval_payload,
+)
 
 from . import config, events  # noqa: E402
 from .context import EvaluationContext  # noqa: E402
@@ -1538,11 +1542,29 @@ class DefaultRunner(BaseRunner):
                     self.run_store,
                     context=dict(runtime_context) if isinstance(runtime_context, Mapping) else None,
                 )
-            if is_resume and getattr(self, "_resume_authorization", None) is not None:
-                emit(
-                    events.CoreEvents.APPROVAL_RESOLVED,
-                    self._resume_authorization._request.to_dict(),
-                )
+            if is_resume:
+                authorization = self._resume_authorization or self._rejection_authorization
+                if authorization is not None:
+                    request = authorization._request
+                    emit(
+                        events.CoreEvents.APPROVAL_RESOLVED,
+                        public_approval_payload(request, resolved=True),
+                    )
+                    emit(
+                        events.CoreEvents.HITL_RESUME,
+                        hitl_resume_payload(
+                            run_id=effective_run_id,
+                            task_id=request.metadata["task_id"],
+                            approval_token=request.approval_token,
+                            response="[REJECTED]"
+                            if request.status == "REJECTED"
+                            else (request.decision_reason or request.decision or "APPROVED"),
+                            pause_start_ts=request.metadata.get("pause_start_ts"),
+                            resume_ts=time.time(),
+                            decision_ts=request.decided_at,
+                            pre_pause_duration_ms=request.metadata.get("pre_pause_duration_ms"),
+                        ),
+                    )
             emit(
                 events.CoreEvents.RUN_START,
                 {
@@ -1601,18 +1623,6 @@ class DefaultRunner(BaseRunner):
             for k in range(start_attempt, attempts + 1):
                 if self._rejection_authorization is not None:
                     rejected = self._rejection_authorization._request
-                    emit(events.CoreEvents.APPROVAL_RESOLVED, rejected.to_dict())
-                    emit(
-                        events.CoreEvents.HITL_RESUME,
-                        {
-                            "run_id": effective_run_id,
-                            "task_id": rejected.metadata["task_id"],
-                            "approval_token": rejected.approval_token,
-                            "response": "[REJECTED]",
-                            "decision": "REJECTED",
-                            "reason": rejected.decision_reason,
-                        },
-                    )
                     all_attempt_results.append(
                         [
                             {

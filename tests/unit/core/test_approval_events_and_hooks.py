@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock, patch
 
@@ -184,8 +185,9 @@ class TestSessionApprovalManagerDispatch:
         assert event.name == CoreEvents.APPROVAL_CREATED
         assert event.data["approval_token"] == req.approval_token
         assert event.data["run_id"] == "run_test_dispatch"
-        assert event.data["metadata"]["org_id"] == "tenant-corp"
-        assert event.data["metadata"]["task_id"] == "task_42"
+        assert "metadata" not in event.data
+        assert event.data["scope"] == req.scope
+        assert event.data["task_id"] == "task_42"
 
     def test_resolve_durable_request_dispatches_hook_and_emits_event(self, tmp_path: Path):
         bus = EventEmitter(run_id="run_test_resolve", async_mode=False)
@@ -233,36 +235,21 @@ class TestSessionApprovalManagerDispatch:
         assert not [e for e in emitted_events if e.name == CoreEvents.APPROVAL_RESOLVED]
         assert store.get_request(created.approval_token).decision == "APPROVED"
 
-    def test_fail_safe_isolation_when_bus_emit_fails(self, tmp_path: Path):
+    def test_required_event_failure_propagates_without_opening_pause(self, tmp_path: Path):
         failing_bus = MagicMock()
         failing_bus.emit.side_effect = RuntimeError("Broken event bus")
-
-        store = FileApprovalStore()
+        store = FileApprovalStore(base_dir=tmp_path / "approvals")
+        provider = _provider_for_run(tmp_path, "run_test_failsafe_bus")
         manager = SessionApprovalManager(
             run_id="run_test_failsafe_bus",
             approval_store=store,
             event_bus=failing_bus,
-            run_store=_provider_for_run(tmp_path, "run_test_failsafe_bus"),
+            run_store=provider,
         )
-
-        # create_durable_request must not raise
-        req = manager.create_durable_request(
-            turn_index=0,
-            action_payload={"step": "check"},
-            metadata={"org_id": "tenant-isolated"},
-        )
-        assert req is not None
-        assert req.status == "PENDING"
-
-        # resolve_durable_request must not raise
-        resolved = manager.resolve_durable_request(
-            approval_token=req.approval_token,
-            decision="REJECTED",
-            decided_by="security_scanner",
-            decision_reason="Policy violation",
-        )
-        assert resolved is not None
-        assert resolved.status == "REJECTED"
+        with pytest.raises(RuntimeError, match="Broken event bus"):
+            manager.create_durable_request(turn_index=0, action_payload={"step": "check"})
+        assert len(store.list_pending("run_test_failsafe_bus")) == 1
+        assert provider.get_run("run_test_failsafe_bus")["status"] != "PAUSED_FOR_APPROVAL"
 
     def test_fail_safe_isolation_when_plugin_trigger_fails(self, tmp_path: Path):
         plugin_mgr = MagicMock()
@@ -336,7 +323,7 @@ class TestSessionTenantProvenancePropagation:
                         agent_response={"action": "reboot_cluster", "prompt": "Approve action"},
                         history=[],
                         actions={},
-                        turn_ctx=MagicMock(task_id="task_pause_01"),
+                        turn_ctx=SimpleNamespace(task_id="task_pause_01"),
                     )
 
             mock_create.assert_called_once()
@@ -381,7 +368,7 @@ class TestSessionTenantProvenancePropagation:
                         agent_response={"action": "reboot_cluster", "prompt": "Approve action"},
                         history=[],
                         actions={},
-                        turn_ctx=MagicMock(task_id="task_pause_02"),
+                        turn_ctx=SimpleNamespace(task_id="task_pause_02"),
                     )
 
             mock_create.assert_called_once()

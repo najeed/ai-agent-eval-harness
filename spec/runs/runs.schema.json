@@ -6,10 +6,19 @@
     "http_source_proof": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["profile", "headers", "body"],
+      "required": [
+        "profile",
+        "headers",
+        "body"
+      ],
       "properties": {
-        "profile": {"type": "string"},
-        "nonce": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+        "profile": {
+          "type": "string"
+        },
+        "nonce": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
         "headers": {
           "type": "array",
           "minItems": 4,
@@ -18,38 +27,89 @@
             "type": "array",
             "minItems": 2,
             "maxItems": 2,
-            "items": {"type": "string", "maxLength": 4096}
+            "items": {
+              "type": "string",
+              "maxLength": 4096
+            }
           }
         },
-        "body": {"type": "string", "contentEncoding": "base64", "maxLength": 87384}
+        "body": {
+          "type": "string",
+          "contentEncoding": "base64",
+          "maxLength": 87384
+        }
       },
       "oneOf": [
         {
           "properties": {
-            "profile": {"const": "agentv.http-source-proof.rfc9421.live-read.v1"}
+            "profile": {
+              "const": "agentv.http-source-proof.rfc9421.live-read.v1"
+            }
           },
-          "required": ["nonce"]
+          "required": [
+            "nonce"
+          ]
         },
         {
           "properties": {
-            "profile": {"const": "agentv.http-source-proof.rfc9421.signed-representation.v1"}
+            "profile": {
+              "const": "agentv.http-source-proof.rfc9421.signed-representation.v1"
+            }
           },
-          "not": {"required": ["nonce"]}
+          "not": {
+            "required": [
+              "nonce"
+            ]
+          }
         }
       ]
     },
     "state_observation_identity": {
       "properties": {
-        "source_proof": {"$ref": "#/definitions/http_source_proof"}
+        "source_proof": {
+          "$ref": "#/definitions/http_source_proof"
+        }
       }
     },
     "state_transition_evidence": {
       "items": {
         "properties": {
-          "pre_observation_identity": {"$ref": "#/definitions/state_observation_identity"},
-          "post_observation_identity": {"$ref": "#/definitions/state_observation_identity"}
+          "pre_observation_identity": {
+            "$ref": "#/definitions/state_observation_identity"
+          },
+          "post_observation_identity": {
+            "$ref": "#/definitions/state_observation_identity"
+          }
         }
       }
+    },
+    "runEventIdentity": {
+      "type": "string",
+      "minLength": 1
+    },
+    "runEventNullableText": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "runEventTime": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "runEventDuration": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "runEventReceiptHash": {
+      "type": "string",
+      "pattern": "^sha3_256:[0-9a-f]{64}$",
+      "description": "SHA3-256 of the normalized exact JSON receipt before event-bus redaction; redacted public fields may not reproduce this hash."
     }
   },
   "type": "object",
@@ -401,10 +461,14 @@
         "event": {
           "const": "execution_graph_node"
         },
-        "transition_evidence": {"$ref": "#/definitions/state_transition_evidence"},
+        "transition_evidence": {
+          "$ref": "#/definitions/state_transition_evidence"
+        },
         "data": {
           "properties": {
-            "transition_evidence": {"$ref": "#/definitions/state_transition_evidence"}
+            "transition_evidence": {
+              "$ref": "#/definitions/state_transition_evidence"
+            }
           }
         },
         "scenario_node_id": {
@@ -755,6 +819,707 @@
         "turn",
         "response"
       ]
+    },
+    {
+      "title": "External Tool Call",
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "external_tool_call"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "run_id": {
+          "$ref": "#/definitions/runEventIdentity"
+        },
+        "_seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "_ts_iso": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "_sig": {
+          "type": "string",
+          "minLength": 1
+        },
+        "_sig_canonicalization": {
+          "const": "rfc8785"
+        },
+        "_sig_error": {
+          "type": "string"
+        },
+        "span_context": {
+          "type": "object"
+        },
+        "attempt_id": {
+          "$ref": "#/definitions/runEventIdentity"
+        },
+        "execution_instance_id": {
+          "$ref": "#/definitions/runEventIdentity"
+        },
+        "source": {
+          "const": "external_agent_telemetry"
+        },
+        "provenance": {
+          "const": "reported"
+        },
+        "node_id": {
+          "$ref": "#/definitions/runEventIdentity"
+        },
+        "task_id": {
+          "$ref": "#/definitions/runEventIdentity"
+        },
+        "tool": {
+          "$ref": "#/definitions/runEventIdentity"
+        },
+        "protocol": {
+          "$ref": "#/definitions/runEventIdentity"
+        },
+        "endpoint": {
+          "$ref": "#/definitions/runEventIdentity"
+        },
+        "turn": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "order": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "receipt_hash": {
+          "$ref": "#/definitions/runEventReceiptHash"
+        },
+        "arguments": {}
+      },
+      "required": [
+        "event",
+        "timestamp",
+        "run_id",
+        "_seq",
+        "source",
+        "provenance",
+        "node_id",
+        "task_id",
+        "attempt_id",
+        "execution_instance_id",
+        "tool",
+        "protocol",
+        "endpoint",
+        "turn",
+        "order",
+        "receipt_hash",
+        "arguments"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "title": "External Tool Result",
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "external_tool_result"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "run_id": {
+          "$ref": "#/definitions/runEventIdentity"
+        },
+        "_seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "_ts_iso": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "_sig": {
+          "type": "string",
+          "minLength": 1
+        },
+        "_sig_canonicalization": {
+          "const": "rfc8785"
+        },
+        "_sig_error": {
+          "type": "string"
+        },
+        "span_context": {
+          "type": "object"
+        },
+        "attempt_id": {
+          "$ref": "#/definitions/runEventIdentity"
+        },
+        "execution_instance_id": {
+          "$ref": "#/definitions/runEventIdentity"
+        },
+        "source": {
+          "const": "external_agent_telemetry"
+        },
+        "provenance": {
+          "const": "reported"
+        },
+        "node_id": {
+          "$ref": "#/definitions/runEventIdentity"
+        },
+        "task_id": {
+          "$ref": "#/definitions/runEventIdentity"
+        },
+        "tool": {
+          "$ref": "#/definitions/runEventIdentity"
+        },
+        "protocol": {
+          "$ref": "#/definitions/runEventIdentity"
+        },
+        "endpoint": {
+          "$ref": "#/definitions/runEventIdentity"
+        },
+        "turn": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "order": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "receipt_hash": {
+          "$ref": "#/definitions/runEventReceiptHash"
+        },
+        "result": {},
+        "result_summary": {}
+      },
+      "required": [
+        "event",
+        "timestamp",
+        "run_id",
+        "_seq",
+        "source",
+        "provenance",
+        "node_id",
+        "task_id",
+        "attempt_id",
+        "execution_instance_id",
+        "tool",
+        "protocol",
+        "endpoint",
+        "turn",
+        "order",
+        "receipt_hash",
+        "result"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "title": "Approval Created",
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "approval_created"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "run_id": {
+          "$ref": "#/definitions/runEventIdentity"
+        },
+        "_seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "_ts_iso": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "_sig": {
+          "type": "string",
+          "minLength": 1
+        },
+        "_sig_canonicalization": {
+          "const": "rfc8785"
+        },
+        "_sig_error": {
+          "type": "string"
+        },
+        "span_context": {
+          "type": "object"
+        },
+        "attempt_id": {
+          "$ref": "#/definitions/runEventIdentity"
+        },
+        "execution_instance_id": {
+          "$ref": "#/definitions/runEventIdentity"
+        },
+        "approval_token": {
+          "$ref": "#/definitions/runEventIdentity"
+        },
+        "turn_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "scope": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "scope_digest": {
+          "type": "string"
+        },
+        "outbound_payload_hash": {
+          "$ref": "#/definitions/runEventReceiptHash"
+        },
+        "prompt": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "task_id": {
+          "$ref": "#/definitions/runEventNullableText"
+        },
+        "pause_start_ts": {
+          "$ref": "#/definitions/runEventTime"
+        },
+        "required_role": {
+          "$ref": "#/definitions/runEventNullableText"
+        },
+        "checkpoint_id": {
+          "$ref": "#/definitions/runEventNullableText"
+        },
+        "manifest_id": {
+          "$ref": "#/definitions/runEventNullableText"
+        },
+        "rule_id": {
+          "$ref": "#/definitions/runEventNullableText"
+        },
+        "status": {
+          "const": "PENDING"
+        }
+      },
+      "required": [
+        "event",
+        "timestamp",
+        "run_id",
+        "_seq",
+        "approval_token",
+        "turn_index",
+        "scope",
+        "scope_digest",
+        "outbound_payload_hash",
+        "prompt",
+        "created_at",
+        "task_id",
+        "pause_start_ts",
+        "required_role",
+        "checkpoint_id",
+        "manifest_id",
+        "rule_id",
+        "status"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "title": "Approval Resolved",
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "approval_resolved"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "run_id": {
+          "$ref": "#/definitions/runEventIdentity"
+        },
+        "_seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "_ts_iso": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "_sig": {
+          "type": "string",
+          "minLength": 1
+        },
+        "_sig_canonicalization": {
+          "const": "rfc8785"
+        },
+        "_sig_error": {
+          "type": "string"
+        },
+        "span_context": {
+          "type": "object"
+        },
+        "attempt_id": {
+          "$ref": "#/definitions/runEventIdentity"
+        },
+        "execution_instance_id": {
+          "$ref": "#/definitions/runEventIdentity"
+        },
+        "approval_token": {
+          "$ref": "#/definitions/runEventIdentity"
+        },
+        "turn_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "scope": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "scope_digest": {
+          "type": "string"
+        },
+        "outbound_payload_hash": {
+          "$ref": "#/definitions/runEventReceiptHash"
+        },
+        "prompt": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "task_id": {
+          "$ref": "#/definitions/runEventNullableText"
+        },
+        "pause_start_ts": {
+          "$ref": "#/definitions/runEventTime"
+        },
+        "required_role": {
+          "$ref": "#/definitions/runEventNullableText"
+        },
+        "checkpoint_id": {
+          "$ref": "#/definitions/runEventNullableText"
+        },
+        "manifest_id": {
+          "$ref": "#/definitions/runEventNullableText"
+        },
+        "rule_id": {
+          "$ref": "#/definitions/runEventNullableText"
+        },
+        "status": {
+          "enum": [
+            "APPROVED",
+            "REJECTED"
+          ]
+        },
+        "decision": {
+          "enum": [
+            "APPROVED",
+            "REJECTED"
+          ]
+        },
+        "decided_by": {
+          "$ref": "#/definitions/runEventIdentity"
+        },
+        "decision_reason": {
+          "$ref": "#/definitions/runEventNullableText"
+        },
+        "decision_ts": {
+          "$ref": "#/definitions/runEventTime"
+        }
+      },
+      "required": [
+        "event",
+        "timestamp",
+        "run_id",
+        "_seq",
+        "approval_token",
+        "turn_index",
+        "scope",
+        "scope_digest",
+        "outbound_payload_hash",
+        "prompt",
+        "created_at",
+        "task_id",
+        "pause_start_ts",
+        "required_role",
+        "checkpoint_id",
+        "manifest_id",
+        "rule_id",
+        "status",
+        "decision",
+        "decided_by",
+        "decision_reason",
+        "decision_ts"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "APPROVED"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "decision": {
+                "const": "APPROVED"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "decision": {
+                "const": "REJECTED"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "title": "Hitl Pause",
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "hitl_pause"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "run_id": {
+          "$ref": "#/definitions/runEventIdentity"
+        },
+        "_seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "_ts_iso": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "_sig": {
+          "type": "string",
+          "minLength": 1
+        },
+        "_sig_canonicalization": {
+          "const": "rfc8785"
+        },
+        "_sig_error": {
+          "type": "string"
+        },
+        "span_context": {
+          "type": "object"
+        },
+        "attempt_id": {
+          "$ref": "#/definitions/runEventIdentity"
+        },
+        "execution_instance_id": {
+          "$ref": "#/definitions/runEventIdentity"
+        },
+        "task_id": {
+          "$ref": "#/definitions/runEventIdentity"
+        },
+        "prompt": {
+          "type": "string"
+        },
+        "status": {
+          "const": "PAUSED_FOR_APPROVAL"
+        },
+        "pause_start_ts": {
+          "$ref": "#/definitions/runEventTime"
+        },
+        "pre_pause_duration_ms": {
+          "$ref": "#/definitions/runEventDuration"
+        },
+        "timing_unavailable_reason": {
+          "$ref": "#/definitions/runEventNullableText"
+        },
+        "approval_token": {
+          "$ref": "#/definitions/runEventIdentity"
+        },
+        "checkpoint_id": {
+          "$ref": "#/definitions/runEventIdentity"
+        }
+      },
+      "required": [
+        "event",
+        "timestamp",
+        "run_id",
+        "_seq",
+        "task_id",
+        "prompt",
+        "status",
+        "pause_start_ts",
+        "pre_pause_duration_ms",
+        "timing_unavailable_reason"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "title": "Hitl Resume",
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "hitl_resume"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "run_id": {
+          "$ref": "#/definitions/runEventIdentity"
+        },
+        "_seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "_ts_iso": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "_sig": {
+          "type": "string",
+          "minLength": 1
+        },
+        "_sig_canonicalization": {
+          "const": "rfc8785"
+        },
+        "_sig_error": {
+          "type": "string"
+        },
+        "span_context": {
+          "type": "object"
+        },
+        "attempt_id": {
+          "$ref": "#/definitions/runEventIdentity"
+        },
+        "execution_instance_id": {
+          "$ref": "#/definitions/runEventIdentity"
+        },
+        "task_id": {
+          "$ref": "#/definitions/runEventIdentity"
+        },
+        "response": {
+          "type": "string"
+        },
+        "status": {
+          "const": "RESUMED"
+        },
+        "pause_start_ts": {
+          "$ref": "#/definitions/runEventTime"
+        },
+        "resume_ts": {
+          "type": "number"
+        },
+        "decision_ts": {
+          "$ref": "#/definitions/runEventTime"
+        },
+        "wait_duration_ms": {
+          "$ref": "#/definitions/runEventDuration"
+        },
+        "pre_pause_duration_ms": {
+          "$ref": "#/definitions/runEventDuration"
+        },
+        "timing_unavailable_reason": {
+          "$ref": "#/definitions/runEventNullableText"
+        },
+        "approval_token": {
+          "$ref": "#/definitions/runEventIdentity"
+        }
+      },
+      "required": [
+        "event",
+        "timestamp",
+        "run_id",
+        "_seq",
+        "task_id",
+        "response",
+        "status",
+        "pause_start_ts",
+        "resume_ts",
+        "decision_ts",
+        "wait_duration_ms",
+        "pre_pause_duration_ms",
+        "timing_unavailable_reason"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "title": "External Human Input Requested",
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "external_human_input_requested"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "run_id": {
+          "$ref": "#/definitions/runEventIdentity"
+        },
+        "_seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "_ts_iso": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "_sig": {
+          "type": "string",
+          "minLength": 1
+        },
+        "_sig_canonicalization": {
+          "const": "rfc8785"
+        },
+        "_sig_error": {
+          "type": "string"
+        },
+        "span_context": {
+          "type": "object"
+        },
+        "attempt_id": {
+          "$ref": "#/definitions/runEventIdentity"
+        },
+        "execution_instance_id": {
+          "$ref": "#/definitions/runEventIdentity"
+        },
+        "source": {
+          "const": "external_agent_telemetry"
+        },
+        "provenance": {
+          "const": "reported"
+        },
+        "adapter": {
+          "$ref": "#/definitions/runEventIdentity"
+        },
+        "agent_id": {
+          "$ref": "#/definitions/runEventIdentity"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "event",
+        "timestamp",
+        "run_id",
+        "_seq",
+        "source",
+        "provenance",
+        "adapter",
+        "agent_id",
+        "message"
+      ],
+      "additionalProperties": false
     }
   ]
 }

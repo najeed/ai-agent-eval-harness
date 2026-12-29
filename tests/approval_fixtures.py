@@ -24,6 +24,7 @@ def bound_resume(
     payload=None,
     state=None,
     status="APPROVED",
+    pause_start_ts=None,
     digest=None,
     **request_options,
 ):
@@ -38,6 +39,7 @@ def bound_resume(
         "manifest_id": manifest,
         "action_payload": payload,
         "composition_state": {"version": 1, "attempt_number": 1, "branch_id": "root"},
+        "pause_start_ts": pause_start_ts,
         **(state or {}),
     }
     if scope is not None:
@@ -45,6 +47,7 @@ def bound_resume(
     if scenario_hash is not None:
         checkpoint["scenario_version_id"] = scenario_hash
     checkpoints.save(run_id, "checkpoint", checkpoint)
+    request_options.setdefault("decided_by", "synthetic-reviewer" if status != "PENDING" else None)
     request = ApprovalRequest(
         approval_token=token,
         run_id=run_id,
@@ -55,7 +58,7 @@ def bound_resume(
         outbound_payload_hash=digest
         or "sha3_256:" + hashlib.sha3_256(canonical_json_encode(payload)).hexdigest(),
         action_payload=payload,
-        metadata={"task_id": task},
+        metadata={"task_id": task, "pause_start_ts": pause_start_ts},
         **request_options,
     )
     approvals.create_request(request)

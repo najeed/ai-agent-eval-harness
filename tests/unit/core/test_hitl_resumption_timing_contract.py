@@ -1,43 +1,32 @@
 """Resumed approval evidence preserves a nonnegative observed wait duration."""
 
 from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 
-from eval_runner.events import CoreEvents
 from eval_runner.session import SessionManager
 
 pytestmark = pytest.mark.trust_root("empty")
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize(
-    ("decided_at", "expected_ms"), [(0, 3000.0), (1002, 2000.0), (999, 3000.0)]
+    ("decided_at", "expected_ms"), [(None, 3000.0), (1002, 3000.0), (999, None)]
 )
-async def test_hitl_resumption_wait_uses_decision_time_only_when_available_and_ordered(
-    tmp_path, decided_at, expected_ms
-):
-    from tests.approval_fixtures import authorize_session
+def test_hitl_resumption_wait_uses_persisted_pause_and_actual_resume(decided_at, expected_ms):
+    from eval_runner.run_event_payloads import hitl_resume_payload
 
-    session = object.__new__(SessionManager)
-    session.run_id = "timed-resume"
-    session.approval_manager = SimpleNamespace(scope=None)
-    session.event_bus = MagicMock()
-    authorize_session(
-        session,
-        tmp_path,
-        task="transfer",
-        created_at=1000,
-        decided_at=decided_at,
-        decision_reason="reviewed",
+    evidence = hitl_resume_payload(
+        run_id="timed-resume",
+        task_id="gate",
+        response="reviewed",
+        pause_start_ts=1000,
+        resume_ts=1003,
+        decision_ts=decided_at,
     )
-    with patch("eval_runner.session.time.time", return_value=1003):
-        response = await session._handle_hitl(1, {}, [], {}, SimpleNamespace(task_id="transfer"))
-    assert response == "reviewed"
-    name, evidence = session.event_bus.emit.call_args.args
-    assert name == CoreEvents.HITL_RESUME
     assert evidence["wait_duration_ms"] == expected_ms
+    assert evidence["resume_ts"] == 1003
+    assert evidence["decision_ts"] == decided_at
 
 
 @pytest.mark.asyncio
@@ -54,4 +43,4 @@ async def test_hitl_resumption_without_optional_decision_text_reports_approved(t
     response = await session._handle_hitl(1, {}, [], {}, SimpleNamespace(task_id="transfer"))
     assert response == "APPROVED"
     assert binding.approvals.get_request(binding.request.approval_token).metadata["consumption"]
-    assert session.event_bus.emit.call_args.args[1]["response"] == "APPROVED"
+    session.event_bus.emit.assert_not_called()  # The runner is the sole durable resume emitter.

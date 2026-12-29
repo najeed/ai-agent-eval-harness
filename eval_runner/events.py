@@ -582,6 +582,7 @@ class CoreEvents:
     EXTERNAL_TOOL_RESULT = "external_tool_result"
     EVALUATION = "evaluation"
     ASSERTION_EVALUATED = "assertion_evaluated"
+    EXTERNAL_HUMAN_INPUT_REQUESTED = "external_human_input_requested"
     HITL_PAUSE = "hitl_pause"
     HITL_RESUME = "hitl_resume"
     APPROVAL_CREATED = "approval_created"

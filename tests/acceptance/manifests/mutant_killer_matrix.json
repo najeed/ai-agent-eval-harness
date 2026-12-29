@@ -5815,16 +5815,6 @@
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
       "test_name": "test_handle_hitl_token_and_ambient_decision_do_not_authorize_resume"
     },
-    "eval_runner/session.py::_handle_hitl::2984::and->or": {
-      "nodeid": "tests/unit/core/test_hitl_resumption_timing_contract.py::test_hitl_resumption_wait_uses_decision_time_only_when_available_and_ordered[999-3000.0]",
-      "test_file": "tests/unit/core/test_hitl_resumption_timing_contract.py",
-      "test_name": "test_hitl_resumption_wait_uses_decision_time_only_when_available_and_ordered"
-    },
-    "eval_runner/session.py::_handle_hitl::2985::and->or": {
-      "nodeid": "tests/unit/core/test_hitl_resumption_timing_contract.py::test_hitl_resumption_wait_uses_decision_time_only_when_available_and_ordered[999-3000.0]",
-      "test_file": "tests/unit/core/test_hitl_resumption_timing_contract.py",
-      "test_name": "test_hitl_resumption_wait_uses_decision_time_only_when_available_and_ordered"
-    },
     "eval_runner/session.py::_handle_hitl::3016::and->or": {
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_durable_approval_suspends_with_optional_checkpoint_handle[None]",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
@@ -6015,16 +6005,6 @@
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
       "test_name": "test_durable_approval_suspends_with_optional_checkpoint_handle"
     },
-    "eval_runner/session.py::_handle_hitl::3163::and->or": {
-      "nodeid": "tests/unit/core/test_hitl_resumption_timing_contract.py::test_hitl_resumption_wait_uses_decision_time_only_when_available_and_ordered[999-3000.0]",
-      "test_file": "tests/unit/core/test_hitl_resumption_timing_contract.py",
-      "test_name": "test_hitl_resumption_wait_uses_decision_time_only_when_available_and_ordered"
-    },
-    "eval_runner/session.py::_handle_hitl::3166::and->or": {
-      "nodeid": "tests/unit/core/test_hitl_resumption_timing_contract.py::test_hitl_resumption_wait_uses_decision_time_only_when_available_and_ordered[999-3000.0]",
-      "test_file": "tests/unit/core/test_hitl_resumption_timing_contract.py",
-      "test_name": "test_hitl_resumption_wait_uses_decision_time_only_when_available_and_ordered"
-    },
     "eval_runner/session.py::_handle_hitl::3187::APPROVED->PENDING": {
       "nodeid": "tests/unit/core/test_hitl_resumption_timing_contract.py::test_hitl_resumption_without_optional_decision_text_reports_approved",
       "test_file": "tests/unit/core/test_hitl_resumption_timing_contract.py",
@@ -6044,11 +6024,6 @@
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_durable_approval_suspends_with_optional_checkpoint_handle[None]",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
       "test_name": "test_durable_approval_suspends_with_optional_checkpoint_handle"
-    },
-    "eval_runner/session.py::_handle_hitl::3199::and->or": {
-      "nodeid": "tests/unit/core/test_hitl_resumption_timing_contract.py::test_hitl_resumption_wait_uses_decision_time_only_when_available_and_ordered[999-3000.0]",
-      "test_file": "tests/unit/core/test_hitl_resumption_timing_contract.py",
-      "test_name": "test_hitl_resumption_wait_uses_decision_time_only_when_available_and_ordered"
     },
     "eval_runner/session.py::_handle_hitl::3200::and->or": {
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_ci_mode_and_env_suspension_guards",
@@ -6089,16 +6064,6 @@
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_ci_mode_and_env_suspension_guards",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
       "test_name": "test_handle_hitl_ci_mode_and_env_suspension_guards"
-    },
-    "eval_runner/session.py::_handle_hitl::3204::and->or": {
-      "nodeid": "tests/unit/core/test_hitl_resumption_timing_contract.py::test_hitl_resumption_wait_uses_decision_time_only_when_available_and_ordered[999-3000.0]",
-      "test_file": "tests/unit/core/test_hitl_resumption_timing_contract.py",
-      "test_name": "test_hitl_resumption_wait_uses_decision_time_only_when_available_and_ordered"
-    },
-    "eval_runner/session.py::_handle_hitl::3207::and->or": {
-      "nodeid": "tests/unit/core/test_hitl_resumption_timing_contract.py::test_hitl_resumption_wait_uses_decision_time_only_when_available_and_ordered[999-3000.0]",
-      "test_file": "tests/unit/core/test_hitl_resumption_timing_contract.py",
-      "test_name": "test_hitl_resumption_wait_uses_decision_time_only_when_available_and_ordered"
     },
     "eval_runner/session.py::_handle_hitl::3210::APPROVED->PENDING": {
       "nodeid": "tests/unit/core/test_hitl_resumption_timing_contract.py::test_hitl_resumption_without_optional_decision_text_reports_approved",
@@ -6144,11 +6109,6 @@
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_tty_interactive_and_env_guards",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
       "test_name": "test_handle_hitl_tty_interactive_and_env_guards"
-    },
-    "eval_runner/session.py::_handle_hitl::3222::and->or": {
-      "nodeid": "tests/unit/core/test_hitl_resumption_timing_contract.py::test_hitl_resumption_wait_uses_decision_time_only_when_available_and_ordered[999-3000.0]",
-      "test_file": "tests/unit/core/test_hitl_resumption_timing_contract.py",
-      "test_name": "test_hitl_resumption_wait_uses_decision_time_only_when_available_and_ordered"
     },
     "eval_runner/session.py::_handle_hitl::3229::and->or": {
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_durable_approval_suspends_with_optional_checkpoint_handle[None]",
@@ -6235,11 +6195,6 @@
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
       "test_name": "test_handle_hitl_tty_interactive_and_env_guards"
     },
-    "eval_runner/session.py::_handle_hitl::3254::and->or": {
-      "nodeid": "tests/unit/core/test_hitl_resumption_timing_contract.py::test_hitl_resumption_wait_uses_decision_time_only_when_available_and_ordered[999-3000.0]",
-      "test_file": "tests/unit/core/test_hitl_resumption_timing_contract.py",
-      "test_name": "test_hitl_resumption_wait_uses_decision_time_only_when_available_and_ordered"
-    },
     "eval_runner/session.py::_handle_hitl::3254::or->and": {
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_tty_interactive_and_env_guards",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
@@ -6249,11 +6204,6 @@
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_tty_interactive_and_env_guards",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
       "test_name": "test_handle_hitl_tty_interactive_and_env_guards"
-    },
-    "eval_runner/session.py::_handle_hitl::3257::and->or": {
-      "nodeid": "tests/unit/core/test_hitl_resumption_timing_contract.py::test_hitl_resumption_wait_uses_decision_time_only_when_available_and_ordered[999-3000.0]",
-      "test_file": "tests/unit/core/test_hitl_resumption_timing_contract.py",
-      "test_name": "test_hitl_resumption_wait_uses_decision_time_only_when_available_and_ordered"
     },
     "eval_runner/session.py::_handle_hitl::3257::not->": {
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_ci_mode_and_env_suspension_guards",
@@ -13249,7 +13199,7 @@
       "test_name": "test_certificate_integrity_accepts_declared_scenario_hash_locations"
     }
   },
-  "total_mutants": 2520,
+  "total_mutants": 2510,
   "total_scopes": 129,
   "version": 1
 }

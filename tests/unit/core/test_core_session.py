@@ -1389,6 +1389,8 @@ def test_session_ingest_external_tool_receipts(base_scenario, tmp_path):
         node=node,
         protocol="http",
         endpoint="http://agent.local",
+        attempt_id=session.attempt_id,
+        execution_instance_id=node["id"] + ":attempt:1",
     )
     assert len(receipts) == 2
     assert receipts[0]["tool"] == "clinical_lookup"
@@ -1420,6 +1422,8 @@ def test_session_ingest_external_tool_receipts(base_scenario, tmp_path):
         node=node,
         protocol="openapi",
         endpoint="http://agent.local",
+        attempt_id=session.attempt_id,
+        execution_instance_id=node["id"] + ":attempt:1",
     )
     assert len(receipts_meta) == 1
     assert receipts_meta[0]["tool"] == "step_calc"
@@ -1442,6 +1446,8 @@ def test_session_ingest_external_tool_receipts(base_scenario, tmp_path):
         node=node,
         protocol="openapi",
         endpoint="http://agent.local",
+        attempt_id=session.attempt_id,
+        execution_instance_id=node["id"] + ":attempt:1",
     )
     assert len(receipts_dict) == 1
     assert receipts_dict[0]["tool"] == "request_human_review"
@@ -1466,6 +1472,8 @@ def test_session_ingest_external_tool_receipts(base_scenario, tmp_path):
         node=node,
         protocol="openapi",
         endpoint="http://agent.local",
+        attempt_id=session.attempt_id,
+        execution_instance_id=node["id"] + ":attempt:1",
     )
     assert len(receipts_list) == 1
     assert receipts_list[0]["tool"] == "check_criteria"
@@ -1486,6 +1494,8 @@ def test_session_ingest_external_tool_receipts(base_scenario, tmp_path):
         node=node,
         protocol="openapi",
         endpoint="http://agent.local",
+        attempt_id=session.attempt_id,
+        execution_instance_id=node["id"] + ":attempt:1",
     )
     assert len(receipts_meta_dict) == 1
     assert receipts_meta_dict[0]["tool"] == "submit_decision"
@@ -1505,36 +1515,51 @@ def test_session_ingest_external_tool_receipts(base_scenario, tmp_path):
         node=node,
         protocol="openapi",
         endpoint="http://agent.local",
+        attempt_id=session.attempt_id,
+        execution_instance_id=node["id"] + ":attempt:1",
     )
     assert len(receipts_meta_list) == 1
     assert receipts_meta_list[0]["tool"] == "send_notification"
 
     # 6. Non-dict or empty response
-    assert session._ingest_external_tool_receipts("raw_string", 7, node, "http", None) == []
-    assert session._ingest_external_tool_receipts({}, 7, node, "http", None) == []
-
-    # 7. Fallback on canonical json failure
-    import agentv_runtime.canonical as _canon_mod
-
-    orig_canonical_encode = _canon_mod.canonical_json_encode
-
-    def scoped_canonical_encode(obj):
-        if isinstance(obj, dict) and "event" not in obj and obj.get("tool") == "t_fb":
-            raise ValueError("encode fail")
-        return orig_canonical_encode(obj)
-
-    with patch(
-        "agentv_runtime.canonical.canonical_json_encode", side_effect=scoped_canonical_encode
-    ):
-        receipts_fallback = session._ingest_external_tool_receipts(
-            agent_response={"tool_calls": [{"tool": "t_fb", "arguments": {}}]},
-            turn=8,
-            node=node,
-            protocol="http",
-            endpoint=None,
+    assert (
+        session._ingest_external_tool_receipts(
+            "raw_string",
+            7,
+            node,
+            "http",
+            None,
+            attempt_id=session.attempt_id,
+            execution_instance_id=node["id"] + ":attempt:1",
         )
-        assert len(receipts_fallback) == 1
-        assert receipts_fallback[0]["receipt_hash"].startswith("sha3_256:")
+        == []
+    )
+    assert (
+        session._ingest_external_tool_receipts(
+            {},
+            7,
+            node,
+            "http",
+            None,
+            attempt_id=session.attempt_id,
+            execution_instance_id=node["id"] + ":attempt:1",
+        )
+        == []
+    )
+
+    # Non-JSON receipts cannot be silently re-encoded as strings and attested.
+    from eval_runner.run_event_payloads import RunEventProjectionError
+
+    with pytest.raises(RunEventProjectionError, match="canonical JSON"):
+        session._ingest_external_tool_receipts(
+            {"tool_calls": [{"tool": "lookup", "arguments": {"unsupported": object()}}]},
+            8,
+            node,
+            "http",
+            None,
+            attempt_id=session.attempt_id,
+            execution_instance_id=node["id"] + ":attempt:1",
+        )
 
 
 def test_session_psutil_import_error():
@@ -2264,7 +2289,18 @@ async def test_session_teardown_and_external_receipts_edge_cases(tmp_path):
 
     node = {"id": "n1"}
     resp_raw_non_dict = {"metadata": {"raw_response": "not_a_dict"}}
-    assert sess._ingest_external_tool_receipts(resp_raw_non_dict, 1, node, "http", None) == []
+    assert (
+        sess._ingest_external_tool_receipts(
+            resp_raw_non_dict,
+            1,
+            node,
+            "http",
+            None,
+            attempt_id=sess.attempt_id,
+            execution_instance_id=node["id"] + ":attempt:1",
+        )
+        == []
+    )
 
     resp_steps = {
         "metadata": {
@@ -2273,17 +2309,41 @@ async def test_session_teardown_and_external_receipts_edge_cases(tmp_path):
     }
 
     sess.forensics.record_external_receipts = MagicMock()
-    rec_steps = sess._ingest_external_tool_receipts(resp_steps, 1, node, "http", None)
+    rec_steps = sess._ingest_external_tool_receipts(
+        resp_steps,
+        1,
+        node,
+        "http",
+        None,
+        attempt_id=sess.attempt_id,
+        execution_instance_id=node["id"] + ":attempt:1",
+    )
     assert len(rec_steps) == 1
     sess.forensics.record_external_receipts.assert_called_once()
 
     del sess.forensics.record_external_receipts
-    rec_no_rec = sess._ingest_external_tool_receipts(resp_steps, 1, node, "http", None)
+    rec_no_rec = sess._ingest_external_tool_receipts(
+        resp_steps,
+        1,
+        node,
+        "http",
+        None,
+        attempt_id=sess.attempt_id,
+        execution_instance_id=node["id"] + ":attempt:1",
+    )
     assert len(rec_no_rec) == 1
 
     sess_no_forensics = _session_with_local_providers(tmp_path, "run_nf", {"id": "s_nf"})
     del sess_no_forensics.forensics
-    rec_nf = sess_no_forensics._ingest_external_tool_receipts(resp_steps, 1, node, "http", None)
+    rec_nf = sess_no_forensics._ingest_external_tool_receipts(
+        resp_steps,
+        1,
+        node,
+        "http",
+        None,
+        attempt_id=sess_no_forensics.attempt_id,
+        execution_instance_id=node["id"] + ":attempt:1",
+    )
     assert len(rec_nf) == 1
 
 

@@ -352,6 +352,7 @@ async def test_runner_resumption_preserves_manifest_and_completes(
     checkpoints.save(run_id, "reviewed-checkpoint", checkpoint)
     approval_store.create_request(
         ApprovalRequest(
+            decided_by="synthetic-reviewer",
             approval_token=token,
             run_id=run_id,
             turn_index=1,
@@ -515,6 +516,7 @@ async def test_cold_restart_hitl_bridge(tmp_path: Path, decision):
 
     approval_store.create_request(
         ApprovalRequest(
+            decided_by="synthetic-reviewer",
             approval_token=token,
             run_id=run_id,
             turn_index=1,

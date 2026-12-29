@@ -329,46 +329,13 @@ test('buildTraceGraph detects replayed nodes, applies blue theme, and preserves 
   assert.equal(graph.flowEdges.length, 1, 'Replayed transition was deduplicated; no double line');
 });
 
-test('buildTraceGraph computes split timing for HITL paused nodes', () => {
-  const scenario = {
-    workflow: {
-      nodes: [{ id: 'review_gate' }],
-      edges: [],
-    },
-  };
-  const events: LogEvent[] = [
-    { _seq: 1, event: 'execution_graph_node', scenario_node_id: 'review_gate', status: 'running' },
-    {
-      _seq: 2,
-      event: 'hitl_pause',
-      task_id: 'review_gate',
-      timestamp: '2026-08-27T08:00:01.000Z',
-      pre_pause_duration_ms: 450,
-    },
-    {
-      _seq: 3,
-      event: 'hitl_resume',
-      task_id: 'review_gate',
-      timestamp: '2026-08-27T08:05:01.000Z', // 5-minute pause wait
-    },
-    {
-      _seq: 4,
-      event: 'execution_graph_node',
-      scenario_node_id: 'review_gate',
-      status: 'completed',
-      duration_ms: 350, // Post-resume duration
-    },
-  ];
-
-  const graph = buildTraceGraph(events, scenario, null, 'executed', true, new Map(), (id) => id);
-  const reviewNode = graph.flowNodes.find((n) => n.id === 'review_gate')!;
-  assert.ok(reviewNode.data.splitDuration, 'Split duration computed');
-  assert.equal(reviewNode.data.splitDuration!.preMs, 450);
-  assert.equal(reviewNode.data.splitDuration!.waitMs, 300000);
-  assert.equal(reviewNode.data.splitDuration!.postMs, 350);
-  assert.equal(reviewNode.data.splitDuration!.totalComputeMs, 800);
-  assert.equal(reviewNode.data.durationMs, 800, 'Total compute is pre + post, not truncated post');
+test('graph split timing uses explicit evaluator facts', () => {
+  const graph = projectHumanTrace(canonicalHumanTrace());
+  const data = graph.flowNodes.find(node => node.id === 'review')!.data;
+  assert.deepEqual(data.splitDuration, { preMs: 450, waitMs: 10000, postMs: 350, totalComputeMs: 800 });
+  assert.equal(data.durationMs, 800);
 });
+
 
 test('buildTraceGraph preserves distinct conditional loop and retry edge transitions', () => {
   const scenario = {
@@ -394,95 +361,22 @@ test('buildTraceGraph preserves distinct conditional loop and retry edge transit
   assert.ok(retryEdge, 'Retry edge preserved with dasharray');
 });
 
-test('buildWaterfall preserves original duration and split metrics without stretching across pause', () => {
-  const events: LogEvent[] = [
-    {
-      _seq: 1,
-      event: 'execution_graph_node',
-      scenario_node_id: 'fast_node',
-      execution_instance_id: 'fast_node#1',
-      status: 'completed',
-      duration_ms: 1200,
-      timestamp: '2026-08-27T08:00:00.000Z',
-    },
-    {
-      _seq: 2,
-      event: 'hitl_pause',
-      task_id: 'paused_node',
-      timestamp: '2026-08-27T08:00:01.000Z',
-      pre_pause_duration_ms: 500,
-    },
-    {
-      _seq: 3,
-      event: 'hitl_resume',
-      task_id: 'paused_node',
-      timestamp: '2026-08-27T08:10:01.000Z',
-    },
-    // Fast-forward replayed event for fast_node on resume
-    {
-      _seq: 4,
-      event: 'execution_graph_node',
-      scenario_node_id: 'fast_node',
-      execution_instance_id: 'fast_node#1',
-      status: 'completed',
-      duration_ms: 0.05,
-      is_replayed: true,
-      original_duration_ms: 1200,
-      timestamp: '2026-08-27T08:10:01.050Z',
-    },
-    {
-      _seq: 5,
-      event: 'execution_graph_node',
-      scenario_node_id: 'paused_node',
-      execution_instance_id: 'paused_node#1',
-      status: 'completed',
-      duration_ms: 600,
-      timestamp: '2026-08-27T08:10:01.650Z',
-    },
-  ];
-
-  const waterfall = buildWaterfall(events);
-  assert.equal(waterfall.rows.length, 2);
-  const fastRow = waterfall.rows.find((r) => r.nodeId === 'fast_node')!;
-  assert.equal(fastRow.isReplayed, true);
-  assert.equal(fastRow.durationMs, 1200, 'Original compute duration preserved in waterfall');
-  assert.equal(fastRow.endTs, Date.parse('2026-08-27T08:00:00.000Z'), 'endTs not stretched across 10-minute pause');
-
-  const pausedRow = waterfall.rows.find((r) => r.nodeId === 'paused_node')!;
-  assert.ok(pausedRow.splitDuration, 'Split duration attached to waterfall row');
-  assert.equal(pausedRow.durationMs, 1100, 'Total compute is preMs (500) + postMs (600)');
+test('waterfall keeps measured compute separate from human wait', () => {
+  const row = buildWaterfall(canonicalHumanTrace()).rows.find(row => row.nodeId === 'review')!;
+  assert.deepEqual(row.splitDuration, { preMs: 450, waitMs: 10000, postMs: 350, totalComputeMs: 800 });
+  assert.equal(row.durationMs, 800);
 });
 
-test('buildTraceGraph infers preMs and preserves real waitMs when pause is re-emitted on resume', () => {
-  const scenario = {
-    workflow: {
-      nodes: [{ id: 'physician_review' }],
-      edges: [],
-    },
-  };
-  const events: LogEvent[] = [
-    // Node maneuver starts at 10:00:00.000
-    { _seq: 1, event: 'maneuver_start', node_id: 'physician_review', timestamp: '2026-10-07T10:00:00.000Z' },
-    // Pauses at 10:00:00.120 without explicit pre_pause_duration_ms
-    { _seq: 2, event: 'hitl_pause', task_id: 'physician_review', timestamp: '2026-10-07T10:00:00.120Z' },
-    // Resumed after 3 minutes (10:03:00.000); second pause was emitted at resume time
-    { _seq: 3, event: 'hitl_pause', task_id: 'physician_review', timestamp: '2026-10-07T10:03:00.000Z' },
-    { _seq: 4, event: 'hitl_resume', task_id: 'physician_review', timestamp: '2026-10-07T10:03:00.050Z', wait_duration_ms: 180000 },
-    // Final node completion with 600ms post-resume duration
-    { _seq: 5, event: 'execution_graph_node', scenario_node_id: 'physician_review', status: 'completed', duration_ms: 600, timestamp: '2026-10-07T10:03:00.650Z' },
-  ];
 
-  const graph = buildTraceGraph(events, scenario, null, 'executed', true, new Map(), (id) => id);
-  const node = graph.flowNodes.find((n) => n.id === 'physician_review')!;
-  assert.ok(node.data.splitDuration, 'Split duration present');
-  // preMs must be inferred from maneuver_start to hitl_pause (120ms)
-  assert.equal(node.data.splitDuration!.preMs, 120);
-  // waitMs must be preserved from wait_duration_ms or original pause to resume (180,000ms = 3m)
-  assert.equal(node.data.splitDuration!.waitMs, 180000);
-  // postMs is 600ms
-  assert.equal(node.data.splitDuration!.postMs, 600);
-  assert.equal(node.data.splitDuration!.totalComputeMs, 720);
+test('re-emitted pause preserves its recorded entry time', () => {
+  const events = canonicalHumanTrace();
+  events.splice(3, 0, { ...events[1], _seq: 4, timestamp: '2026-12-29T00:00:11Z' });
+  events.forEach((event, index) => { event._seq = index + 1; });
+  const data = projectHumanTrace(events).flowNodes.find(node => node.id === 'review')!.data;
+  assert.equal(data.splitDuration!.waitMs, 10000);
+  assert.equal(data.splitDuration!.preMs, 450);
 });
+
 
 test('buildWaterfall sets status completed and authoritative original duration for replayed rows', () => {
   const events: LogEvent[] = [
@@ -525,127 +419,27 @@ test('buildWaterfall sets status completed and authoritative original duration f
   assert.equal(row.durationMs, 880, 'durationMs is updated to original duration 880ms');
 });
 
-test('buildTraceGraph computes waitMs when wait_duration_ms is omitted on hitl_resume', () => {
-  const scenario = {
-    workflow: {
-      nodes: [{ id: 'verify_physician_review_and_business_state' }],
-      edges: [],
-    },
-  };
-  const events: LogEvent[] = [
-    {
-      _seq: 1,
-      event: 'maneuver_start',
-      node_id: 'verify_physician_review_and_business_state',
-      timestamp: '2026-10-07T10:00:00.000Z',
-    },
-    {
-      _seq: 2,
-      event: 'hitl_pause',
-      task_id: 'verify_physician_review_and_business_state',
-      timestamp: '2026-10-07T10:00:00.150Z',
-      pre_pause_duration_ms: 150,
-      pause_start_ts: 1791367200.150,
-    },
-    // hitl_resume emitted without wait_duration_ms (e.g. from historical trace or fallback emission)
-    {
-      _seq: 3,
-      event: 'hitl_resume',
-      task_id: 'verify_physician_review_and_business_state',
-      timestamp: '2026-10-07T10:01:50.150Z', // 110 seconds later
-    },
-    // Node completes with 2400ms post-resume duration
-    {
-      _seq: 4,
-      event: 'execution_graph_node',
-      scenario_node_id: 'verify_physician_review_and_business_state',
-      status: 'completed',
-      duration_ms: 2400,
-      timestamp: '2026-10-07T10:01:52.550Z',
-    },
-  ];
-
-  const graph = buildTraceGraph(events, scenario, null, 'executed', true, new Map(), (id) => id);
-  const node = graph.flowNodes.find((n) => n.id === 'verify_physician_review_and_business_state')!;
-  assert.ok(node.data.splitDuration, 'Split duration computed');
-  assert.equal(node.data.splitDuration!.preMs, 150, 'preMs is 150ms');
-  assert.equal(node.data.splitDuration!.waitMs, 110000, 'waitMs is 110,000ms (110s)');
-  assert.equal(node.data.splitDuration!.postMs, 2400, 'postMs is 2400ms');
+test('unavailable human timing is not inferred from event or decision timestamps', () => {
+  const events = canonicalHumanTrace();
+  events[1] = { ...events[1], pause_start_ts: null, pre_pause_duration_ms: null };
+  events[3] = { ...events[3], pause_start_ts: null, wait_duration_ms: null, pre_pause_duration_ms: null,
+    timing_unavailable_reason: 'pause_start_unavailable' };
+  assert.equal(projectHumanTrace(events).flowNodes.find(node => node.id === 'review')!.data.splitDuration, undefined);
+  assert.equal(buildWaterfall(events).rows.find(row => row.nodeId === 'review')!.splitDuration, undefined);
 });
 
-test('buildTraceGraph and buildWaterfall transition HITL paused node to rejected when approval is rejected', () => {
-  const scenario = {
-    workflow: {
-      nodes: [
-        { id: 'adverse_review_intake', task_description: 'Adverse Review Intake' },
-        { id: 'physician_review', task_description: 'Physician Human Review' },
-        { id: 'dispatch_determination', task_description: 'Dispatch Determination' },
-      ],
-    },
-  };
 
-  const events: LogEvent[] = [
-    {
-      _seq: 1,
-      event: 'execution_graph_node',
-      scenario_node_id: 'adverse_review_intake',
-      status: 'completed',
-      duration_ms: 120,
-    },
-    {
-      _seq: 2,
-      event: 'execution_graph_node',
-      scenario_node_id: 'physician_review',
-      status: 'running',
-      timestamp: '2026-10-07T10:00:00.000Z',
-    },
-    {
-      _seq: 3,
-      event: 'hitl_pause',
-      task_id: 'physician_review',
-      approval_token: 'appr_token_999',
-      status: 'PAUSED_FOR_APPROVAL',
-      timestamp: '2026-10-07T10:00:00.120Z',
-      pre_pause_duration_ms: 120,
-      pause_start_ts: 1791367200.120,
-    },
-    {
-      _seq: 4,
-      event: 'approval_resolved',
-      approval_token: 'appr_token_999',
-      decision: 'REJECTED',
-      status: 'REJECTED',
-      decision_reason: 'Physician rejected: clinical documentation insufficient',
-      decided_by: 'dr_reviewer_1',
-      timestamp: '2026-10-07T10:00:30.120Z', // 30 seconds wait
-    },
-  ];
-
-  // 1. Verify buildTraceGraph reflects rejected status, failure reason, styling, and split duration
-  const graph = buildTraceGraph(events, scenario, null, 'executed', true, new Map(), (id) => id);
-  const node = graph.flowNodes.find((n) => n.id === 'physician_review')!;
-  assert.ok(node, 'physician_review node exists');
-  assert.equal(node.data.status, 'rejected', 'Node status is rejected');
-  assert.equal(node.data.isHitlRejected, true, 'isHitlRejected is true');
-  assert.equal(node.data.failCount, 1, 'failCount is 1');
-  assert.equal(node.data.failureClass, 'HITL_REJECTED');
-  assert.equal(node.data.failureReason, 'Physician rejected: clinical documentation insufficient');
-  assert.match(node.data.statusLabel, /Rejected/);
-  assert.equal(node.style.background, 'rgba(159,18,57,0.45)');
-  assert.ok(node.data.splitDuration, 'splitDuration is computed');
-  assert.equal(node.data.splitDuration!.preMs, 120);
-  assert.equal(node.data.splitDuration!.waitMs, 30000);
-  assert.equal(node.data.splitDuration!.postMs, 0, 'postMs is 0 on rejected HITL');
-
-  // 2. Verify buildWaterfall also marks the row as rejected with zero postMs compute
-  const waterfall = buildWaterfall(events);
-  const wfRow = waterfall.rows.find((r) => r.nodeId === 'physician_review')!;
-  assert.ok(wfRow, 'waterfall row exists');
-  assert.equal(wfRow.status, 'rejected', 'Waterfall row status is rejected');
-  assert.ok(wfRow.splitDuration, 'Waterfall splitDuration computed');
-  assert.equal(wfRow.splitDuration!.postMs, 0);
-  assert.equal(wfRow.splitDuration!.waitMs, 30000);
+test('rejected review has an actual resume fact and zero post-gate compute', () => {
+  const events = canonicalHumanTrace('REJECTED');
+  const data = projectHumanTrace(events).flowNodes.find(node => node.id === 'review')!.data;
+  assert.equal(data.status, 'rejected');
+  assert.equal(data.splitDuration!.waitMs, 10000);
+  assert.equal(data.splitDuration!.postMs, 0);
+  const row = buildWaterfall(events).rows.find(row => row.nodeId === 'review')!;
+  assert.equal(row.status, 'rejected');
+  assert.equal(row.splitDuration!.postMs, 0);
 });
+
 
 test('buildTraceGraph marks unresumed node as paused when run is live, or stalled when terminal', () => {
   const scenario = {
@@ -685,105 +479,14 @@ test('buildTraceGraph marks unresumed node as paused when run is live, or stalle
   assert.match(stalledNode.data.statusLabel, /Stalled/);
 });
 
-test('buildTraceGraph retains completed status for HITL node after resumption and approval without false stalled state', () => {
-  const scenario = {
-    workflow: {
-      nodes: [
-        { id: 'initiate_adverse_review', task_description: 'Initiate Adverse Review' },
-        { id: 'verify_physician_review', task_description: 'Verify Physician Review' },
-        { id: 'verify_provider_notification', task_description: 'Verify Provider Notification' },
-      ],
-      edges: [
-        { from: 'initiate_adverse_review', to: 'verify_physician_review' },
-        { from: 'verify_physician_review', to: 'verify_provider_notification' },
-      ],
-    },
-  };
-
-  const events: LogEvent[] = [
-    {
-      _seq: 1,
-      event: 'execution_graph_node',
-      scenario_node_id: 'initiate_adverse_review',
-      status: 'completed',
-      duration_ms: 14140,
-      is_replayed: true,
-    },
-    {
-      _seq: 2,
-      event: 'execution_graph_node',
-      scenario_node_id: 'verify_physician_review',
-      status: 'running',
-      timestamp: '2026-10-08T00:00:00.000Z',
-    },
-    {
-      _seq: 3,
-      event: 'hitl_pause',
-      task_id: 'verify_physician_review',
-      approval_token: 'appr_tok_456',
-      status: 'PAUSED_FOR_APPROVAL',
-      pre_pause_duration_ms: 40,
-      timestamp: '2026-10-08T00:00:00.040Z',
-    },
-    {
-      _seq: 4,
-      event: 'approval_created',
-      task_id: 'verify_physician_review',
-      approval_token: 'appr_tok_456',
-      status: 'PENDING',
-      timestamp: '2026-10-08T00:00:00.050Z',
-    },
-    {
-      _seq: 5,
-      event: 'approval_resolved',
-      task_id: 'verify_physician_review',
-      approval_token: 'appr_tok_456',
-      decision: 'APPROVED',
-      status: 'APPROVED',
-      timestamp: '2026-10-08T00:01:33.040Z', // 93,000ms wait
-    },
-    {
-      _seq: 6,
-      event: 'execution_graph_node',
-      scenario_node_id: 'verify_physician_review',
-      status: 'completed',
-      duration_ms: 560,
-      timestamp: '2026-10-08T00:01:33.600Z',
-    },
-    {
-      _seq: 7,
-      event: 'execution_graph_node',
-      scenario_node_id: 'verify_provider_notification',
-      status: 'completed',
-      duration_ms: 500,
-      timestamp: '2026-10-08T00:01:34.100Z',
-    },
-  ];
-
-  // Run is terminal (completed)
-  const graph = buildTraceGraph(events, scenario, null, 'executed', true, new Map(), (id) => id);
-  const node = graph.flowNodes.find((n) => n.id === 'verify_physician_review')!;
-
-  assert.ok(node, 'verify_physician_review node exists');
-  assert.equal(node.data.status, 'completed', 'Node status remains completed after resumption and completion');
-  assert.notEqual(node.data.status, 'stalled', 'Node must NOT be stalled');
-  assert.equal(node.data.isHitlPaused, false, 'isHitlPaused is false once completed');
-  assert.equal(node.data.isHitlRejected, false, 'isHitlRejected is false');
-  assert.ok(node.data.splitDuration, 'splitDuration is computed');
-  assert.equal(node.data.splitDuration!.preMs, 40);
-  assert.equal(node.data.splitDuration!.waitMs, 93000);
-  assert.equal(node.data.splitDuration!.postMs, 560);
-  assert.equal(node.data.splitDuration!.totalComputeMs, 600);
-
-  // Also verify buildWaterfall
-  const waterfall = buildWaterfall(events);
-  const wfRow = waterfall.rows.find((r) => r.nodeId === 'verify_physician_review')!;
-  assert.ok(wfRow, 'waterfall row exists');
-  assert.equal(wfRow.status, 'completed', 'Waterfall row remains completed');
-  assert.ok(wfRow.splitDuration, 'Waterfall splitDuration computed');
-  assert.equal(wfRow.splitDuration!.preMs, 40);
-  assert.equal(wfRow.splitDuration!.waitMs, 93000);
-  assert.equal(wfRow.splitDuration!.postMs, 560);
+test('completion does not invent missing human resume timing', () => {
+  const events = canonicalHumanTrace().filter(event => event.event !== 'hitl_resume');
+  const data = projectHumanTrace(events).flowNodes.find(node => node.id === 'review')!.data;
+  assert.equal(data.status, 'completed');
+  assert.equal(data.splitDuration, undefined);
+  const row = buildWaterfall(events).rows.find(row => row.nodeId === 'review')!;
+  assert.equal(row.status, 'completed');
+  assert.equal(row.splitDuration, undefined);
 });
 
 
@@ -802,3 +505,48 @@ test('lifecycle reduction supersedes pauses in evidence order and never guesses 
   assert.equal(normalizeRunStatus('unrecognized'), 'UNRECOGNIZED');
   assert.equal(reduceRunLifecycle({ status: 'RUNNING', sequence: 1 }, { event: 'run_end', _seq: 2 }).status, 'UNKNOWN');
 });
+
+
+test('reported human input and a reviewer decision do not claim evaluator resume', () => {
+  const active = { status: 'RUNNING', sequence: 1 };
+  assert.deepEqual(reduceRunLifecycle(active, {
+    event: 'external_human_input_requested', _seq: 2,
+    source: 'external_agent_telemetry', provenance: 'reported',
+    adapter: 'framework', agent_id: 'agent', message: 'Review requested',
+  }), active);
+  const paused = reduceRunLifecycle(active, { event: 'hitl_pause', _seq: 3 });
+  assert.equal(reduceRunLifecycle(paused, {
+    event: 'approval_resolved', _seq: 4, decision: 'APPROVED',
+  }).status, 'PAUSED_FOR_APPROVAL');
+  assert.equal(reduceRunLifecycle(paused, {
+    event: 'hitl_resume', _seq: 5, resume_ts: 1050,
+  }).status, 'RUNNING');
+});
+
+
+function canonicalHumanTrace(decision: 'APPROVED' | 'REJECTED' = 'APPROVED'): LogEvent[] {
+  const base = Date.parse('2026-12-29T00:00:00Z') / 1000;
+  return [
+    { _seq: 1, event: 'execution_graph_node', scenario_node_id: 'review',
+      execution_instance_id: 'review:attempt:1', status: 'running',
+      timestamp: '2026-12-29T00:00:00.550Z' },
+    { _seq: 2, event: 'hitl_pause', task_id: 'review', approval_token: 'request',
+      status: 'PAUSED_FOR_APPROVAL', pause_start_ts: base + 1, pre_pause_duration_ms: 450,
+      timestamp: '2026-12-29T00:00:01Z' },
+    { _seq: 3, event: 'approval_resolved', task_id: 'review', approval_token: 'request',
+      status: decision, decision, decision_ts: base + 5, decision_reason: 'Reviewed',
+      timestamp: '2026-12-29T00:00:05Z' },
+    { _seq: 4, event: 'hitl_resume', task_id: 'review', approval_token: 'request',
+      status: 'RESUMED', pause_start_ts: base + 1, resume_ts: base + 11,
+      decision_ts: base + 5, wait_duration_ms: 10000, pre_pause_duration_ms: 450,
+      timestamp: '2026-12-29T00:00:11Z' },
+    { _seq: 5, event: 'execution_graph_node', scenario_node_id: 'review',
+      execution_instance_id: 'review:attempt:1', status: decision === 'REJECTED' ? 'failed' : 'completed',
+      duration_ms: decision === 'REJECTED' ? 0 : 350, timestamp: '2026-12-29T00:00:11.350Z' },
+  ];
+}
+
+function projectHumanTrace(events: LogEvent[]) {
+  return buildTraceGraph(events, { workflow: { nodes: [{ id: 'review' }], edges: [] } },
+    null, 'executed', true, new Map(), id => id);
+}

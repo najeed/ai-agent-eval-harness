@@ -4,6 +4,7 @@ import logging
 import secrets
 from collections.abc import Mapping
 from datetime import UTC, datetime
+from time import time as wall_time
 from typing import Any
 
 from agentv_runtime.interfaces import (
@@ -13,6 +14,7 @@ from agentv_runtime.interfaces import (
     ScopeMismatchError,
 )
 from agentv_runtime.scope import ScopeToken, get_active_scope_policy
+from eval_runner.run_event_payloads import public_approval_payload
 from eval_runner.runtime_services import resolve_approval_store
 
 logger = logging.getLogger(__name__)
@@ -213,6 +215,7 @@ class SessionApprovalManager:
                     details=getattr(self.plugin_manager, "last_rejection_details", None),
                 )
 
+        meta.setdefault("pause_start_ts", wall_time())
         token = secrets.token_urlsafe(24)
         created_at = datetime.now(UTC)
         resolved_manifest_id = manifest_id or meta.get("manifest_id")
@@ -278,6 +281,7 @@ class SessionApprovalManager:
                 "scope_digest": scope_digest,
                 "manifest_id": resolved_manifest_id,
                 "idempotency_key": idempotency_key,
+                "pause_start_ts": meta["pause_start_ts"],
             }
             if callable(self.state_provider):
                 try:
@@ -303,6 +307,7 @@ class SessionApprovalManager:
                     "scope_digest": scope_digest,
                     "manifest_id": resolved_manifest_id,
                     "idempotency_key": idempotency_key,
+                    "pause_start_ts": meta["pause_start_ts"],
                 }
             )
             checkpoint_id = self.checkpoint_manager.create_checkpoint(
@@ -318,6 +323,7 @@ class SessionApprovalManager:
                     "scope_digest": scope_digest,
                     "manifest_id": resolved_manifest_id,
                     "idempotency_key": idempotency_key,
+                    "pause_start_ts": meta["pause_start_ts"],
                 },
             )
 
@@ -367,17 +373,12 @@ class SessionApprovalManager:
                     exc,
                 )
 
-        # Emit CoreEvents.APPROVAL_CREATED event (best-effort, fail-safe)
-        try:
-            from eval_runner.events import CoreEvents, EventEmitter
+        # Required public evidence failures propagate; optional hooks are separate.
+        from eval_runner.events import CoreEvents, EventEmitter
 
-            bus = self.event_bus or EventEmitter.get_global()
-            bus.emit(CoreEvents.APPROVAL_CREATED, persisted.to_dict())
-        except Exception as exc:
-            logger.warning(
-                "[SessionApprovalManager] Failed to emit APPROVAL_CREATED event: %s",
-                exc,
-            )
+        payload = public_approval_payload(persisted)
+        bus = self.event_bus or EventEmitter.get_global()
+        bus.emit(CoreEvents.APPROVAL_CREATED, payload)
 
         return persisted
 

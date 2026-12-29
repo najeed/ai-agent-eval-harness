@@ -138,3 +138,22 @@ test('native EventSource EOF reconciles a pause-resume-success trace', async ({ 
   await expect(page.getByText('Trace: COMPLETE', { exact: true })).toBeVisible();
   expect(reads).toBeGreaterThanOrEqual(3);
 });
+
+
+test('framework human-input request does not impersonate an evaluator pause', async ({ page }) => {
+  await setup(page);
+  await emit(page, [
+    { event: 'run_start', _seq: 1 },
+    { event: 'external_human_input_requested', _seq: 2, adapter: 'framework',
+      agent_id: 'agent', message: 'Review requested', provenance: 'reported',
+      source: 'external_agent_telemetry' },
+  ]);
+  await expect(page.getByText('RUNNING', { exact: true })).toBeVisible();
+  await expect(page.getByText('PAUSED_FOR_APPROVAL', { exact: true })).toHaveCount(0);
+  await emit(page, [{ event: 'hitl_pause', _seq: 3, task_id: 'review', status: 'PAUSED_FOR_APPROVAL' }]);
+  await expect(page.getByText('PAUSED_FOR_APPROVAL', { exact: true })).toBeVisible();
+  await emit(page, [{ event: 'approval_resolved', _seq: 4, task_id: 'review', decision: 'APPROVED' }]);
+  await expect(page.getByText('PAUSED_FOR_APPROVAL', { exact: true })).toBeVisible();
+  await emit(page, [{ event: 'hitl_resume', _seq: 5, task_id: 'review', resume_ts: 1050 }]);
+  await expect(page.getByText('RUNNING', { exact: true })).toBeVisible();
+});

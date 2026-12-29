@@ -26,6 +26,47 @@ export const normalizeRunStatus = (value: unknown): string => {
   } as Record<string, string>)[status] ?? status;
 };
 
+type HumanPause = { pauseTs?: number; prePauseDurationMs?: number };
+type HumanResume = { resumeTs: number; waitDurationMs?: number; prePauseDurationMs?: number; pauseStartTs?: number };
+type HumanApproval = { status: string; decision?: string; reason?: string; token?: string; resolvedTs?: number };
+
+/** Index recorded facts only: an approval decision never manufactures execution resume. */
+export function indexHumanInteractions(events: LogEvent[]) {
+  const pauses = new Map<string, HumanPause>();
+  const resumes = new Map<string, HumanResume>();
+  const approvals = new Map<string, HumanApproval>();
+  const tokenTasks = new Map<string, string>();
+  for (const event of events) {
+    const token = typeof event.approval_token === 'string' ? event.approval_token : undefined;
+    const directTask = typeof event.task_id === 'string' ? event.task_id : undefined;
+    const task = directTask ?? (token ? tokenTasks.get(token) : undefined);
+    if (!task) continue;
+    if (token) tokenTasks.set(token, task);
+    if (event.event === 'hitl_pause') {
+      pauses.set(task, {
+        pauseTs: typeof event.pause_start_ts === 'number' ? event.pause_start_ts * 1000 : undefined,
+        prePauseDurationMs: typeof event.pre_pause_duration_ms === 'number' ? event.pre_pause_duration_ms : undefined,
+      });
+    } else if (event.event === 'hitl_resume' && typeof event.resume_ts === 'number') {
+      resumes.set(task, {
+        resumeTs: event.resume_ts * 1000,
+        waitDurationMs: typeof event.wait_duration_ms === 'number' ? event.wait_duration_ms : undefined,
+        prePauseDurationMs: typeof event.pre_pause_duration_ms === 'number' ? event.pre_pause_duration_ms : undefined,
+        pauseStartTs: typeof event.pause_start_ts === 'number' ? event.pause_start_ts * 1000 : undefined,
+      });
+    } else if (event.event === 'approval_created' || event.event === 'approval_resolved') {
+      approvals.set(task, {
+        status: typeof event.status === 'string' ? event.status : 'UNKNOWN',
+        decision: typeof event.decision === 'string' ? event.decision : undefined,
+        reason: typeof event.decision_reason === 'string' ? event.decision_reason : undefined,
+        token,
+        resolvedTs: typeof event.decision_ts === 'number' ? event.decision_ts * 1000 : undefined,
+      });
+    }
+  }
+  return { pauses, resumes, approvals };
+}
+
 export interface RunLifecycle { status: string; sequence: number }
 
 /** Forensic order controls lifecycle; transport cursors control delivery only. */
@@ -219,109 +260,7 @@ export const buildWaterfall = (
   }
 
   // Index HITL pauses, resumes, and approvals for split timing and status resolution
-  const hitlPauses = new Map<string, { pauseTs: number; prePauseDurationMs?: number }>();
-  const hitlResumes = new Map<string, { resumeTs: number; waitDurationMs?: number; prePauseDurationMs?: number; pauseStartTs?: number }>();
-  const tokenToTaskId = new Map<string, string>();
-  const approvalByTaskId = new Map<string, {
-    status: string;
-    decision?: string;
-    reason?: string;
-    token?: string;
-    resolvedTs?: number;
-  }>();
-
-  for (const e of orderedEvents) {
-    const rawTaskId = e.task_id || e.scenario_node_id || e.node_id;
-    const tId = rawTaskId ? String(rawTaskId) : undefined;
-    const tok = e.approval_token ? String(e.approval_token) : (e.token ? String(e.token) : undefined);
-    if (tId && tok) {
-      tokenToTaskId.set(tok, tId);
-    }
-    const ts = parseEventTimestamp(e);
-
-    if (e.event === 'hitl_pause' || e.event === 'HITL_PAUSE') {
-      if (tId) {
-        const existing = hitlPauses.get(tId);
-        const preDur = typeof e.pre_pause_duration_ms === 'number' ? e.pre_pause_duration_ms : undefined;
-        const validTs = Number.isFinite(ts) ? ts : Date.now();
-        if (!existing) {
-          hitlPauses.set(tId, { pauseTs: validTs, prePauseDurationMs: preDur });
-        } else {
-          if (Number.isFinite(ts) && ts < existing.pauseTs) {
-            existing.pauseTs = ts;
-          }
-          if (preDur != null && existing.prePauseDurationMs == null) {
-            existing.prePauseDurationMs = preDur;
-          }
-        }
-      }
-    } else if (e.event === 'hitl_resume' || e.event === 'HITL_RESUME') {
-      if (tId) {
-        const explicitResume = typeof e.resume_ts === 'number' ? e.resume_ts * 1000 : undefined;
-        const parsedTs = parseEventTimestamp(e);
-        const rTs = explicitResume ?? (Number.isFinite(parsedTs) ? parsedTs : Date.now());
-        const waitDur = typeof e.wait_duration_ms === 'number' ? e.wait_duration_ms : undefined;
-        const preDur = typeof e.pre_pause_duration_ms === 'number' ? e.pre_pause_duration_ms : undefined;
-        const pauseStartTs = typeof e.pause_start_ts === 'number' ? e.pause_start_ts * 1000 : undefined;
-        hitlResumes.set(tId, {
-          resumeTs: rTs,
-          waitDurationMs: waitDur,
-          prePauseDurationMs: preDur,
-          pauseStartTs,
-        });
-      }
-    } else if (e.event === 'approval_created' || e.event === 'APPROVAL_CREATED') {
-      if (tId) {
-        approvalByTaskId.set(tId, {
-          status: String(e.status || 'PENDING').toUpperCase(),
-          decision: e.decision ? String(e.decision).toUpperCase() : undefined,
-          token: tok,
-        });
-      }
-    } else if (
-      e.event === 'approval_resolved' ||
-      e.event === 'APPROVAL_RESOLVED' ||
-      e.event === 'approval_rejected' ||
-      e.event === 'APPROVAL_REJECTED'
-    ) {
-      let resolvedTaskId = e.metadata?.task_id || e.task_id || e.scenario_node_id || e.node_id;
-      if (!resolvedTaskId && tok && tokenToTaskId.has(tok)) {
-        resolvedTaskId = tokenToTaskId.get(tok);
-      }
-      if (!resolvedTaskId && hitlPauses.size === 1) {
-        resolvedTaskId = hitlPauses.keys().next().value;
-      }
-      const rawDecision = String(
-        e.decision ||
-        e.status ||
-        (e.event.toLowerCase().includes('reject') ? 'REJECTED' : '')
-      ).toUpperCase();
-      const reason = e.decision_reason || e.reason || e.message;
-      const targetId = resolvedTaskId ? String(resolvedTaskId) : undefined;
-      if (targetId) {
-        approvalByTaskId.set(targetId, {
-          status: rawDecision,
-          decision: rawDecision,
-          reason,
-          token: tok,
-          resolvedTs: Number.isFinite(ts) ? ts : undefined,
-        });
-
-        if (rawDecision === 'APPROVED' && !hitlResumes.has(targetId)) {
-          const pauseEntry = hitlPauses.get(targetId);
-          const resolvedTs = Number.isFinite(ts) ? ts : Date.now();
-          const pauseStartTs = pauseEntry?.pauseTs;
-          const waitDurationMs = pauseStartTs && resolvedTs > pauseStartTs ? resolvedTs - pauseStartTs : undefined;
-          hitlResumes.set(targetId, {
-            resumeTs: resolvedTs,
-            waitDurationMs,
-            prePauseDurationMs: pauseEntry?.prePauseDurationMs,
-            pauseStartTs,
-          });
-        }
-      }
-    }
-  }
+  const { pauses: hitlPauses, resumes: hitlResumes, approvals: approvalByTaskId } = indexHumanInteractions(orderedEvents);
 
   for (const e of orderedEvents) {
     if (e.event !== 'execution_graph_node') continue;
@@ -376,49 +315,21 @@ export const buildWaterfall = (
     const isApprovalRejected =
       approvalInfo?.decision === 'REJECTED' ||
       approvalInfo?.status === 'REJECTED';
-    const isApprovalApproved =
-      approvalInfo?.decision === 'APPROVED' ||
-      approvalInfo?.status === 'APPROVED';
 
     if (isApprovalRejected) {
       r.status = 'rejected';
-    } else if (pauseInfo && !resumeInfo && !isApprovalApproved && r.status === 'running') {
+    } else if (pauseInfo && !resumeInfo && r.status === 'running') {
       r.status = 'paused';
     }
 
-    if (pauseInfo) {
-      let preMs = pauseInfo.prePauseDurationMs ?? resumeInfo?.prePauseDurationMs ?? 0;
-      if (preMs === 0) {
-        const startTs = nodeStartMap.get(r.nodeId);
-        if (startTs != null && pauseInfo.pauseTs >= startTs) {
-          preMs = Math.max(0, pauseInfo.pauseTs - startTs);
-        }
+    if (pauseInfo && resumeInfo) {
+      const preMs = pauseInfo.prePauseDurationMs ?? resumeInfo.prePauseDurationMs;
+      const waitMs = resumeInfo.waitDurationMs;
+      const postMs = isApprovalRejected ? 0 : r.durationMs;
+      if (preMs != null && waitMs != null && postMs != null) {
+        r.splitDuration = { preMs, waitMs, postMs, totalComputeMs: preMs + postMs };
+        r.durationMs = r.splitDuration.totalComputeMs;
       }
-
-      const pauseStart = resumeInfo?.pauseStartTs ?? pauseInfo.pauseTs;
-      let waitMs = 0;
-      if (resumeInfo?.waitDurationMs != null && resumeInfo.waitDurationMs >= 0) {
-        waitMs = resumeInfo.waitDurationMs;
-      } else if (resumeInfo && resumeInfo.resumeTs > pauseStart) {
-        waitMs = Math.max(0, resumeInfo.resumeTs - pauseStart);
-      } else if (isApprovalRejected && approvalInfo?.resolvedTs && approvalInfo.resolvedTs > pauseStart) {
-        waitMs = Math.max(0, approvalInfo.resolvedTs - pauseStart);
-      } else if (approvalInfo?.resolvedTs && approvalInfo.resolvedTs > pauseStart) {
-        waitMs = Math.max(0, approvalInfo.resolvedTs - pauseStart);
-      } else if (r.endTs != null && r.endTs > pauseStart) {
-        // Robust fallback: if wait duration wasn't stamped, calculate from elapsed span between pause and completion minus post-pause compute
-        const postEstimate = r.durationMs ?? 0;
-        waitMs = Math.max(0, (r.endTs - pauseStart) - postEstimate);
-      }
-
-      const postMs = isApprovalRejected ? 0 : (r.durationMs ?? 0);
-      r.splitDuration = {
-        preMs: Math.round(preMs * 100) / 100,
-        waitMs: Math.round(waitMs * 100) / 100,
-        postMs: Math.round(postMs * 100) / 100,
-        totalComputeMs: Math.round((preMs + postMs) * 100) / 100,
-      };
-      r.durationMs = r.splitDuration.totalComputeMs;
     }
   }
 
@@ -1060,109 +971,7 @@ export const buildTraceGraph = (
   }
 
   // Index HITL pauses, resumes, and approvals for split timing and status resolution across graph nodes
-  const hitlPauseMap = new Map<string, { pauseTs: number; prePauseDurationMs?: number }>();
-  const hitlResumeMap = new Map<string, { resumeTs: number; waitDurationMs?: number; prePauseDurationMs?: number; pauseStartTs?: number }>();
-  const tokenToTaskId = new Map<string, string>();
-  const approvalByTaskId = new Map<string, {
-    status: string;
-    decision?: string;
-    reason?: string;
-    token?: string;
-    resolvedTs?: number;
-  }>();
-
-  for (const ev of normalizedEvents) {
-    const rawTaskId = ev.task_id || ev.scenario_node_id || ev.node_id;
-    const tId = rawTaskId ? String(rawTaskId) : undefined;
-    const tok = ev.approval_token ? String(ev.approval_token) : (ev.token ? String(ev.token) : undefined);
-    if (tId && tok) {
-      tokenToTaskId.set(tok, tId);
-    }
-    const ts = parseEventTimestamp(ev);
-
-    if (ev.event === 'hitl_pause' || ev.event === 'HITL_PAUSE') {
-      if (tId) {
-        const existing = hitlPauseMap.get(tId);
-        const preDur = typeof ev.pre_pause_duration_ms === 'number' ? ev.pre_pause_duration_ms : undefined;
-        const validTs = Number.isFinite(ts) ? ts : Date.now();
-        if (!existing) {
-          hitlPauseMap.set(tId, { pauseTs: validTs, prePauseDurationMs: preDur });
-        } else {
-          if (Number.isFinite(ts) && ts < existing.pauseTs) {
-            existing.pauseTs = ts;
-          }
-          if (preDur != null && existing.prePauseDurationMs == null) {
-            existing.prePauseDurationMs = preDur;
-          }
-        }
-      }
-    } else if (ev.event === 'hitl_resume' || ev.event === 'HITL_RESUME') {
-      if (tId) {
-        const explicitResume = typeof ev.resume_ts === 'number' ? ev.resume_ts * 1000 : undefined;
-        const parsedTs = parseEventTimestamp(ev);
-        const rTs = explicitResume ?? (Number.isFinite(parsedTs) ? parsedTs : Date.now());
-        const waitDur = typeof ev.wait_duration_ms === 'number' ? ev.wait_duration_ms : undefined;
-        const preDur = typeof ev.pre_pause_duration_ms === 'number' ? ev.pre_pause_duration_ms : undefined;
-        const pauseStartTs = typeof ev.pause_start_ts === 'number' ? ev.pause_start_ts * 1000 : undefined;
-        hitlResumeMap.set(tId, {
-          resumeTs: rTs,
-          waitDurationMs: waitDur,
-          prePauseDurationMs: preDur,
-          pauseStartTs,
-        });
-      }
-    } else if (ev.event === 'approval_created' || ev.event === 'APPROVAL_CREATED') {
-      if (tId) {
-        approvalByTaskId.set(tId, {
-          status: String(ev.status || 'PENDING').toUpperCase(),
-          decision: ev.decision ? String(ev.decision).toUpperCase() : undefined,
-          token: tok,
-        });
-      }
-    } else if (
-      ev.event === 'approval_resolved' ||
-      ev.event === 'APPROVAL_RESOLVED' ||
-      ev.event === 'approval_rejected' ||
-      ev.event === 'APPROVAL_REJECTED'
-    ) {
-      let resolvedTaskId = ev.metadata?.task_id || ev.task_id || ev.scenario_node_id || ev.node_id;
-      if (!resolvedTaskId && tok && tokenToTaskId.has(tok)) {
-        resolvedTaskId = tokenToTaskId.get(tok);
-      }
-      if (!resolvedTaskId && hitlPauseMap.size === 1) {
-        resolvedTaskId = hitlPauseMap.keys().next().value;
-      }
-      const rawDecision = String(
-        ev.decision ||
-        ev.status ||
-        (ev.event.toLowerCase().includes('reject') ? 'REJECTED' : '')
-      ).toUpperCase();
-      const reason = ev.decision_reason || ev.reason || ev.message;
-      const targetId = resolvedTaskId ? String(resolvedTaskId) : undefined;
-      if (targetId) {
-        approvalByTaskId.set(targetId, {
-          status: rawDecision,
-          decision: rawDecision,
-          reason,
-          token: tok,
-          resolvedTs: Number.isFinite(ts) ? ts : undefined,
-        });
-
-        if (rawDecision === 'APPROVED' && !hitlResumeMap.has(targetId)) {
-          const pauseEntry = hitlPauseMap.get(targetId);
-          const resolvedTs = Number.isFinite(ts) ? ts : Date.now();
-          const pauseStartTs = pauseEntry?.pauseTs;
-          const waitDurationMs = pauseStartTs && resolvedTs > pauseStartTs ? resolvedTs - pauseStartTs : undefined;
-          hitlResumeMap.set(targetId, {
-            resumeTs: resolvedTs,
-            waitDurationMs,
-            prePauseDurationMs: pauseEntry?.prePauseDurationMs,
-            pauseStartTs,
-          });
-        }
-      }
-    }
-  }
+  const { pauses: hitlPauseMap, resumes: hitlResumeMap, approvals: approvalByTaskId } = indexHumanInteractions(normalizedEvents);
 
   const selectedId =
     selection?.scenario_node_id || selection?.node_id || selection?.task_id;
@@ -1222,17 +1031,14 @@ export const buildTraceGraph = (
 
       // Detect split execution and resolve status for nodes paused by human review
       const pauseInfo = hitlPauseMap.get(id);
-      const resumeInfo = hitlResumeMap.get(id) ?? (hitlResumeMap.size === 1 ? hitlResumeMap.values().next().value : undefined);
-      const approvalInfo = approvalByTaskId.get(id) ?? (approvalByTaskId.size === 1 && pauseInfo ? approvalByTaskId.values().next().value : undefined);
+      const resumeInfo = hitlResumeMap.get(id);
+      const approvalInfo = approvalByTaskId.get(id);
       const isApprovalRejected =
         approvalInfo?.decision === 'REJECTED' ||
         approvalInfo?.status === 'REJECTED';
-      const isApprovalApproved =
-        approvalInfo?.decision === 'APPROVED' ||
-        approvalInfo?.status === 'APPROVED';
 
       const isCompleted = status === 'completed';
-      const isResumed = !!resumeInfo || isApprovalApproved || (isCompleted && !!pauseInfo);
+      const isResumed = !!resumeInfo || (isCompleted && !!pauseInfo);
       const isPausedWithoutResume = !!pauseInfo && !isResumed && !isCompleted && status !== 'failed';
 
       if (isApprovalRejected) {
@@ -1253,41 +1059,11 @@ export const buildTraceGraph = (
         }
       }
 
-      if (pauseInfo) {
-        let preMs = pauseInfo.prePauseDurationMs ?? resumeInfo?.prePauseDurationMs ?? 0;
-        if (preMs === 0) {
-          const startTs = nodeStartMap.get(id);
-          if (startTs != null && pauseInfo.pauseTs >= startTs) {
-            preMs = Math.max(0, pauseInfo.pauseTs - startTs);
-          }
-        }
-
-        const pauseStart = resumeInfo?.pauseStartTs ?? pauseInfo.pauseTs;
-        let waitMs = 0;
-        if (resumeInfo?.waitDurationMs != null && resumeInfo.waitDurationMs >= 0) {
-          waitMs = resumeInfo.waitDurationMs;
-        } else if (resumeInfo && resumeInfo.resumeTs > pauseStart) {
-          waitMs = Math.max(0, resumeInfo.resumeTs - pauseStart);
-        } else if (isApprovalRejected && approvalInfo?.resolvedTs && approvalInfo.resolvedTs > pauseStart) {
-          waitMs = Math.max(0, approvalInfo.resolvedTs - pauseStart);
-        } else if (approvalInfo?.resolvedTs && approvalInfo.resolvedTs > pauseStart) {
-          waitMs = Math.max(0, approvalInfo.resolvedTs - pauseStart);
-        } else {
-          // Robust fallback: if wait duration wasn't stamped, calculate from elapsed span between pause and completion minus post-pause compute
-          const compTs = parseEventTimestamp(latestEv);
-          const postEstimate = typeof latestEv.duration_ms === 'number' ? latestEv.duration_ms : 0;
-          if (Number.isFinite(compTs) && compTs > pauseStart) {
-            waitMs = Math.max(0, (compTs - pauseStart) - postEstimate);
-          }
-        }
-
-        const postMs = isApprovalRejected ? 0 : (typeof latestEv.duration_ms === 'number' ? latestEv.duration_ms : 0);
-        splitDuration = {
-          preMs: Math.round(preMs * 100) / 100,
-          waitMs: Math.round(waitMs * 100) / 100,
-          postMs: Math.round(postMs * 100) / 100,
-          totalComputeMs: Math.round((preMs + postMs) * 100) / 100,
-        };
+      const preMs = pauseInfo?.prePauseDurationMs ?? resumeInfo?.prePauseDurationMs;
+      const waitMs = resumeInfo?.waitDurationMs;
+      const postMs = isApprovalRejected ? 0 : latestEv.duration_ms;
+      if (pauseInfo && resumeInfo && preMs != null && waitMs != null && typeof postMs === 'number') {
+        splitDuration = { preMs, waitMs, postMs, totalComputeMs: preMs + postMs };
         durationMs = splitDuration.totalComputeMs;
       } else {
         durationMs = isReplayed && originalDurationMs != null ? originalDurationMs : latestEv.duration_ms;

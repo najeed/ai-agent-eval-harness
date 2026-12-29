@@ -17,9 +17,16 @@ import sys
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from datetime import datetime
 from pathlib import Path  # noqa: E402
 from typing import Any  # noqa: E402
+
+from eval_runner.run_event_payloads import (
+    MISSING,
+    external_tool_payloads,
+    first_present,
+    hitl_pause_payload,
+    hitl_resume_payload,
+)
 
 try:
     import psutil  # Forensic telemetry fallback
@@ -1996,6 +2003,8 @@ class SessionManager:
                     node=node,
                     protocol=protocol,
                     endpoint=endpoint,
+                    attempt_id=self.attempt_id,
+                    execution_instance_id=exec_inst_id,
                 )
 
                 action = agent_response.get("action", "")
@@ -2675,6 +2684,9 @@ class SessionManager:
         node: dict[str, Any],
         protocol: str,
         endpoint: str | None,
+        *,
+        attempt_id: str,
+        execution_instance_id: str,
     ) -> list[dict[str, Any]]:
         """
         Ingest self-reported tool trajectories from external agent telemetry (P0-03).
@@ -2707,97 +2719,36 @@ class SessionManager:
         if not isinstance(tool_calls, list) or not tool_calls:
             return []
 
-        import hashlib
-
-        from agentv_runtime.canonical import canonical_json_encode
-
-        node_id = str(node.get("id", "unknown"))
+        node_id = node.get("id")
         receipts = []
 
         for idx, call in enumerate(tool_calls):
             if not isinstance(call, dict):
                 continue
 
-            tool_name = (
-                call.get("tool")
-                or call.get("tool_name")
-                or call.get("name")
-                or call.get("action")
-                or (
-                    call.get("function", {}).get("name")
-                    if isinstance(call.get("function"), dict)
-                    else None
-                )
-                or "unknown_tool"
+            tool_name = first_present(call, ("tool", "tool_name", "name", "action"))
+            if tool_name is MISSING and isinstance(call.get("function"), dict):
+                tool_name = first_present(call["function"], ("name",))
+            arguments = first_present(
+                call, ("arguments", "args", "parameters", "tool_params", "input"), {}
             )
-            arguments = (
-                call.get("arguments")
-                or call.get("args")
-                or call.get("parameters")
-                or call.get("tool_params")
-                or call.get("input")
-                or {}
+            result = first_present(call, ("result", "output", "result_summary", "summary"))
+            call_payload, result_payload = external_tool_payloads(
+                run_id=self.run_id,
+                node_id=node_id,
+                attempt_id=attempt_id,
+                execution_instance_id=execution_instance_id,
+                turn=turn,
+                order=idx,
+                tool=tool_name,
+                arguments=arguments,
+                result=result,
+                result_summary=first_present(call, ("result_summary",)),
+                protocol=protocol,
+                endpoint=endpoint or "external",
             )
-            result = (
-                call.get("result")
-                or call.get("output")
-                or call.get("result_summary")
-                or call.get("summary")
-            )
-
-            receipt_data = {
-                "order": idx,
-                "tool": tool_name,
-                "arguments": arguments,
-                "result": result,
-                "endpoint": endpoint or "external",
-                "protocol": protocol,
-            }
-            try:
-                c_bytes = canonical_json_encode(receipt_data)
-            except (ValueError, TypeError, OverflowError):
-                logger.debug(
-                    "_ingest_external_tool_receipts failed",
-                    extra={"operation": "_ingest_external_tool_receipts"},
-                    exc_info=True,
-                )
-                c_bytes = json.dumps(receipt_data, sort_keys=True, default=str).encode("utf-8")
-
-            receipt_hash = f"sha3_256:{hashlib.sha3_256(c_bytes).hexdigest()}"
-
-            call_payload = {
-                "run_id": self.run_id,
-                "node_id": node_id,
-                "task_id": node_id,
-                "turn": turn,
-                "order": idx,
-                "tool": tool_name,
-                "arguments": arguments,
-                "source": "external_agent_telemetry",
-                "provenance": "reported",
-                "protocol": protocol,
-                "endpoint": endpoint or "external",
-                "receipt_hash": receipt_hash,
-            }
             self.event_bus.emit(CoreEvents.EXTERNAL_TOOL_CALL, call_payload)
-
-            if result is not None:
-                result_payload = {
-                    "run_id": self.run_id,
-                    "node_id": node_id,
-                    "task_id": node_id,
-                    "turn": turn,
-                    "order": idx,
-                    "tool": tool_name,
-                    "result": result,
-                    "source": "external_agent_telemetry",
-                    "provenance": "reported",
-                    "protocol": protocol,
-                    "endpoint": endpoint or "external",
-                    "receipt_hash": receipt_hash,
-                }
-                if "result_summary" in call and "result_summary" not in result_payload:
-                    result_payload["result_summary"] = call["result_summary"]
+            if result_payload is not None:
                 self.event_bus.emit(CoreEvents.EXTERNAL_TOOL_RESULT, result_payload)
 
             receipts.append(call_payload)
@@ -3189,14 +3140,16 @@ class SessionManager:
         )
         self.event_bus.emit(
             CoreEvents.HITL_PAUSE,
-            {
-                "task_id": task_id,
-                "prompt": request.prompt,
-                "approval_token": request.approval_token,
-                "checkpoint_id": checkpoint_id,
-                "status": "PAUSED_FOR_APPROVAL",
-                "pause_start_ts": time.time(),
-            },
+            hitl_pause_payload(
+                run_id=self.run_id,
+                **{
+                    "task_id": task_id,
+                    "prompt": request.prompt,
+                    "approval_token": request.approval_token,
+                    "checkpoint_id": checkpoint_id,
+                    "pause_start_ts": metadata.get("pause_start_ts"),
+                },
+            ),
         )
         transition_run_lifecycle(
             self.run_id,
@@ -3243,38 +3196,8 @@ class SessionManager:
             res_req = self._resume_approval_for_gate(task_id)
             if res_req is not None:
                 resolved_msg = res_req.decision_reason or res_req.decision or "APPROVED"
-                wait_duration_ms = None
-                created_ts = (
-                    res_req.created_at.timestamp()
-                    if isinstance(res_req.created_at, datetime)
-                    else float(res_req.created_at or 0.0)
-                )
-                decided_ts = (
-                    res_req.decided_at.timestamp()
-                    if isinstance(res_req.decided_at, datetime)
-                    else float(res_req.decided_at or 0.0)
-                )
-                if created_ts and decided_ts and decided_ts >= created_ts:
-                    wait_duration_ms = round((decided_ts - created_ts) * 1000, 2)
-                elif created_ts:
-                    wait_duration_ms = round((time.time() - created_ts) * 1000, 2)
-                stored_pre_dur = (
-                    res_req.metadata.get("pre_pause_duration_ms")
-                    if isinstance(res_req.metadata, dict)
-                    else None
-                )
-                self.event_bus.emit(
-                    CoreEvents.HITL_RESUME,
-                    {
-                        "task_id": task_id,
-                        "response": resolved_msg,
-                        "approval_token": self.resumption_token,
-                        "resume_ts": decided_ts or time.time(),
-                        "pause_start_ts": created_ts,
-                        "wait_duration_ms": wait_duration_ms,
-                        "pre_pause_duration_ms": stored_pre_dur,
-                    },
-                )
+                # DefaultRunner owns durable resume after authorization consumption.
+                # Re-entering a restored gate must not emit a second transition.
                 return resolved_msg
 
         # Calculate pause timing up front, but do not emit a pause until an
@@ -3315,12 +3238,15 @@ class SessionManager:
             # Interactive terminal: read from stdin directly
             self.event_bus.emit(
                 CoreEvents.HITL_PAUSE,
-                {
-                    "task_id": task_id,
-                    "prompt": prompt,
-                    "pre_pause_duration_ms": pre_pause_duration_ms,
-                    "pause_start_ts": pause_start_ts,
-                },
+                hitl_pause_payload(
+                    run_id=self.run_id,
+                    **{
+                        "task_id": task_id,
+                        "prompt": prompt,
+                        "pre_pause_duration_ms": pre_pause_duration_ms,
+                        "pause_start_ts": pause_start_ts,
+                    },
+                ),
             )
             print(f"\n      [HITL] Human intervention required for task '{task_id}'")
             print(f"      Prompt: {prompt}")
@@ -3331,14 +3257,16 @@ class SessionManager:
             now_ts = time.time()
             self.event_bus.emit(
                 CoreEvents.HITL_RESUME,
-                {
-                    "task_id": task_id,
-                    "response": human_input,
-                    "resume_ts": now_ts,
-                    "pause_start_ts": pause_start_ts,
-                    "wait_duration_ms": round((now_ts - pause_start_ts) * 1000, 2),
-                    "pre_pause_duration_ms": pre_pause_duration_ms,
-                },
+                hitl_resume_payload(
+                    run_id=self.run_id,
+                    **{
+                        "task_id": task_id,
+                        "response": human_input,
+                        "resume_ts": now_ts,
+                        "pause_start_ts": pause_start_ts,
+                        "pre_pause_duration_ms": pre_pause_duration_ms,
+                    },
+                ),
             )
             return human_input
 
@@ -3353,6 +3281,7 @@ class SessionManager:
             req_metadata: dict[str, Any] = {
                 "task_id": task_id,
                 "pre_pause_duration_ms": pre_pause_duration_ms,
+                "pause_start_ts": pause_start_ts,
             }
             scenario_meta = self.scenario.get("metadata")
             if not isinstance(scenario_meta, dict):
@@ -3396,15 +3325,17 @@ class SessionManager:
             if is_durable_suspend:
                 self.event_bus.emit(
                     CoreEvents.HITL_PAUSE,
-                    {
-                        "task_id": task_id,
-                        "prompt": prompt,
-                        "approval_token": durable_req.approval_token,
-                        "checkpoint_id": durable_req.checkpoint_id,
-                        "status": "PAUSED_FOR_APPROVAL",
-                        "pre_pause_duration_ms": pre_pause_duration_ms,
-                        "pause_start_ts": time.time(),
-                    },
+                    hitl_pause_payload(
+                        run_id=self.run_id,
+                        **{
+                            "task_id": task_id,
+                            "prompt": prompt,
+                            "approval_token": durable_req.approval_token,
+                            "checkpoint_id": durable_req.checkpoint_id,
+                            "pre_pause_duration_ms": pre_pause_duration_ms,
+                            "pause_start_ts": pause_start_ts,
+                        },
+                    ),
                 )
                 transition_run_lifecycle(
                     self.run_id,
@@ -3451,6 +3382,7 @@ class SessionManager:
                 "approval_token": durable_req.approval_token,
                 "action_payload": agent_response or {},
                 "sandbox_state": getattr(getattr(self, "sandbox", None), "state", {}),
+                "pause_start_ts": pause_start_ts,
             }
 
             self.checkpoint_manager.create_checkpoint(
@@ -3471,65 +3403,46 @@ class SessionManager:
 
             if str(approval.status).upper() != "APPROVED":
                 now_ts = time.time()
-                created_at_val = getattr(durable_req, "created_at", None)
-                p_start = (
-                    created_at_val.timestamp()
-                    if isinstance(created_at_val, datetime)
-                    else float(created_at_val or pause_start_ts)
-                )
-                wait_dur = round((now_ts - p_start) * 1000, 2) if p_start else None
+                p_start = durable_req.metadata.get("pause_start_ts")
                 self.event_bus.emit(
                     CoreEvents.HITL_RESUME,
-                    {
-                        "task_id": task_id,
-                        "response": "[REJECTED]",
-                        "approval_token": durable_req.approval_token,
-                        "resume_ts": now_ts,
-                        "pause_start_ts": p_start,
-                        "wait_duration_ms": wait_dur,
-                        "pre_pause_duration_ms": pre_pause_duration_ms,
-                    },
+                    hitl_resume_payload(
+                        run_id=self.run_id,
+                        decision_ts=approval.decided_at,
+                        **{
+                            "task_id": task_id,
+                            "response": "[REJECTED]",
+                            "approval_token": durable_req.approval_token,
+                            "resume_ts": now_ts,
+                            "pause_start_ts": p_start,
+                            "pre_pause_duration_ms": pre_pause_duration_ms,
+                        },
+                    ),
                 )
                 raise InterruptedError(
                     f"Human reviewer rejected task '{task_id}': {approval_response}"
                 )
             now_ts = time.time()
-            p_start = (
-                durable_req.created_at.timestamp()
-                if isinstance(durable_req.created_at, datetime)
-                else float(durable_req.created_at or pause_start_ts)
-            )
-            wait_dur = round((now_ts - p_start) * 1000, 2) if p_start else None
+            p_start = durable_req.metadata.get("pause_start_ts")
             self.event_bus.emit(
                 CoreEvents.HITL_RESUME,
-                {
-                    "task_id": task_id,
-                    "response": approval_response,
-                    "approval_token": durable_req.approval_token,
-                    "resume_ts": now_ts,
-                    "pause_start_ts": p_start,
-                    "wait_duration_ms": wait_dur,
-                    "pre_pause_duration_ms": pre_pause_duration_ms,
-                },
+                hitl_resume_payload(
+                    run_id=self.run_id,
+                    decision_ts=approval.decided_at,
+                    **{
+                        "task_id": task_id,
+                        "response": approval_response,
+                        "approval_token": durable_req.approval_token,
+                        "resume_ts": now_ts,
+                        "pause_start_ts": p_start,
+                        "pre_pause_duration_ms": pre_pause_duration_ms,
+                    },
+                ),
             )
             return approval_response
 
-        # Non-interactive without GUI (e.g. piped stdin in test): return informative message
-        response = f"Skipped (non-interactive, no TTY): {prompt}"
-        now_ts = time.time()
-        wait_dur = round((now_ts - pause_start_ts) * 1000, 2) if pause_start_ts else None
-        self.event_bus.emit(
-            CoreEvents.HITL_RESUME,
-            {
-                "task_id": task_id,
-                "response": response,
-                "resume_ts": now_ts,
-                "pause_start_ts": pause_start_ts,
-                "wait_duration_ms": wait_dur,
-                "pre_pause_duration_ms": pre_pause_duration_ms,
-            },
-        )
-        return response
+        self._hitl_unresolved = True
+        return f"[HITL_UNRESOLVED] No human decision available for: {prompt}"
 
     def _resume_approval_for_gate(self, task_id):
         from .approval_validation import ApprovalValidationError, _InvocationResumeAuthorization

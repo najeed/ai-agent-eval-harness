@@ -698,6 +698,7 @@ class TestSessionApprovalManagerDurable:
     def test_state_provider_exception_resilience(self, tmp_path: Path):
         store = FileApprovalStore(base_dir=tmp_path / "approvals")
         mock_chk = MagicMock()
+        mock_chk.create_checkpoint.return_value = "checkpoint"
         run_store = LocalFileRunStore(tmp_path / "runs")
         run_store.create_run("run_failing_state", "scen_1")
 
@@ -761,6 +762,7 @@ class TestSessionApprovalManagerLegacyAndGates:
 
     def test_request_approval_state_provider_exception(self, tmp_path):
         mock_checkpoint_mgr = MagicMock()
+        mock_checkpoint_mgr.create_checkpoint.return_value = "checkpoint"
 
         def bad_state():
             raise RuntimeError("State capture failed")

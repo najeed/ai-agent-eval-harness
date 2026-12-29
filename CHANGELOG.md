@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- Defined seven closed Draft-07 run-event contracts: external tool calls/results, approval creation/resolution, evaluator pause/resume, and reported framework human-input requests. The published schema is an exact copy of the canonical specification.
+- Framework human-input requests emit `external_human_input_requested` with reported provenance; they do not assert evaluator suspension. The debugger uses recorded evaluator transitions and never infers execution resume from a review decision or invents missing wait timing.
+- External tool observations preserve JSON values by presence, including false, zero, empty values and explicit null, and bind actual attempt/execution identities. `receipt_hash` hashes RFC8785 canonical normalized receipt values before event-bus redaction: order, tool, arguments, endpoint, protocol, and present result/result_summary fields. Missing result and explicit null are distinct. Redacted public fields may not reproduce this digest; it is not a hash of raw transport bytes or an independent proof of business effects.
+
+### Fixed
+- HITL strategy lookup explicitly registers `default` and rejects every unregistered name instead of silently auto-resuming an approval gate. This registry hardening is separate from the run-event contract correction.
+- Approval events use allowlisted public projections, excluding reviewer credentials, raw action payloads and storage metadata. Required projection/recorder failures propagate through existing evidence-delivery enforcement.
+- The authorized resumed runner owns durable resume evidence for approved and rejected paths. One recorded pause fact survives checkpoints and approval metadata; actual resume time is distinct from reviewer decision time. Unavailable or contradictory timing stays explicit.
+- Historical evidence retains its original source/schema association. This correction does not add compatibility aliases, old/new payload branches or schemas for unrelated event-catalog members.
 ## [2.0.0] - 2026-12-25
 
 ### Added
