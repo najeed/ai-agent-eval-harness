@@ -27,13 +27,14 @@ def test_hitl_registry_registration():
     assert strategy.handle_pause({})["action"] == "resume"
 
 
-def test_hitl_registry_default():
-    """Verify that an unknown strategy returns the standard DefaultHitlStrategy."""
+def test_hitl_registry_default_is_explicit_and_unknown_names_fail_closed():
+    from eval_runner.hitl.registry import DefaultHitlStrategy
+
     registry = HitlRegistry()
-    strategy = registry.get_strategy("unknown_xyz")
-    # Verify it returns a standard strategy instance
-    assert strategy is not None
-    assert hasattr(strategy, "handle_pause")
+    assert isinstance(registry.get_strategy("default"), DefaultHitlStrategy)
+    with pytest.raises(ValueError, match="Unknown HITL strategy"):
+        registry.get_strategy("unknown_xyz")
+    assert "unknown_xyz" not in registry.instances
 
 
 def test_hitl_registry_singleton():

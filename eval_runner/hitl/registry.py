@@ -30,7 +30,7 @@ class HitlRegistry:
     """Registry for managing and looking up HITL strategies."""
 
     def __init__(self):
-        self.strategies: dict[str, type[BaseHitlStrategy]] = {}
+        self.strategies: dict[str, type[BaseHitlStrategy]] = {"default": DefaultHitlStrategy}
         self.instances: dict[str, BaseHitlStrategy] = {}
 
     def register(self, name: str, strategy_cls: type[BaseHitlStrategy]):
@@ -40,7 +40,9 @@ class HitlRegistry:
     def get_strategy(self, name: str) -> BaseHitlStrategy:
         """Lookup and return a singleton instance of the strategy."""
         if name not in self.instances:
-            strategy_cls = self.strategies.get(name, DefaultHitlStrategy)
+            if name not in self.strategies:
+                raise ValueError(f"Unknown HITL strategy: {name!r}")
+            strategy_cls = self.strategies[name]
             self.instances[name] = strategy_cls()
         return self.instances[name]
 
