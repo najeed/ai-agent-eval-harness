@@ -13,51 +13,31 @@ RUN npm ci
 COPY ui/visual-console/ ./
 RUN npm run build && test -f dist/index.html
 
-# Use a Debian Trixie slim Python image for a smaller footprint and CVE floor
+# Use a slim Debian Trixie Python image for a smaller footprint
 FROM python:3.12-slim-trixie
 
-# Upgrade OS packages to apply security patches
-RUN apt-get update && apt-get upgrade -y && apt-get clean && rm -rf /var/lib/apt/lists/*
+# Upgrade OS packages to apply security patches and create non-root user
+RUN apt-get update && apt-get upgrade -y && apt-get clean && rm -rf /var/lib/apt/lists/* \
+    && groupadd --gid 10001 agentv \
+    && useradd --uid 10001 --gid 10001 --home-dir /app --no-create-home agentv
 
-# Ensure non-editable installs resolve /app as PROJECT_ROOT and serve the built UI bundle
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1 \
-    PROJECT_ROOT=/app \
+ENV PROJECT_ROOT=/app \
     AGENTV_UI_BUILD_DIR=/app/ui/visual-console/dist
 
-# Set the working directory in the container
 WORKDIR /app
 
-# Copy the requirements first to leverage Docker cache
 COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
 
-# Install build backend and runtime dependencies in the cached layer
-RUN pip install --no-cache-dir "setuptools>=77.0.0" -r requirements.txt
-
-# Copy the rest of the application code
 COPY . .
-
-# Overlay the freshly built Visual Suite (source tree may ship without dist)
 COPY --from=ui-build /build/ui/visual-console/dist ./ui/visual-console/dist
 
-# Fail the image build if the UI bundle is missing (defense in depth)
-RUN test -f ui/visual-console/dist/index.html
-
-# Install the package non-editably without network or build-isolation fetches
-RUN pip install --no-cache-dir --no-deps --no-build-isolation .
-
-# Create non-root user and runtime writable directories
-RUN groupadd --system --gid 10001 agentv \
-    && useradd --system --uid 10001 --gid agentv --home-dir /app --shell /usr/sbin/nologin agentv \
-    && mkdir -p /app/reports/trajectories /app/runs /app/results /app/workspace /app/.aes/keys \
-    && chown -R agentv:agentv /app/reports /app/runs /app/results /app/workspace /app/.aes /app/scenarios
+RUN test -f ui/visual-console/dist/index.html \
+    && pip install --no-cache-dir --no-deps --no-build-isolation . \
+    && mkdir -p reports/trajectories \
+    && chown -R 10001:10001 /app
 
 USER agentv
 
-EXPOSE 5000
-
-# Set the entrypoint to the agentv CLI registered in pyproject.toml
 ENTRYPOINT ["agentv"]
-
-# Default command shows help
 CMD ["--help"]

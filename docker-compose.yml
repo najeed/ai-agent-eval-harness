@@ -6,17 +6,10 @@ services:
     ports:
       - "5001:5001"
     healthcheck:
-      test:
-        [
-          "CMD",
-          "python",
-          "-c",
-          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5001/health', timeout=2)",
-        ]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5001/health', timeout=3)"]
       interval: 5s
-      timeout: 3s
-      retries: 10
-      start_period: 5s
+      timeout: 5s
+      retries: 5
     networks:
       - lab-network
 
@@ -25,12 +18,11 @@ services:
       context: .
       dockerfile: Dockerfile
     volumes:
-      - agentv-reports:/app/reports
-      - agentv-runs:/app/runs
-      - agentv-aes:/app/.aes
+      - ./reports:/app/reports
+      - ./scenarios:/app/scenarios
     environment:
-      - AGENT_API_URL=${AGENT_API_URL:-http://agent:5001/execute_task}
-      - EVAL_MAX_TURNS=${EVAL_MAX_TURNS:-10}
+      - AGENT_API_URL=${AGENT_API_URL}
+      - EVAL_MAX_TURNS=${EVAL_MAX_TURNS}
     depends_on:
       agent:
         condition: service_healthy
@@ -43,22 +35,17 @@ services:
       dockerfile: Dockerfile
     working_dir: /app
     volumes:
-      - agentv-reports:/app/reports
-      - agentv-runs:/app/runs
-      - agentv-aes:/app/.aes
+      - ./reports:/app/reports
+      - ./scenarios:/app/scenarios
     command: ["console", "--port", "5000", "--host", "0.0.0.0"]
     ports:
       - "5000:5000"
+      - "5173:5173"
     depends_on:
       agent:
         condition: service_healthy
     networks:
       - lab-network
-
-volumes:
-  agentv-reports:
-  agentv-runs:
-  agentv-aes:
 
 networks:
   lab-network:

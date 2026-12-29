@@ -145,3 +145,56 @@ def test_http_state_authority_connector_custom_attestation_header(monkeypatch):
     payload, att = asyncio.run(connector._fetch_observation())
     assert payload == {"balance": 100}
     assert att == {"signature": "abc", "key_id": "k1"}
+
+
+def test_registry_configurable_authority_and_witness_routing(monkeypatch):
+    import asyncio
+
+    from aiohttp import web
+    from aiohttp.test_utils import TestServer
+
+    from eval_runner.state_authority import ExternalStateAuthorityRegistry
+
+    seen: list[dict[str, str]] = []
+
+    async def run_check():
+        async def witness_handler(request: web.Request) -> web.Response:
+            seen.append(dict(request.headers))
+            return web.json_response(
+                {"balance": 25000},
+                headers={"X-Custom-Attest": json.dumps({"sig": "ok", "key_id": "w1"})},
+            )
+
+        app = web.Application()
+        app.router.add_get("/witness", witness_handler)
+        async with TestServer(app) as srv:
+            monkeypatch.setenv("SAP_STATE_TOKEN", "sap-secret")
+            monkeypatch.setenv(
+                "AGENTV_EXTERNAL_STATE_AUTHORITY_ALLOWLIST",
+                f"http://127.0.0.1:8080,{str(srv.make_url('')).rstrip('/')}",
+            )
+            registry = ExternalStateAuthorityRegistry()
+            connector = registry.get_connector(
+                "sap_ledger",
+                scenario_authorities={
+                    "sap_ledger": {
+                        "endpoint_url": "http://127.0.0.1:8080/odata/balances",
+                        "auth_header": "X-SAP-Auth",
+                        "auth_env_var": "SAP_STATE_TOKEN",
+                        "attestation_header": "X-Custom-Attest",
+                        "witness_proxy_url": str(srv.make_url("/witness")),
+                    }
+                },
+            )
+            payload, att = await connector._fetch_observation()
+            assert payload == {"balance": 25000}
+            assert att == {"sig": "ok", "key_id": "w1"}
+            ident = connector.observation_identity(
+                response_digest="sha3_256:" + "0" * 64,
+                source_attestation=att,
+            )
+            assert ident["witness_proxy_url"] == str(srv.make_url("/witness"))
+
+    asyncio.run(run_check())
+    assert seen and seen[0].get("X-SAP-Auth") == "sap-secret"
+    assert seen[0].get("X-AgentV-Upstream-URL") == "http://127.0.0.1:8080/odata/balances"

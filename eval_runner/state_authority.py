@@ -682,19 +682,36 @@ class HttpStateAuthorityConnector(StateAuthorityConnector):
 
     def __init__(
         self,
-        base_url: str,
+        base_url: str | None = None,
         default_headers: dict[str, str] | None = None,
         ssl_context: Any | None = None,
         signing_backend: Any | None = None,
         attestation_header: str = "X-AgentV-Source-Attestation",
+        *,
+        endpoint_url: str | None = None,
+        auth_header: str | None = None,
+        auth_token: str | None = None,
+        witness_proxy_url: str | None = None,
     ):
-        self.base_url = _validate_external_authority_url(base_url.rstrip("/"))
-        self.default_headers = default_headers or {}
+        resolved_url = base_url or endpoint_url
+        if not resolved_url:
+            raise ValueError("base_url or endpoint_url is required")
+        self.base_url = _validate_external_authority_url(str(resolved_url).rstrip("/"))
+        self.endpoint_url = self.base_url
+        self.default_headers = dict(default_headers or {})
+        self.auth_header = str(auth_header).strip() if auth_header else None
+        if self.auth_header and auth_token is not None:
+            self.default_headers.setdefault(self.auth_header, str(auth_token))
         self.ssl_context = ssl_context
         self.signing_backend = signing_backend
         self.attestation_header = (
             str(attestation_header or "X-AgentV-Source-Attestation").strip()
             or "X-AgentV-Source-Attestation"
+        )
+        self.witness_proxy_url = (
+            _validate_external_authority_url(str(witness_proxy_url).rstrip("/"))
+            if witness_proxy_url
+            else None
         )
 
     def observation_identity(
@@ -708,10 +725,11 @@ class HttpStateAuthorityConnector(StateAuthorityConnector):
         source_attestation: dict[str, Any] | None = None,
         signed_request_url: str | None = None,
     ) -> dict[str, Any]:
+        cred_headers = {"authorization", "x-api-key", "api-key"}
+        if self.auth_header:
+            cred_headers.add(self.auth_header.lower())
         credentials = any(
-            name.lower() in {"authorization", "x-api-key", "api-key"}
-            and isinstance(value, str)
-            and bool(value.strip())
+            name.lower() in cred_headers and isinstance(value, str) and bool(value.strip())
             for name, value in self.default_headers.items()
         )
         source_id = "sha3_256:" + hashlib.sha3_256(self.base_url.encode()).hexdigest()
@@ -752,6 +770,8 @@ class HttpStateAuthorityConnector(StateAuthorityConnector):
             identity_dict["provenance_tier"] = "INDEPENDENTLY_AUTHORITATIVE"
         else:
             identity_dict["provenance_tier"] = "HARNESS_ATTESTED"
+        if self.witness_proxy_url:
+            identity_dict["witness_proxy_url"] = self.witness_proxy_url
         return identity_dict
 
     async def fetch_state(
@@ -838,6 +858,10 @@ class HttpStateAuthorityConnector(StateAuthorityConnector):
         _validate_external_authority_url(url)
 
         req_headers = {**self.default_headers, **(headers or {})}
+        request_url = url
+        if self.witness_proxy_url:
+            req_headers["X-AgentV-Upstream-URL"] = url
+            request_url = self.witness_proxy_url
         client_timeout = aiohttp.ClientTimeout(total=timeout)
 
         async with aiohttp.ClientSession(
@@ -845,7 +869,7 @@ class HttpStateAuthorityConnector(StateAuthorityConnector):
         ) as session:
             try:
                 async with session.get(
-                    url, headers=req_headers, allow_redirects=False, ssl=self.ssl_context
+                    request_url, headers=req_headers, allow_redirects=False, ssl=self.ssl_context
                 ) as resp:
                     status_code = resp.status
                     if identity_encoding and status_code != 200:
@@ -908,8 +932,20 @@ class ExternalStateAuthorityRegistry:
         if scenario_authorities and target_name_or_url in scenario_authorities:
             auth_conf = scenario_authorities[target_name_or_url]
             if isinstance(auth_conf, dict):
-                url = auth_conf.get("url") or auth_conf.get("endpoint")
+                url = (
+                    auth_conf.get("endpoint_url")
+                    or auth_conf.get("url")
+                    or auth_conf.get("endpoint")
+                )
                 headers = auth_conf.get("headers")
+                auth_header = auth_conf.get("auth_header")
+                auth_token = auth_conf.get("auth_token")
+                if auth_token is None and auth_conf.get("auth_env_var"):
+                    auth_token = os.environ.get(str(auth_conf["auth_env_var"]))
+                attestation_header = auth_conf.get(
+                    "attestation_header", "X-AgentV-Source-Attestation"
+                )
+                witness_proxy_url = auth_conf.get("witness_proxy_url")
                 ssl_context = auth_conf.get("ssl_context") or auth_conf.get("ssl")
                 cafile = (
                     auth_conf.get("cafile")
@@ -926,6 +962,10 @@ class ExternalStateAuthorityRegistry:
                         default_headers=headers,
                         ssl_context=ssl_context,
                         signing_backend=signing_backend,
+                        attestation_header=attestation_header,
+                        auth_header=auth_header,
+                        auth_token=auth_token,
+                        witness_proxy_url=witness_proxy_url,
                     )
                     return connector
 
