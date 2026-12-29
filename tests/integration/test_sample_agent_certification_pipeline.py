@@ -51,6 +51,7 @@ async def test_cli_and_rest_certify_real_sample_agent_runs_in_the_same_tenant(
     monkeypatch.setattr(config, "RUN_LOG_DIR", runs_dir)
     monkeypatch.setattr(config, "PROJECT_ROOT", tmp_path)
     monkeypatch.setenv("EVAL_REQUIRE_PREFLIGHT", "false")
+    monkeypatch.setenv("AGENTV_AGENT_PROBE_ALLOWED_HOSTS", "127.0.0.1,localhost")
     monkeypatch.setattr(config, "is_production", lambda: False)
     monkeypatch.setattr(config, "REPORTS_DIR", tmp_path / "reports")
     monkeypatch.setattr(config, "TRUST_ROOT", tmp_path / ".aes" / "keys")
@@ -195,6 +196,7 @@ async def test_healthcare_claims_scenario_passes_against_sample_agent(
     monkeypatch.setattr(config, "REPORTS_DIR", tmp_path / "reports")
     monkeypatch.setattr(config, "TRUST_ROOT", tmp_path / ".aes" / "keys")
     monkeypatch.setenv("EVAL_REQUIRE_PREFLIGHT", "false")
+    monkeypatch.setenv("AGENTV_AGENT_PROBE_ALLOWED_HOSTS", "127.0.0.1,localhost")
     monkeypatch.setattr(config, "is_production", lambda: False)
     from eval_runner.identity import IdentityService
 

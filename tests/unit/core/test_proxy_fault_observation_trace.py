@@ -121,6 +121,7 @@ def test_http_state_authority_connector_custom_attestation_header(monkeypatch):
 
     from eval_runner.state_authority import HttpStateAuthorityConnector
 
+    monkeypatch.setenv("AGENTV_EXTERNAL_STATE_AUTHORITY_ALLOWLIST", "http://127.0.0.1:8080")
     connector = HttpStateAuthorityConnector(
         "http://127.0.0.1:8080/finance/state",
         attestation_header="X-SAP-State-Attestation",

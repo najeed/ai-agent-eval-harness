@@ -75,6 +75,7 @@ jobs:
         run: |
           agentv evaluate --path industries/telecom/scenarios --format jsonl --output reports/eval_results.json
         env:
+          AGENTV_AGENT_PROBE_ALLOWED_HOSTS: localhost,127.0.0.1
           OTEL_SDK_DISABLED: true
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY || '' }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY || '' }}
@@ -85,6 +86,8 @@ jobs:
         run: |
           agentv evaluate --path scenarios/healthcare_refill_complex.aes.json --attempts 3 --agent http://127.0.0.1:5001/execute_task
           agentv evaluate --path scenarios/golden/golden_runtime_1_4.json --attempts 3 --agent http://127.0.0.1:5001/execute_task
+        env:
+          AGENTV_AGENT_PROBE_ALLOWED_HOSTS: localhost,127.0.0.1
 
       - name: Stop Sample Agent Server
         if: always() && env.AGENT_PID != ''

@@ -1898,7 +1898,14 @@ def test_scenario_transition_and_evaluate_extended(client, tmp_path):
         encoding="utf-8",
     )
     with (
-        patch.dict(os.environ, {"AGENTV_ENV": "production", "AGENTV_TEST_AUTH_BYPASS": "0"}),
+        patch.dict(
+            os.environ,
+            {
+                "AGENTV_ENV": "production",
+                "AGENTV_TEST_AUTH_BYPASS": "0",
+                "AGENTV_AGENT_PROBE_ALLOWED_HOSTS": "localhost,127.0.0.1",
+            },
+        ),
         patch(
             "eval_runner.console.auth_manager.StaticKeyProvider.has_permission",
             return_value=True,
