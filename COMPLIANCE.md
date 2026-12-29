@@ -21,7 +21,7 @@ The following tables summarize the licenses of our core dependencies and optiona
 | **certifi** | 2026.11.20 | MPL-2.0 | [MPL-2.0.txt](LICENSES/MPL-2.0.txt) |
 | **cryptography** | 50,<51 | Apache 2.0 / BSD | [Apache-2.0.txt](LICENSES/Apache-2.0.txt) |
 | **Flask** | 3.1.3 | BSD-3-Clause | [BSD-3-Clause.txt](LICENSES/BSD-3-Clause.txt) |
-| **flask-cors** | 6.0.5 | MIT | [MIT.txt](LICENSES/MIT.txt) |
+| **flask-cors** | 6.1.0 | MIT | [MIT.txt](LICENSES/MIT.txt) |
 | **httpx** | 0.29.0 | BSD-3-Clause | [BSD-3-Clause.txt](LICENSES/BSD-3-Clause.txt) |
 | **idna** | 3.22 | BSD-3-Clause | [BSD-3-Clause.txt](LICENSES/BSD-3-Clause.txt) |
 | **jsonschema** | 4.26.0 | MIT | [MIT.txt](LICENSES/MIT.txt) |
@@ -89,7 +89,7 @@ The following tables summarize the licenses of our core dependencies and optiona
 | **http-message-signatures** | 3.1.0 | Apache 2.0 | [Apache-2.0.txt](LICENSES/Apache-2.0.txt) |
 | **langchain** | 1.7.1 | MIT | [MIT.txt](LICENSES/MIT.txt) |
 | **langchain-anthropic** | 1.9.3 | MIT | [MIT.txt](LICENSES/MIT.txt) |
-| **langchain-core** | 1.9.7 | MIT | [MIT.txt](LICENSES/MIT.txt) |
+| **langchain-core** | 1.9.8 | MIT | [MIT.txt](LICENSES/MIT.txt) |
 | **langchain-google-genai** | 4.6.1 | Apache 2.0 | [Apache-2.0.txt](LICENSES/Apache-2.0.txt) |
 | **langchain-ollama** | 1.2.0 | MIT | [MIT.txt](LICENSES/MIT.txt) |
 | **langchain-openai** | 1.8.11 | MIT | [MIT.txt](LICENSES/MIT.txt) |
