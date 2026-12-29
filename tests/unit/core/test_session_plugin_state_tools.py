@@ -1,4 +1,5 @@
 import threading
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -338,11 +339,17 @@ async def test_session_hitl_non_interactive_approval_and_rejection(
     monkeypatch.delenv("FORCE_HITL_SUSPEND", raising=False)
     monkeypatch.delenv("CI", raising=False)
 
-    turn_ctx = MagicMock(task_id="task_1")
+    turn_ctx = SimpleNamespace(task_id="task_1")
 
-    durable_request = MagicMock(approval_token="approval-1", timeout_seconds=0, created_at=0)
-    approved = MagicMock(status="APPROVED", decision_reason="Approved by reviewer")
-    rejected = MagicMock(status="REJECTED", decision_reason="Violates policy")
+    durable_request = SimpleNamespace(
+        approval_token="approval-1", timeout_seconds=0, created_at=0, metadata={}
+    )
+    approved = SimpleNamespace(
+        status="APPROVED", decision_reason="Approved by reviewer", decided_at=None
+    )
+    rejected = SimpleNamespace(
+        status="REJECTED", decision_reason="Violates policy", decided_at=None
+    )
 
     # 1. Non-interactive approve
     with (

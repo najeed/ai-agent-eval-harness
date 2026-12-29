@@ -13,11 +13,17 @@ RUN npm ci
 COPY ui/visual-console/ ./
 RUN npm run build && test -f dist/index.html
 
-# Use a slim Python image for a smaller footprint
-FROM python:3.12-slim
+# Use a Debian Trixie slim Python image for a smaller footprint and CVE floor
+FROM python:3.12-slim-trixie
 
 # Upgrade OS packages to apply security patches
 RUN apt-get update && apt-get upgrade -y && apt-get clean && rm -rf /var/lib/apt/lists/*
+
+# Ensure non-editable installs resolve /app as PROJECT_ROOT and serve the built UI bundle
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PROJECT_ROOT=/app \
+    AGENTV_UI_BUILD_DIR=/app/ui/visual-console/dist
 
 # Set the working directory in the container
 WORKDIR /app
@@ -25,9 +31,8 @@ WORKDIR /app
 # Copy the requirements first to leverage Docker cache
 COPY requirements.txt .
 
-# Install dependencies
-# Ensure all requirements and local sources are trusted before building.
-RUN pip install --no-cache-dir -r requirements.txt
+# Install build backend and runtime dependencies in the cached layer
+RUN pip install --no-cache-dir "setuptools>=77.0.0" -r requirements.txt
 
 # Copy the rest of the application code
 COPY . .
@@ -38,14 +43,21 @@ COPY --from=ui-build /build/ui/visual-console/dist ./ui/visual-console/dist
 # Fail the image build if the UI bundle is missing (defense in depth)
 RUN test -f ui/visual-console/dist/index.html
 
-# Install the package in editable mode to register the eval-harness script
-RUN pip install -e .
+# Install the package non-editably without network or build-isolation fetches
+RUN pip install --no-cache-dir --no-deps --no-build-isolation .
 
-# Create directory for reports
-RUN mkdir -p reports/trajectories
+# Create non-root user and runtime writable directories
+RUN groupadd --system --gid 10001 agentv \
+    && useradd --system --uid 10001 --gid agentv --home-dir /app --shell /usr/sbin/nologin agentv \
+    && mkdir -p /app/reports/trajectories /app/runs /app/results /app/workspace /app/.aes/keys \
+    && chown -R agentv:agentv /app/reports /app/runs /app/results /app/workspace /app/.aes /app/scenarios
 
-# Set the entrypoint to the eval-harness CLI
-ENTRYPOINT ["eval-harness"]
+USER agentv
+
+EXPOSE 5000
+
+# Set the entrypoint to the agentv CLI registered in pyproject.toml
+ENTRYPOINT ["agentv"]
 
 # Default command shows help
 CMD ["--help"]

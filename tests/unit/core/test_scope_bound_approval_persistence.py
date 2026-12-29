@@ -693,12 +693,15 @@ def test_create_durable_request_fallbacks_and_fault_tolerance(
         run_store=_provider(tmp_path, "run_fault_01"),
     )
 
-    req = mgr.create_durable_request(
-        turn_index=2,
-        action_payload={"tool": "exec", "cmd": "ls"},
-        idempotency_key="custom_idemp_key",
-    )
-    assert req.idempotency_key == "custom_idemp_key"
+    with pytest.raises(RuntimeError, match="Event bus emit error"):
+        mgr.create_durable_request(
+            turn_index=2,
+            action_payload={"tool": "exec", "cmd": "ls"},
+            idempotency_key="custom_idemp_key",
+        )
+    pending = store.list_pending("run_fault_01")
+    assert len(pending) == 1
+    assert pending[0].idempotency_key == "custom_idemp_key"
     assert len(chk.checkpoints) == 1
     assert chk.checkpoints["chk_0001"]["state"]["extra_state"] is True
 
@@ -740,7 +743,6 @@ def test_resolve_durable_request_approval_lifecycle_and_hooks(
     mock_plugin.trigger_interceptor.return_value = True
     mock_plugin.trigger.side_effect = RuntimeError("on_approval_resolved failed")
     mock_bus = MagicMock()
-    mock_bus.emit.side_effect = RuntimeError("emit failed")
 
     mgr = SessionApprovalManager(
         run_id="run_resolve_01",
@@ -752,6 +754,7 @@ def test_resolve_durable_request_approval_lifecycle_and_hooks(
     )
 
     req = mgr.create_durable_request(turn_index=1)
+    mock_bus.emit.side_effect = RuntimeError("emit failed")
 
     # 1. Interceptor rejection on resolution
     mock_plugin.trigger_interceptor.return_value = {
@@ -784,9 +787,9 @@ def test_resolve_durable_request_approval_lifecycle_and_hooks(
     assert len(mgr.list_durable_pending()) == 0  # It was approved, no longer pending
 
     # 4. Resolve rejection leaves run closed without recorder binding
+    mock_bus.emit.side_effect = None
     req_rej = mgr.create_durable_request(turn_index=2)
     mock_plugin.trigger.side_effect = None
-    mock_bus.emit.side_effect = None
     resolved_rej = mgr.resolve_durable_request(req_rej.approval_token, decision="REJECTED")
     assert resolved_rej.status == "REJECTED"
 

@@ -1,12 +1,79 @@
-# Keep Docker build context lean; the UI bundle is built inside the
-# dedicated node stage of the Dockerfile (P1.6).
-.git
-.venv
-venv
-__pycache__
-*.pyc
-reports
-node_modules
+# Keep Docker build context lean and prevent local secrets/artifacts from
+# leaking into image layers; the UI bundle is built inside the dedicated node
+# stage of the Dockerfile (P1.6).
+
+# Secrets, keys, and local environment files
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+.aes/keys
+.aes/keys/**
+*.local.json
+*.local.yaml
+*.local.yml
+
+# Local databases
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite*
+
+# Build, dist, and Node artifacts
+dist/
+build/
 ui/visual-console/dist
 ui/visual-console/node_modules
+node_modules
+**/node_modules
+
+# Internal plans, tasks, and runtime outputs
+plans/
+tasks/
+reports
+runs
+results
+workspace
+jail
+logs
+*.log
+tmp
+.tmp
+tmp_test
 scratch
+scratch_tmp
+site/
+docs-v1-deprecated-reference/_build
+
+# VCS, IDE, OS, and Python caches
+.git
+.gitignore
+.github
+.vscode
+.idea
+.DS_Store
+Thumbs.db
+.venv
+venv
+env
+ENV
+__pycache__
+**/__pycache__
+*.py[cod]
+*$py.class
+*.egg-info
+.pytest_cache
+.pytest-work
+.pytest-tmp
+.mypy_cache
+.ruff_cache
+.hypothesis
+.coverage
+.coverage.*
+htmlcov
+coverage.xml

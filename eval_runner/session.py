@@ -3403,12 +3403,12 @@ class SessionManager:
 
             if str(approval.status).upper() != "APPROVED":
                 now_ts = time.time()
-                p_start = durable_req.metadata.get("pause_start_ts")
+                p_start = (getattr(durable_req, "metadata", None) or {}).get("pause_start_ts")
                 self.event_bus.emit(
                     CoreEvents.HITL_RESUME,
                     hitl_resume_payload(
                         run_id=self.run_id,
-                        decision_ts=approval.decided_at,
+                        decision_ts=getattr(approval, "decided_at", None),
                         **{
                             "task_id": task_id,
                             "response": "[REJECTED]",
@@ -3423,12 +3423,12 @@ class SessionManager:
                     f"Human reviewer rejected task '{task_id}': {approval_response}"
                 )
             now_ts = time.time()
-            p_start = durable_req.metadata.get("pause_start_ts")
+            p_start = (getattr(durable_req, "metadata", None) or {}).get("pause_start_ts")
             self.event_bus.emit(
                 CoreEvents.HITL_RESUME,
                 hitl_resume_payload(
                     run_id=self.run_id,
-                    decision_ts=approval.decided_at,
+                    decision_ts=getattr(approval, "decided_at", None),
                     **{
                         "task_id": task_id,
                         "response": approval_response,

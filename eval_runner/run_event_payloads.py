@@ -182,7 +182,7 @@ def hitl_pause_payload(
     if payload["pre_pause_duration_ms"] is not None and payload["pre_pause_duration_ms"] < 0:
         raise RunEventProjectionError("Pre-pause duration cannot be negative")
     for key, value in (("approval_token", approval_token), ("checkpoint_id", checkpoint_id)):
-        if value is not None:
+        if value is not None and not (key == "checkpoint_id" and value == ""):
             payload[key] = _text(value, key)
     return payload
 

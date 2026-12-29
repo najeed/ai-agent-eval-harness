@@ -529,7 +529,9 @@ async def test_session_approval_manager_extended_branches(tmp_path, monkeypatch)
     mock_bus.emit.side_effect = EvidenceDeliveryError("Bus delivery failure")
     store.create_run("run-ext-004", "checkpoint-test")
     app_mgr_bus = SessionApprovalManager(run_id="run-ext-004", run_store=store, event_bus=mock_bus)
-    app_bus = app_mgr_bus.create_durable_request(turn_index=1, action_payload={})
+    with pytest.raises(EvidenceDeliveryError, match="Bus delivery failure"):
+        app_mgr_bus.create_durable_request(turn_index=1, action_payload={})
+    app_bus = app_mgr_bus.approval_store.list_pending("run-ext-004")[0]
     calls_before = mock_bus.emit.call_count
     rejected = app_mgr_bus.resolve_durable_request(app_bus.approval_token, "REJECTED")
     assert rejected.status == "REJECTED"

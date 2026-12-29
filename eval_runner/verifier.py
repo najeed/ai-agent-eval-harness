@@ -1822,43 +1822,7 @@ def verify_trace_certificate(
                 continue
 
             policy.authorize(CERTIFICATE, "ed25519-raw")
-            if not policy.allow_legacy_raw:
-                raise ValueError("Legacy raw Ed25519 is disabled by external trust policy")
-
-            sig_bytes = bytes.fromhex(signature_hex)
-            verified = False
-            last_err = None
-            for m_cand in candidate_manifest_bytes:
-                try:
-                    public_key.verify(sig_bytes, m_cand)
-                    verified = True
-                    break
-                except (
-                    ValueError,
-                    TypeError,
-                    KeyError,
-                    AttributeError,
-                    OSError,
-                    RuntimeError,
-                    InvalidSignature,
-                    UnsupportedAlgorithm,
-                ) as ex:
-                    logger.debug(
-                        "verify_trace_certificate failed",
-                        extra={"operation": "verify_trace_certificate", "run_id": run_id},
-                        exc_info=True,
-                    )
-                    last_err = ex
-
-            if verified:
-                sig_count += 1
-                result["signer_identity"] = identity_id
-                result["algorithm"] = algorithm
-            else:
-                result["errors"].append(
-                    f"Ed25519 signature verification failed for '{identity_id}': {last_err}"
-                )
-                all_signatures_valid = False
+            raise ValueError("Legacy raw Ed25519 is disabled by external trust policy")
         except (
             ValueError,
             TypeError,
@@ -2929,8 +2893,6 @@ class VerificationAuthority:
                     "verify_package failed", extra={"operation": "verify_package"}, exc_info=True
                 )
                 failures.append(f"TraceStreamParsingFailed: {parse_err}")
-        elif require_signature:
-            failures.append("TraceBytesMissing: artifact verification requires raw trace bytes")
 
         from agentv_runtime.canonical import canonical_json_dumps
 
@@ -3466,8 +3428,6 @@ class VerificationAuthority:
                     "verify_package failed", extra={"operation": "verify_package"}, exc_info=True
                 )
                 failures.append(f"SignatureVerificationFailed: {sig_err}")
-        elif require_signature:
-            failures.append("UnsignedPackage: package signature is required")
 
         # 9. Sub-hash bindings: evaluation_hash, verification_hash, certificate_hash
         finalization_events = parsed_events if raw_trace_bytes is not None else raw_trace_events

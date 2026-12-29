@@ -3078,3 +3078,230 @@ def test_verify_certification_artifact_coverage_booster():
                         "missing mandatory run identity" in f
                         for f in res_missing_fin_run["failures"]
                     )
+
+
+def test_verifier_100_percent_branch_coverage():
+    from agentv_runtime.canonical import canonical_json_encode
+    from eval_runner.verifier import VerificationAuthority
+
+    # 1. TraceVerifier.verify_run catches certificate verification error (lines 1373-1381)
+    mock_store = MagicMock()
+    mock_store.get_run.return_value = {"run_id": "r1"}
+    mock_store.get_manifest.return_value = {
+        "run_id": "r1",
+        "trace_hash": "sha3_256:abc",
+        "signature": "sig",
+    }
+    mock_store.get_trace_bytes.return_value = b'{"_seq": 1, "event": "run_start"}\n'
+    with (
+        patch.object(TraceVerifier, "verify_trace_bytes", return_value=False),
+        patch(
+            "eval_runner.verifier.verify_trace_certificate",
+            side_effect=RuntimeError("cert boom"),
+        ),
+    ):
+        res_run = TraceVerifier.verify_run("r1", run_store=mock_store)
+    assert res_run["cryptographically_valid"] is False
+    assert "Certificate verification error: cert boom" in res_run["failure_reason"]
+
+    # 2. VerificationAuthority._resolve_package_inputs (lines 2074-2097)
+    pkg_a, man_a, scen_a = VerificationAuthority._resolve_package_inputs(
+        {
+            "format": "agentv_verification_package",
+            "manifest": {
+                "run_id": "r1",
+                "execution_manifest": {"env": "prod"},
+                "verification_package": {"id": "p1"},
+            },
+            "scenario": {"id": "s1"},
+        },
+        None,
+        None,
+    )
+    assert pkg_a == {"id": "p1"}
+    assert man_a == {"env": "prod", "run_id": "r1"}
+    assert scen_a == {"id": "s1"}
+
+    pkg_b, man_b, scen_b = VerificationAuthority._resolve_package_inputs(
+        {
+            "format": "agentv_verification_package",
+            "manifest": {"execution_manifest": {"run_id": "r1"}},
+        },
+        None,
+        {"id": "override"},
+    )
+    assert pkg_b["format"] == "agentv_verification_package"
+    assert man_b == {"run_id": "r1"}
+    assert scen_b == {"id": "override"}
+
+    _, man_c, _ = VerificationAuthority._resolve_package_inputs(
+        {
+            "format": "agentv_verification_package",
+            "manifest": {"execution_manifest": {"env": "ignored"}},
+        },
+        {"explicit": True},
+        None,
+    )
+    assert man_c == {"explicit": True}
+
+    # 3. verify_package_artifacts (lines 2570-2571, 2641-2642, 2786, 2811->2814)
+    tb_base = b'{"_seq": 1, "event": "run_start", "execution_mode": "live"}\n'
+    th_base = f"sha3_256:{hashlib.sha3_256(tb_base).hexdigest()}"
+
+    pkg_malformed_oracle = VerificationPackage(
+        scenario_id="s1",
+        scenario_version="1.0.0",
+        scenario_hash="sha3_256:dummy",
+        manifest_id="m1",
+        manifest_hash="sha3_256:dummy",
+        execution_identity={},
+        trace_hash=th_base,
+        trace_seal={"trace_digest": th_base},
+        evidence_root_hash="sha3_256:dummy",
+        required_oracle_ids=[],
+        executed_oracle_results=["not-a-dict"],
+        decision={"decision": "PASS"},
+    )
+    res_art_mal = VerificationAuthority.verify_package_artifacts(
+        pkg_malformed_oracle, raw_trace_bytes=tb_base
+    )
+    assert any("MalformedOracleResult" in f for f in res_art_mal["failures"])
+
+    proj = {"compliance": {"status": "pass"}, "run_id": "r1"}
+    proj_hash = f"sha3_256:{hashlib.sha3_256(canonical_json_encode(proj)).hexdigest()}"
+    pkg_proj = VerificationPackage(
+        scenario_id="s1",
+        scenario_version="1.0.0",
+        scenario_hash="sha3_256:dummy",
+        manifest_id="m1",
+        manifest_hash="sha3_256:dummy",
+        execution_identity={},
+        trace_hash=th_base,
+        trace_seal={"trace_digest": th_base},
+        evidence_root_hash="sha3_256:dummy",
+        certificate_hash=proj_hash,
+        required_oracle_ids=[],
+        executed_oracle_results=[],
+        decision={"decision": "PASS"},
+    )
+    res_art_proj = VerificationAuthority.verify_package_artifacts(
+        pkg_proj,
+        raw_trace_bytes=tb_base,
+        canonical_manifest={"metadata": {"certificate_projection": proj}},
+    )
+    assert not any(
+        "CertificateHashMismatch" in f or "CertificateProjectionMissing" in f
+        for f in res_art_proj["failures"]
+    )
+
+    pkg_no_meta = VerificationPackage(
+        scenario_id="s1",
+        scenario_version="1.0.0",
+        scenario_hash="sha3_256:dummy",
+        manifest_id="m1",
+        manifest_hash="sha3_256:dummy",
+        execution_identity={},
+        trace_hash=th_base,
+        trace_seal={"trace_digest": th_base},
+        evidence_root_hash="sha3_256:dummy",
+        certificate_hash="sha3_256:abc",
+        required_oracle_ids=[],
+        executed_oracle_results=[],
+        decision={"decision": "PASS"},
+        metadata=None,
+    )
+    res_art_nometa = VerificationAuthority.verify_package_artifacts(
+        pkg_no_meta, raw_trace_bytes=tb_base, canonical_manifest=None
+    )
+    assert any("CertificateProjectionMissing" in f for f in res_art_nometa["failures"])
+
+    # 4. verify_package (lines 2924, 3096, 3134->3312, 3383-3384, 3455-3468, 3529, 3554->3557)
+    res_nondict_trace = VerificationAuthority.verify_package(
+        pkg_proj, raw_trace_bytes=b"[1, 2, 3]\n", require_signature=False
+    )
+    assert any(
+        "TraceStreamParsingFailed: Trace record must be a JSON object" in f
+        for f in res_nondict_trace["failures"]
+    )
+
+    pkg_empty_root_and_seal = VerificationPackage(
+        scenario_id="s1",
+        scenario_version="1.0.0",
+        scenario_hash="sha3_256:dummy",
+        manifest_id="m1",
+        manifest_hash="sha3_256:dummy",
+        execution_identity={},
+        trace_hash=th_base,
+        trace_seal={},
+        evidence_root_hash="",
+        required_oracle_ids=[],
+        executed_oracle_results=["not-a-dict"],
+        decision={"decision": "PASS"},
+        signature={"profile": "dummy"},
+        metadata=None,
+        certificate_hash="sha3_256:abc",
+    )
+    with patch.object(VerificationPackage, "verify_signature", side_effect=ValueError("sig boom")):
+        res_vp = VerificationAuthority.verify_package(
+            pkg_empty_root_and_seal,
+            raw_trace_bytes=tb_base,
+            canonical_manifest=None,
+            require_signature=False,
+        )
+    assert any("EvidenceRootMissing" in f for f in res_vp["failures"])
+    assert any("MalformedOracleResult" in f for f in res_vp["failures"])
+    assert any("SignatureVerificationFailed: sig boom" in f for f in res_vp["failures"])
+    assert any("CertificateProjectionMissing" in f for f in res_vp["failures"])
+
+    res_vp_proj = VerificationAuthority.verify_package(
+        pkg_proj,
+        raw_trace_bytes=tb_base,
+        canonical_manifest={"metadata": {"certificate_projection": proj}},
+        require_signature=False,
+    )
+    assert not any(
+        "CertificateHashMismatch" in f or "CertificateProjectionMissing" in f
+        for f in res_vp_proj["failures"]
+    )
+
+    # 5. verify_certification_artifact with live tool_call provenance (4042->4033)
+    tb_live_tool = (
+        b'{"_seq": 1, "event": "run_start", "execution_mode": "live"}\n'
+        b'{"_seq": 2, "event": "tool_call", "tool": "search", "provenance": "live"}\n'
+    )
+    th_live_tool = f"sha3_256:{hashlib.sha3_256(tb_live_tool).hexdigest()}"
+    pkg_live_tool = VerificationPackage(
+        scenario_id="s1",
+        scenario_version="1.0.0",
+        scenario_hash="sha3_256:dummy",
+        manifest_id="m1",
+        manifest_hash="sha3_256:dummy",
+        execution_identity={"system_id": "test", "execution_mode": "live", "run_id": "r1"},
+        trace_hash=th_live_tool,
+        trace_seal={"trace_digest": th_live_tool},
+        evidence_root_hash="sha3_256:dummy",
+        required_oracle_ids=[],
+        executed_oracle_results=[],
+        decision={"decision": "PASS"},
+        signature="dummy",
+    )
+    res_live_tool = VerificationAuthority.verify_certification_artifact(
+        pkg_live_tool,
+        raw_trace_bytes=tb_live_tool,
+        canonical_manifest={"manifest_id": "m1", "run_id": "r1", "execution_mode": "live"},
+        scenario_data={"id": "s1"},
+        require_signature=False,
+    )
+    assert not any("SimulatedToolProvenanceInLiveRun" in f for f in res_live_tool["failures"])
+
+    with patch(
+        "agentv_runtime.evidence_graph.build_evidence_graph_from_events",
+        side_effect=ValueError("graph boom"),
+    ):
+        res_ev_err = VerificationAuthority.verify_package(
+            pkg_proj,
+            raw_trace_bytes=tb_base,
+            raw_trace_events=[{"_seq": 1, "event": "run_start"}],
+            require_signature=False,
+        )
+    assert any("EvidenceReconstructionFailed: graph boom" in f for f in res_ev_err["failures"])

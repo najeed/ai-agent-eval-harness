@@ -1945,6 +1945,7 @@ class TestAuthAndCatalogExtraBranches:
         from eval_runner.session_components.approval_manager import SessionApprovalManager
 
         mock_chk = MagicMock()
+        mock_chk.create_checkpoint.return_value = "chk_0001"
 
         def broken_state():
             raise RuntimeError("State provider crash")

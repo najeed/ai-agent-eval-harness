@@ -5380,6 +5380,11 @@
       "test_file": "tests/unit/core/test_core_session.py",
       "test_name": "test_session_build_verification_decision_branches"
     },
+    "eval_runner/session.py::_build_verification_decision::1607::not->": {
+      "nodeid": "tests/unit/core/test_core_session.py::test_session_build_verification_decision_branches",
+      "test_file": "tests/unit/core/test_core_session.py",
+      "test_name": "test_session_build_verification_decision_branches"
+    },
     "eval_runner/session.py::_build_verification_decision::1608::not->": {
       "nodeid": "tests/unit/core/test_core_session.py::test_session_build_verification_decision_branches",
       "test_file": "tests/unit/core/test_core_session.py",
@@ -5396,6 +5401,16 @@
       "test_name": "test_session_build_verification_decision_branches"
     },
     "eval_runner/session.py::_build_verification_decision::1613::not->": {
+      "nodeid": "tests/unit/core/test_core_session.py::test_session_build_verification_decision_branches",
+      "test_file": "tests/unit/core/test_core_session.py",
+      "test_name": "test_session_build_verification_decision_branches"
+    },
+    "eval_runner/session.py::_build_verification_decision::1614::and->or": {
+      "nodeid": "tests/unit/core/test_core_session.py::test_session_build_verification_decision_branches",
+      "test_file": "tests/unit/core/test_core_session.py",
+      "test_name": "test_session_build_verification_decision_branches"
+    },
+    "eval_runner/session.py::_build_verification_decision::1614::not in->in": {
       "nodeid": "tests/unit/core/test_core_session.py::test_session_build_verification_decision_branches",
       "test_file": "tests/unit/core/test_core_session.py",
       "test_name": "test_session_build_verification_decision_branches"
@@ -5440,15 +5455,30 @@
       "test_file": "tests/unit/core/test_core_session.py",
       "test_name": "test_session_build_verification_decision_branches"
     },
+    "eval_runner/session.py::_build_verification_decision::1624::not->": {
+      "nodeid": "tests/unit/core/test_core_session.py::test_session_build_verification_decision_branches",
+      "test_file": "tests/unit/core/test_core_session.py",
+      "test_name": "test_session_build_verification_decision_branches"
+    },
     "eval_runner/session.py::_build_verification_decision::1625::evidence_root_hash->__mutation_missing_commitment__": {
       "nodeid": "tests/unit/core/test_session_mutation_boundaries.py::test_verification_decision_root_binds_consensus_observations",
       "test_file": "tests/unit/core/test_session_mutation_boundaries.py",
       "test_name": "test_verification_decision_root_binds_consensus_observations"
     },
+    "eval_runner/session.py::_build_verification_decision::1627::and->or": {
+      "nodeid": "tests/unit/core/test_consensus_session_contract.py::test_session_consensus_is_typed_persisted_and_gated[scores1-required]",
+      "test_file": "tests/unit/core/test_consensus_session_contract.py",
+      "test_name": "test_session_consensus_is_typed_persisted_and_gated"
+    },
     "eval_runner/session.py::_build_verification_decision::1627::evidence_root_hash->__mutation_missing_commitment__": {
       "nodeid": "tests/unit/core/test_session_mutation_boundaries.py::test_verification_decision_root_binds_consensus_observations",
       "test_file": "tests/unit/core/test_session_mutation_boundaries.py",
       "test_name": "test_verification_decision_root_binds_consensus_observations"
+    },
+    "eval_runner/session.py::_build_verification_decision::1627::not->": {
+      "nodeid": "tests/unit/core/test_core_session.py::test_session_build_verification_decision_branches",
+      "test_file": "tests/unit/core/test_core_session.py",
+      "test_name": "test_session_build_verification_decision_branches"
     },
     "eval_runner/session.py::_build_verification_decision::1629::execution_mode->__mutation_missing_commitment__": {
       "nodeid": "tests/unit/core/test_session_mutation_boundaries.py::test_verification_decision_root_binds_consensus_observations",
@@ -5485,12 +5515,22 @@
       "test_file": "tests/unit/core/test_session_mutation_boundaries.py",
       "test_name": "test_verification_decision_root_binds_consensus_observations"
     },
+    "eval_runner/session.py::_build_verification_decision::1652::evidence_root_hash->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_session_mutation_boundaries.py::test_verification_decision_root_binds_consensus_observations",
+      "test_file": "tests/unit/core/test_session_mutation_boundaries.py",
+      "test_name": "test_verification_decision_root_binds_consensus_observations"
+    },
     "eval_runner/session.py::_build_verification_decision::1652::execution_mode->__mutation_missing_commitment__": {
       "nodeid": "tests/unit/core/test_session_mutation_boundaries.py::test_verification_decision_root_binds_consensus_observations",
       "test_file": "tests/unit/core/test_session_mutation_boundaries.py",
       "test_name": "test_verification_decision_root_binds_consensus_observations"
     },
     "eval_runner/session.py::_build_verification_decision::1654::execution_mode->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_session_mutation_boundaries.py::test_verification_decision_root_binds_consensus_observations",
+      "test_file": "tests/unit/core/test_session_mutation_boundaries.py",
+      "test_name": "test_verification_decision_root_binds_consensus_observations"
+    },
+    "eval_runner/session.py::_build_verification_decision::1661::execution_mode->__mutation_missing_commitment__": {
       "nodeid": "tests/unit/core/test_session_mutation_boundaries.py::test_verification_decision_root_binds_consensus_observations",
       "test_file": "tests/unit/core/test_session_mutation_boundaries.py",
       "test_name": "test_verification_decision_root_binds_consensus_observations"
@@ -5516,6 +5556,11 @@
       "test_name": "test_majority_pass"
     },
     "eval_runner/session.py::_evaluate_consensus::1384::not->": {
+      "nodeid": "tests/unit/core/test_consensus_semantics.py::test_majority_pass",
+      "test_file": "tests/unit/core/test_consensus_semantics.py",
+      "test_name": "test_majority_pass"
+    },
+    "eval_runner/session.py::_evaluate_consensus::1391::not->": {
       "nodeid": "tests/unit/core/test_consensus_semantics.py::test_majority_pass",
       "test_file": "tests/unit/core/test_consensus_semantics.py",
       "test_name": "test_majority_pass"
@@ -5606,6 +5651,26 @@
       "test_name": "test_quorum_fail_is_loud_not_fallback"
     },
     "eval_runner/session.py::_evaluate_consensus::1422::in->not in": {
+      "nodeid": "tests/unit/core/test_consensus_semantics.py::test_quorum_fail_is_loud_not_fallback",
+      "test_file": "tests/unit/core/test_consensus_semantics.py",
+      "test_name": "test_quorum_fail_is_loud_not_fallback"
+    },
+    "eval_runner/session.py::_evaluate_consensus::1423::in->not in": {
+      "nodeid": "tests/unit/core/test_consensus_semantics.py::test_quorum_fail_is_loud_not_fallback",
+      "test_file": "tests/unit/core/test_consensus_semantics.py",
+      "test_name": "test_quorum_fail_is_loud_not_fallback"
+    },
+    "eval_runner/session.py::_evaluate_consensus::1424::and->or": {
+      "nodeid": "tests/unit/core/test_session_mutation_boundaries.py::test_consensus_panel_cannot_forward_unknown_or_null_judge_controls",
+      "test_file": "tests/unit/core/test_session_mutation_boundaries.py",
+      "test_name": "test_consensus_panel_cannot_forward_unknown_or_null_judge_controls"
+    },
+    "eval_runner/session.py::_evaluate_consensus::1427::in->not in": {
+      "nodeid": "tests/unit/core/test_consensus_semantics.py::test_quorum_fail_is_loud_not_fallback",
+      "test_file": "tests/unit/core/test_consensus_semantics.py",
+      "test_name": "test_quorum_fail_is_loud_not_fallback"
+    },
+    "eval_runner/session.py::_evaluate_consensus::1429::in->not in": {
       "nodeid": "tests/unit/core/test_consensus_semantics.py::test_quorum_fail_is_loud_not_fallback",
       "test_file": "tests/unit/core/test_consensus_semantics.py",
       "test_name": "test_quorum_fail_is_loud_not_fallback"
@@ -5735,6 +5800,31 @@
       "test_file": "tests/unit/core/test_core_session.py",
       "test_name": "test_session_evaluate_consensus_comprehensive"
     },
+    "eval_runner/session.py::_evaluate_consensus::1461::not in->in": {
+      "nodeid": "tests/unit/core/test_consensus_semantics.py::test_majority_pass",
+      "test_file": "tests/unit/core/test_consensus_semantics.py",
+      "test_name": "test_majority_pass"
+    },
+    "eval_runner/session.py::_evaluate_consensus::1462::not->": {
+      "nodeid": "tests/unit/core/test_consensus_semantics.py::test_majority_pass",
+      "test_file": "tests/unit/core/test_consensus_semantics.py",
+      "test_name": "test_majority_pass"
+    },
+    "eval_runner/session.py::_evaluate_consensus::1462::or->and": {
+      "nodeid": "tests/unit/core/test_core_session.py::test_session_evaluate_consensus_comprehensive",
+      "test_file": "tests/unit/core/test_core_session.py",
+      "test_name": "test_session_evaluate_consensus_comprehensive"
+    },
+    "eval_runner/session.py::_evaluate_consensus::1463::not->": {
+      "nodeid": "tests/unit/core/test_consensus_semantics.py::test_majority_pass",
+      "test_file": "tests/unit/core/test_consensus_semantics.py",
+      "test_name": "test_majority_pass"
+    },
+    "eval_runner/session.py::_evaluate_consensus::1463::or->and": {
+      "nodeid": "tests/unit/core/test_core_session.py::test_session_evaluate_consensus_comprehensive",
+      "test_file": "tests/unit/core/test_core_session.py",
+      "test_name": "test_session_evaluate_consensus_comprehensive"
+    },
     "eval_runner/session.py::_evaluate_consensus::1474::not->": {
       "nodeid": "tests/unit/core/test_consensus_semantics.py::test_ija_inconclusive_overrides_pass",
       "test_file": "tests/unit/core/test_consensus_semantics.py",
@@ -5761,6 +5851,11 @@
       "test_name": "test_ija_inconclusive_overrides_pass"
     },
     "eval_runner/session.py::_evaluate_consensus::1499::not->": {
+      "nodeid": "tests/unit/core/test_consensus_semantics.py::test_ija_inconclusive_overrides_pass",
+      "test_file": "tests/unit/core/test_consensus_semantics.py",
+      "test_name": "test_ija_inconclusive_overrides_pass"
+    },
+    "eval_runner/session.py::_evaluate_consensus::1506::not->": {
       "nodeid": "tests/unit/core/test_consensus_semantics.py::test_ija_inconclusive_overrides_pass",
       "test_file": "tests/unit/core/test_consensus_semantics.py",
       "test_name": "test_ija_inconclusive_overrides_pass"
@@ -6025,6 +6120,11 @@
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
       "test_name": "test_durable_approval_suspends_with_optional_checkpoint_handle"
     },
+    "eval_runner/session.py::_handle_hitl::3198::APPROVED->PENDING": {
+      "nodeid": "tests/unit/core/test_hitl_resumption_timing_contract.py::test_hitl_resumption_without_optional_decision_text_reports_approved",
+      "test_file": "tests/unit/core/test_hitl_resumption_timing_contract.py",
+      "test_name": "test_hitl_resumption_without_optional_decision_text_reports_approved"
+    },
     "eval_runner/session.py::_handle_hitl::3200::and->or": {
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_ci_mode_and_env_suspension_guards",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
@@ -6069,6 +6169,26 @@
       "nodeid": "tests/unit/core/test_hitl_resumption_timing_contract.py::test_hitl_resumption_without_optional_decision_text_reports_approved",
       "test_file": "tests/unit/core/test_hitl_resumption_timing_contract.py",
       "test_name": "test_hitl_resumption_without_optional_decision_text_reports_approved"
+    },
+    "eval_runner/session.py::_handle_hitl::3210::and->or": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_durable_approval_suspends_with_optional_checkpoint_handle[None]",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_durable_approval_suspends_with_optional_checkpoint_handle"
+    },
+    "eval_runner/session.py::_handle_hitl::3215::and->or": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_ci_mode_and_env_suspension_guards",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_ci_mode_and_env_suspension_guards"
+    },
+    "eval_runner/session.py::_handle_hitl::3215::not->": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_ci_mode_and_env_suspension_guards",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_ci_mode_and_env_suspension_guards"
+    },
+    "eval_runner/session.py::_handle_hitl::3216::or->and": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_ci_mode_and_env_suspension_guards",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_ci_mode_and_env_suspension_guards"
     },
     "eval_runner/session.py::_handle_hitl::3218::and->or": {
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_non_durable_test_mode_and_tty_guards",
@@ -6115,20 +6235,30 @@
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
       "test_name": "test_durable_approval_suspends_with_optional_checkpoint_handle"
     },
+    "eval_runner/session.py::_handle_hitl::3233::and->or": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_non_durable_test_mode_and_tty_guards",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_non_durable_test_mode_and_tty_guards"
+    },
+    "eval_runner/session.py::_handle_hitl::3233::not->": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_tty_interactive_and_env_guards",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_tty_interactive_and_env_guards"
+    },
     "eval_runner/session.py::_handle_hitl::3234::and->or": {
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_ci_mode_and_env_suspension_guards",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
       "test_name": "test_handle_hitl_ci_mode_and_env_suspension_guards"
     },
     "eval_runner/session.py::_handle_hitl::3234::not->": {
-      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_ci_mode_and_env_suspension_guards",
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_tty_interactive_and_env_guards",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
-      "test_name": "test_handle_hitl_ci_mode_and_env_suspension_guards"
+      "test_name": "test_handle_hitl_tty_interactive_and_env_guards"
     },
     "eval_runner/session.py::_handle_hitl::3235::or->and": {
-      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_ci_mode_and_env_suspension_guards",
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_tty_interactive_and_env_guards",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
-      "test_name": "test_handle_hitl_ci_mode_and_env_suspension_guards"
+      "test_name": "test_handle_hitl_tty_interactive_and_env_guards"
     },
     "eval_runner/session.py::_handle_hitl::3237::and->or": {
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_durable_approval_suspends_with_optional_checkpoint_handle[None]",
@@ -6295,10 +6425,25 @@
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
       "test_name": "test_handle_hitl_tty_interactive_and_env_guards"
     },
+    "eval_runner/session.py::_handle_hitl::3276::or->and": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_tty_interactive_and_env_guards",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_tty_interactive_and_env_guards"
+    },
     "eval_runner/session.py::_handle_hitl::3277::or->and": {
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_tty_interactive_and_env_guards",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
       "test_name": "test_handle_hitl_tty_interactive_and_env_guards"
+    },
+    "eval_runner/session.py::_handle_hitl::3278::not->": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_non_durable_test_mode_and_tty_guards",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_non_durable_test_mode_and_tty_guards"
+    },
+    "eval_runner/session.py::_handle_hitl::3278::or->and": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_non_durable_test_mode_and_tty_guards",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_non_durable_test_mode_and_tty_guards"
     },
     "eval_runner/session.py::_handle_hitl::3279::and->or": {
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_correlation_id_inheritance",
@@ -6326,6 +6471,11 @@
       "test_name": "test_durable_approval_suspends_with_optional_checkpoint_handle"
     },
     "eval_runner/session.py::_handle_hitl::3287::and->or": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_durable_approval_suspends_with_optional_checkpoint_handle[None]",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_durable_approval_suspends_with_optional_checkpoint_handle"
+    },
+    "eval_runner/session.py::_handle_hitl::3287::not->": {
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_durable_approval_suspends_with_optional_checkpoint_handle[None]",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
       "test_name": "test_durable_approval_suspends_with_optional_checkpoint_handle"
@@ -6400,10 +6550,15 @@
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
       "test_name": "test_handle_hitl_tty_interactive_and_env_guards"
     },
-    "eval_runner/session.py::_handle_hitl::3300::not->": {
-      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_non_durable_test_mode_and_tty_guards",
+    "eval_runner/session.py::_handle_hitl::3300::and->or": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_correlation_id_inheritance",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
-      "test_name": "test_handle_hitl_non_durable_test_mode_and_tty_guards"
+      "test_name": "test_handle_hitl_correlation_id_inheritance"
+    },
+    "eval_runner/session.py::_handle_hitl::3300::not->": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_correlation_id_inheritance",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_correlation_id_inheritance"
     },
     "eval_runner/session.py::_handle_hitl::3300::or->and": {
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_non_durable_test_mode_and_tty_guards",
@@ -6550,6 +6705,11 @@
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
       "test_name": "test_handle_hitl_correlation_id_inheritance"
     },
+    "eval_runner/session.py::_handle_hitl::3342::PAUSED_FOR_APPROVAL->RUNNING": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_durable_approval_suspends_with_optional_checkpoint_handle[None]",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_durable_approval_suspends_with_optional_checkpoint_handle"
+    },
     "eval_runner/session.py::_handle_hitl::3345::or->and": {
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_tty_interactive_and_env_guards",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
@@ -6592,6 +6752,11 @@
     },
     "eval_runner/session.py::_handle_hitl::3353::PAUSED_FOR_APPROVAL->RUNNING": {
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_durable_approval_suspends_with_optional_checkpoint_handle[None]",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_durable_approval_suspends_with_optional_checkpoint_handle"
+    },
+    "eval_runner/session.py::_handle_hitl::3355::and->or": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_durable_approval_suspends_with_optional_checkpoint_handle[]",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
       "test_name": "test_durable_approval_suspends_with_optional_checkpoint_handle"
     },
@@ -6664,6 +6829,11 @@
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_durable_approval_suspends_with_optional_checkpoint_handle[]",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
       "test_name": "test_durable_approval_suspends_with_optional_checkpoint_handle"
+    },
+    "eval_runner/session.py::_handle_hitl::3404::APPROVED->PENDING": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_handle_hitl_non_durable_test_mode_and_tty_guards",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_handle_hitl_non_durable_test_mode_and_tty_guards"
     },
     "eval_runner/session.py::_handle_hitl::3408::PAUSED_FOR_APPROVAL->RUNNING": {
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_durable_approval_suspends_with_optional_checkpoint_handle[None]",
@@ -6790,6 +6960,11 @@
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
       "test_name": "test_raise_if_pending_durable_approval_empty_checkpoint_id"
     },
+    "eval_runner/session.py::_raise_if_pending_durable_approval::3124::not->": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_raise_if_pending_durable_approval_empty_checkpoint_id",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_raise_if_pending_durable_approval_empty_checkpoint_id"
+    },
     "eval_runner/session.py::_raise_if_pending_durable_approval::3129::and->or": {
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_raise_if_pending_durable_approval_empty_checkpoint_id",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
@@ -6801,6 +6976,11 @@
       "test_name": "test_raise_if_pending_durable_approval_empty_checkpoint_id"
     },
     "eval_runner/session.py::_raise_if_pending_durable_approval::3137::and->or": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_raise_if_pending_durable_approval_empty_checkpoint_id",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_raise_if_pending_durable_approval_empty_checkpoint_id"
+    },
+    "eval_runner/session.py::_raise_if_pending_durable_approval::3138::and->or": {
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_raise_if_pending_durable_approval_empty_checkpoint_id",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
       "test_name": "test_raise_if_pending_durable_approval_empty_checkpoint_id"
@@ -6826,6 +7006,11 @@
       "test_name": "test_raise_if_pending_durable_approval_empty_checkpoint_id"
     },
     "eval_runner/session.py::_raise_if_pending_durable_approval::3153::PAUSED_FOR_APPROVAL->RUNNING": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_raise_if_pending_durable_approval_empty_checkpoint_id",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_raise_if_pending_durable_approval_empty_checkpoint_id"
+    },
+    "eval_runner/session.py::_raise_if_pending_durable_approval::3156::PAUSED_FOR_APPROVAL->RUNNING": {
       "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_raise_if_pending_durable_approval_empty_checkpoint_id",
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
       "test_name": "test_raise_if_pending_durable_approval_empty_checkpoint_id"
@@ -6915,6 +7100,16 @@
       "test_file": "tests/unit/core/test_session_mutation_boundaries.py",
       "test_name": "test_global_judge_uses_the_final_leaf_history_after_compaction"
     },
+    "eval_runner/session.py::execute_tasks::1183::any->all": {
+      "nodeid": "tests/unit/core/test_session_mutation_boundaries.py::test_global_judge_uses_the_final_leaf_history_after_compaction",
+      "test_file": "tests/unit/core/test_session_mutation_boundaries.py",
+      "test_name": "test_global_judge_uses_the_final_leaf_history_after_compaction"
+    },
+    "eval_runner/session.py::execute_tasks::1183::not->": {
+      "nodeid": "tests/unit/core/test_session_mutation_boundaries.py::test_global_judge_uses_the_final_leaf_history_after_compaction",
+      "test_file": "tests/unit/core/test_session_mutation_boundaries.py",
+      "test_name": "test_global_judge_uses_the_final_leaf_history_after_compaction"
+    },
     "eval_runner/session.py::execute_tasks::1202::and->or": {
       "nodeid": "tests/unit/core/test_session_mutation_boundaries.py::test_global_metric_diagnostics_preserve_specific_failures[True-reasons0]",
       "test_file": "tests/unit/core/test_session_mutation_boundaries.py",
@@ -6970,6 +7165,16 @@
       "test_file": "tests/unit/core/test_session_mutation_boundaries.py",
       "test_name": "test_global_metric_diagnostics_preserve_specific_failures"
     },
+    "eval_runner/session.py::execute_tasks::1228::and->or": {
+      "nodeid": "tests/unit/core/test_session_mutation_boundaries.py::test_global_metric_diagnostics_preserve_specific_failures[True-reasons0]",
+      "test_file": "tests/unit/core/test_session_mutation_boundaries.py",
+      "test_name": "test_global_metric_diagnostics_preserve_specific_failures"
+    },
+    "eval_runner/session.py::execute_tasks::1228::not->": {
+      "nodeid": "tests/unit/core/test_session_mutation_boundaries.py::test_global_metric_diagnostics_preserve_specific_failures[True-reasons0]",
+      "test_file": "tests/unit/core/test_session_mutation_boundaries.py",
+      "test_name": "test_global_metric_diagnostics_preserve_specific_failures"
+    },
     "eval_runner/session.py::execute_tasks::1232::not->": {
       "nodeid": "tests/unit/core/test_consensus_session_contract.py::test_session_consensus_is_typed_persisted_and_gated[scores0-required]",
       "test_file": "tests/unit/core/test_consensus_session_contract.py",
@@ -6981,6 +7186,11 @@
       "test_name": "test_session_consensus_is_typed_persisted_and_gated"
     },
     "eval_runner/session.py::execute_tasks::1237::not->": {
+      "nodeid": "tests/unit/core/test_consensus_session_contract.py::test_session_consensus_is_typed_persisted_and_gated[scores0-required]",
+      "test_file": "tests/unit/core/test_consensus_session_contract.py",
+      "test_name": "test_session_consensus_is_typed_persisted_and_gated"
+    },
+    "eval_runner/session.py::execute_tasks::1244::not->": {
       "nodeid": "tests/unit/core/test_consensus_session_contract.py::test_session_consensus_is_typed_persisted_and_gated[scores0-required]",
       "test_file": "tests/unit/core/test_consensus_session_contract.py",
       "test_name": "test_session_consensus_is_typed_persisted_and_gated"
@@ -7010,6 +7220,11 @@
       "test_file": "tests/unit/core/test_consensus_session_contract.py",
       "test_name": "test_session_consensus_is_typed_persisted_and_gated"
     },
+    "eval_runner/session.py::execute_tasks::1287::and->or": {
+      "nodeid": "tests/unit/core/test_consensus_session_contract.py::test_session_consensus_is_typed_persisted_and_gated[scores0-required]",
+      "test_file": "tests/unit/core/test_consensus_session_contract.py",
+      "test_name": "test_session_consensus_is_typed_persisted_and_gated"
+    },
     "eval_runner/session.py::execute_tasks::918::and->or": {
       "nodeid": "tests/unit/core/test_core_session.py::test_session_execute_tasks_replay_reconcile_compensation_and_parallel_live_branches",
       "test_file": "tests/unit/core/test_core_session.py",
@@ -7031,6 +7246,11 @@
       "test_name": "test_session_execute_tasks_replay_reconcile_compensation_and_parallel_live_branches"
     },
     "eval_runner/session.py::execute_tasks::937::and->or": {
+      "nodeid": "tests/unit/core/test_core_session.py::test_session_execute_tasks_replay_reconcile_compensation_and_parallel_live_branches",
+      "test_file": "tests/unit/core/test_core_session.py",
+      "test_name": "test_session_execute_tasks_replay_reconcile_compensation_and_parallel_live_branches"
+    },
+    "eval_runner/session.py::execute_tasks::944::and->or": {
       "nodeid": "tests/unit/core/test_core_session.py::test_session_execute_tasks_replay_reconcile_compensation_and_parallel_live_branches",
       "test_file": "tests/unit/core/test_core_session.py",
       "test_name": "test_session_execute_tasks_replay_reconcile_compensation_and_parallel_live_branches"
@@ -7200,10 +7420,25 @@
       "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
       "test_name": "test_restore_from_checkpoint_rejects_missing_or_unsupported_composition_before_effects"
     },
+    "eval_runner/session.py::restore_from_checkpoint::804::not->": {
+      "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
+      "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
+      "test_name": "test_save_and_restore_from_checkpoint_contract"
+    },
     "eval_runner/session.py::restore_from_checkpoint::807::or->and": {
       "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
       "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
       "test_name": "test_save_and_restore_from_checkpoint_contract"
+    },
+    "eval_runner/session.py::restore_from_checkpoint::808::not->": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_restore_from_checkpoint_rejects_missing_or_unsupported_composition_before_effects[None]",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_restore_from_checkpoint_rejects_missing_or_unsupported_composition_before_effects"
+    },
+    "eval_runner/session.py::restore_from_checkpoint::808::or->and": {
+      "nodeid": "tests/unit/core/test_hitl_checkpoint_handle_contract.py::test_restore_from_checkpoint_rejects_missing_or_unsupported_composition_before_effects[None]",
+      "test_file": "tests/unit/core/test_hitl_checkpoint_handle_contract.py",
+      "test_name": "test_restore_from_checkpoint_rejects_missing_or_unsupported_composition_before_effects"
     },
     "eval_runner/session.py::restore_from_checkpoint::817::and->or": {
       "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
@@ -7281,6 +7516,11 @@
       "test_name": "test_save_and_restore_from_checkpoint_contract"
     },
     "eval_runner/session.py::restore_from_checkpoint::830::in->not in": {
+      "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
+      "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
+      "test_name": "test_save_and_restore_from_checkpoint_contract"
+    },
+    "eval_runner/session.py::restore_from_checkpoint::830::or->and": {
       "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
       "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
       "test_name": "test_save_and_restore_from_checkpoint_contract"
@@ -7370,7 +7610,22 @@
       "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
       "test_name": "test_save_and_restore_from_checkpoint_contract"
     },
+    "eval_runner/session.py::restore_from_checkpoint::849::and->or": {
+      "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
+      "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
+      "test_name": "test_save_and_restore_from_checkpoint_contract"
+    },
+    "eval_runner/session.py::restore_from_checkpoint::849::in->not in": {
+      "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
+      "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
+      "test_name": "test_save_and_restore_from_checkpoint_contract"
+    },
     "eval_runner/session.py::restore_from_checkpoint::849::not->": {
+      "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
+      "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
+      "test_name": "test_save_and_restore_from_checkpoint_contract"
+    },
+    "eval_runner/session.py::restore_from_checkpoint::851::and->or": {
       "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
       "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
       "test_name": "test_save_and_restore_from_checkpoint_contract"
@@ -7385,6 +7640,11 @@
       "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
       "test_name": "test_save_and_restore_from_checkpoint_contract"
     },
+    "eval_runner/session.py::restore_from_checkpoint::853::and->or": {
+      "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
+      "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
+      "test_name": "test_save_and_restore_from_checkpoint_contract"
+    },
     "eval_runner/session.py::restore_from_checkpoint::853::in->not in": {
       "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
       "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
@@ -7395,7 +7655,22 @@
       "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
       "test_name": "test_save_and_restore_from_checkpoint_contract"
     },
+    "eval_runner/session.py::restore_from_checkpoint::856::not->": {
+      "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
+      "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
+      "test_name": "test_save_and_restore_from_checkpoint_contract"
+    },
     "eval_runner/session.py::restore_from_checkpoint::857::in->not in": {
+      "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
+      "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
+      "test_name": "test_save_and_restore_from_checkpoint_contract"
+    },
+    "eval_runner/session.py::restore_from_checkpoint::860::in->not in": {
+      "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
+      "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
+      "test_name": "test_save_and_restore_from_checkpoint_contract"
+    },
+    "eval_runner/session.py::restore_from_checkpoint::864::in->not in": {
       "nodeid": "tests/unit/core/test_hitl_durable_suspension_and_resume.py::test_save_and_restore_from_checkpoint_contract",
       "test_file": "tests/unit/core/test_hitl_durable_suspension_and_resume.py",
       "test_name": "test_save_and_restore_from_checkpoint_contract"
@@ -7826,7 +8101,7 @@
       "test_name": "test_policy_evidence_target_is_a_nonempty_string_before_dispatch"
     },
     "eval_runner/session_components/state_parity.py::_resolve_target::554::not->": {
-      "nodeid": "tests/unit/core/test_ci_mutation_boundary_contracts.py::test_policy_evidence_target_is_a_nonempty_string_before_dispatch[42]",
+      "nodeid": "tests/unit/core/test_ci_mutation_boundary_contracts.py::test_policy_evidence_target_is_a_nonempty_string_before_dispatch[]",
       "test_file": "tests/unit/core/test_ci_mutation_boundary_contracts.py",
       "test_name": "test_policy_evidence_target_is_a_nonempty_string_before_dispatch"
     },
@@ -8276,7 +8551,7 @@
       "test_name": "test_policy_denial_without_detailed_violations_still_blocks_the_write"
     },
     "eval_runner/tool_sandbox.py::_execute_core::531::in->not in": {
-      "nodeid": "tests/unit/core/test_sandbox_policy_commit_contract.py::test_policy_denial_without_detailed_violations_still_blocks_the_write[violations2]",
+      "nodeid": "tests/unit/core/test_sandbox_policy_commit_contract.py::test_policy_denial_without_detailed_violations_still_blocks_the_write[violations1]",
       "test_file": "tests/unit/core/test_sandbox_policy_commit_contract.py",
       "test_name": "test_policy_denial_without_detailed_violations_still_blocks_the_write"
     },
@@ -9020,6 +9295,66 @@
       "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
       "test_name": "test_verify_package_certificate_hash_binds_evidence_root_hash"
     },
+    "eval_runner/verifier.py::verify_certification_artifact::3592::certificate_profile->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
+      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
+      "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3599::and->or": {
+      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
+      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
+      "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3599::not->": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3603::and->or": {
+      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
+      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
+      "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3603::not->": {
+      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
+      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
+      "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3603::or->and": {
+      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
+      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
+      "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3603::provisional->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
+      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
+      "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3605::not->": {
+      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
+      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
+      "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3607::or->and": {
+      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
+      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
+      "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3608::and->or": {
+      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_authoritative_package_verification_uses_bytes_without_caller_events[manifest]",
+      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
+      "test_name": "test_authoritative_package_verification_uses_bytes_without_caller_events"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3611::not->": {
+      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
+      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
+      "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3611::or->and": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_coverage_booster",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_certification_artifact_coverage_booster"
+    },
     "eval_runner/verifier.py::verify_certification_artifact::3622::certificate_profile->__mutation_missing_commitment__": {
       "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
       "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
@@ -9034,6 +9369,11 @@
       "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
       "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
       "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3631::not->": {
+      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
+      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
+      "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
     },
     "eval_runner/verifier.py::verify_certification_artifact::3632::certificate_profile->__mutation_missing_commitment__": {
       "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
@@ -9096,14 +9436,14 @@
       "test_name": "test_verify_certification_artifact_coverage_booster"
     },
     "eval_runner/verifier.py::verify_certification_artifact::3643::and->or": {
-      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
-      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
-      "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_coverage_booster",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_certification_artifact_coverage_booster"
     },
     "eval_runner/verifier.py::verify_certification_artifact::3643::not->": {
-      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
-      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
-      "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_coverage_booster",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_certification_artifact_coverage_booster"
     },
     "eval_runner/verifier.py::verify_certification_artifact::3643::or->and": {
       "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
@@ -9139,6 +9479,26 @@
       "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_coverage_booster",
       "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
       "test_name": "test_verify_certification_artifact_coverage_booster"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3654::in->not in": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_run_end_carrier_alone_succeeds",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_certification_artifact_run_end_carrier_alone_succeeds"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3654::or->and": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_run_end_carrier_alone_succeeds",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_certification_artifact_run_end_carrier_alone_succeeds"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3655::and->or": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_coverage_booster",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_certification_artifact_coverage_booster"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3657::or->and": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_run_end_carrier_alone_succeeds",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_certification_artifact_run_end_carrier_alone_succeeds"
     },
     "eval_runner/verifier.py::verify_certification_artifact::3661::not->": {
       "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
@@ -9205,6 +9565,11 @@
       "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
       "test_name": "test_verify_certification_artifact_coverage_booster"
     },
+    "eval_runner/verifier.py::verify_certification_artifact::3695::in->not in": {
+      "nodeid": "tests/unit/core/test_signing_finalization_contract.py::test_certification_finalization_carrier_contract[run_end-False-True]",
+      "test_file": "tests/unit/core/test_signing_finalization_contract.py",
+      "test_name": "test_certification_finalization_carrier_contract"
+    },
     "eval_runner/verifier.py::verify_certification_artifact::3697::or->and": {
       "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_run_end_carrier_alone_succeeds",
       "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
@@ -9215,10 +9580,40 @@
       "test_file": "tests/unit/core/test_signing_finalization_contract.py",
       "test_name": "test_certification_finalization_carrier_contract"
     },
+    "eval_runner/verifier.py::verify_certification_artifact::3728::any->all": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_invalid_evaluator_suppresses_missing_finalization",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_certification_artifact_invalid_evaluator_suppresses_missing_finalization"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3728::in->not in": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_missing_evaluator_finalization_reported",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_certification_artifact_missing_evaluator_finalization_reported"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3728::not->": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_missing_evaluator_finalization_reported",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_certification_artifact_missing_evaluator_finalization_reported"
+    },
     "eval_runner/verifier.py::verify_certification_artifact::3735::in->not in": {
       "nodeid": "tests/unit/core/test_signing_finalization_contract.py::test_certification_finalization_carrier_contract[run_end-False-True]",
       "test_file": "tests/unit/core/test_signing_finalization_contract.py",
       "test_name": "test_certification_finalization_carrier_contract"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3738::and->or": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3738::in->not in": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_coverage_booster",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_certification_artifact_coverage_booster"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3745::and->or": {
+      "nodeid": "tests/unit/core/test_certificate_projection_contract.py::test_verify_certification_artifact_rejects_trust_root_path_traversal",
+      "test_file": "tests/unit/core/test_certificate_projection_contract.py",
+      "test_name": "test_verify_certification_artifact_rejects_trust_root_path_traversal"
     },
     "eval_runner/verifier.py::verify_certification_artifact::3758::any->all": {
       "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_invalid_evaluator_suppresses_missing_finalization",
@@ -9234,6 +9629,11 @@
       "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_missing_evaluator_finalization_reported",
       "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
       "test_name": "test_verify_certification_artifact_missing_evaluator_finalization_reported"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3762::not->": {
+      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
+      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
+      "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
     },
     "eval_runner/verifier.py::verify_certification_artifact::3768::and->or": {
       "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
@@ -9285,7 +9685,27 @@
       "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
       "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
     },
+    "eval_runner/verifier.py::verify_certification_artifact::3795::and->or": {
+      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
+      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
+      "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3800::and->or": {
+      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
+      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
+      "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
+    },
     "eval_runner/verifier.py::verify_certification_artifact::3802::not->": {
+      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
+      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
+      "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3805::and->or": {
+      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
+      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
+      "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3810::and->or": {
       "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
       "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
       "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
@@ -9325,6 +9745,11 @@
       "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
       "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
     },
+    "eval_runner/verifier.py::verify_certification_artifact::3839::or->and": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_coverage_booster",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_certification_artifact_coverage_booster"
+    },
     "eval_runner/verifier.py::verify_certification_artifact::3840::and->or": {
       "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
       "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
@@ -9340,15 +9765,75 @@
       "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
       "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
     },
+    "eval_runner/verifier.py::verify_certification_artifact::3858::and->or": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_terminal_sequence_and_carrier_missing",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_certification_artifact_terminal_sequence_and_carrier_missing"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3861::and->or": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_terminal_sequence_and_carrier_missing",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_certification_artifact_terminal_sequence_and_carrier_missing"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3861::finalization_hash->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
+      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
+      "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
+    },
     "eval_runner/verifier.py::verify_certification_artifact::3861::or->and": {
       "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_coverage_booster",
       "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
       "test_name": "test_verify_certification_artifact_coverage_booster"
     },
+    "eval_runner/verifier.py::verify_certification_artifact::3864::finalization_hash->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_terminal_sequence_and_carrier_missing",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_certification_artifact_terminal_sequence_and_carrier_missing"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3864::or->and": {
+      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
+      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
+      "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3867::or->and": {
+      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
+      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
+      "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
+    },
     "eval_runner/verifier.py::verify_certification_artifact::3869::or->and": {
       "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_coverage_booster",
       "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
       "test_name": "test_verify_certification_artifact_coverage_booster"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3870::and->or": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3870::finalization_hash->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_signing_finalization_contract.py::test_certification_finalization_carrier_contract[run_end-False-True]",
+      "test_file": "tests/unit/core/test_signing_finalization_contract.py",
+      "test_name": "test_certification_finalization_carrier_contract"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3873::or->and": {
+      "nodeid": "tests/unit/core/test_signing_finalization_contract.py::test_certification_finalization_carrier_contract[run_end-False-True]",
+      "test_file": "tests/unit/core/test_signing_finalization_contract.py",
+      "test_name": "test_certification_finalization_carrier_contract"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3875::and->or": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3876::and->or": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3876::finalization_hash->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_signing_finalization_contract.py::test_certification_finalization_carrier_contract[run_end-True-True]",
+      "test_file": "tests/unit/core/test_signing_finalization_contract.py",
+      "test_name": "test_certification_finalization_carrier_contract"
     },
     "eval_runner/verifier.py::verify_certification_artifact::3879::or->and": {
       "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_coverage_booster",
@@ -9410,6 +9895,11 @@
       "test_file": "tests/unit/core/test_signing_finalization_contract.py",
       "test_name": "test_certification_finalization_carrier_contract"
     },
+    "eval_runner/verifier.py::verify_certification_artifact::3892::not in->in": {
+      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
+      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
+      "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
+    },
     "eval_runner/verifier.py::verify_certification_artifact::3894::finalization_hash->__mutation_missing_commitment__": {
       "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_terminal_sequence_and_carrier_missing",
       "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
@@ -9429,6 +9919,11 @@
       "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
       "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
       "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3897::not in->in": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_terminal_sequence_and_carrier_missing",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_certification_artifact_terminal_sequence_and_carrier_missing"
     },
     "eval_runner/verifier.py::verify_certification_artifact::3897::or->and": {
       "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
@@ -9510,15 +10005,25 @@
       "test_file": "tests/unit/core/test_signing_finalization_contract.py",
       "test_name": "test_certification_finalization_carrier_contract"
     },
+    "eval_runner/verifier.py::verify_certification_artifact::3912::not->": {
+      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
+      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
+      "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
+    },
     "eval_runner/verifier.py::verify_certification_artifact::3913::or->and": {
-      "nodeid": "tests/unit/core/test_signing_finalization_contract.py::test_certification_finalization_carrier_contract[run_end-False-True]",
-      "test_file": "tests/unit/core/test_signing_finalization_contract.py",
-      "test_name": "test_certification_finalization_carrier_contract"
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_run_end_carrier_alone_succeeds",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_certification_artifact_run_end_carrier_alone_succeeds"
     },
     "eval_runner/verifier.py::verify_certification_artifact::3914::not in->in": {
       "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
       "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
       "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3914::or->and": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_coverage_booster",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_certification_artifact_coverage_booster"
     },
     "eval_runner/verifier.py::verify_certification_artifact::3915::and->or": {
       "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
@@ -9540,15 +10045,60 @@
       "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
       "test_name": "test_verify_certification_artifact_terminal_sequence_and_carrier_missing"
     },
-    "eval_runner/verifier.py::verify_certification_artifact::3922::not in->in": {
+    "eval_runner/verifier.py::verify_certification_artifact::3921::execution_mode->__mutation_missing_commitment__": {
       "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
       "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
       "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3922::and->or": {
+      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[]",
+      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
+      "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3922::execution_mode->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[]",
+      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
+      "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3922::not in->in": {
+      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[]",
+      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
+      "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3922::not->": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_coverage_booster",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_certification_artifact_coverage_booster"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3922::or->and": {
+      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[]",
+      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
+      "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3924::execution_mode->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_coverage_booster",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_certification_artifact_coverage_booster"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3926::execution_mode->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_coverage_booster",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_certification_artifact_coverage_booster"
     },
     "eval_runner/verifier.py::verify_certification_artifact::3927::not in->in": {
       "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_terminal_sequence_and_carrier_missing",
       "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
       "test_name": "test_verify_certification_artifact_terminal_sequence_and_carrier_missing"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3929::execution_mode->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_coverage_booster",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_certification_artifact_coverage_booster"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3930::execution_mode->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_coverage_booster",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_certification_artifact_coverage_booster"
     },
     "eval_runner/verifier.py::verify_certification_artifact::3932::not in->in": {
       "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
@@ -9581,6 +10131,11 @@
       "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
     },
     "eval_runner/verifier.py::verify_certification_artifact::3943::execution_mode->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
+      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
+      "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3943::not in->in": {
       "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
       "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
       "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
@@ -9620,10 +10175,25 @@
       "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
       "test_name": "test_verify_certification_artifact_coverage_booster"
     },
-    "eval_runner/verifier.py::verify_certification_artifact::3948::execution_mode->__mutation_missing_commitment__": {
+    "eval_runner/verifier.py::verify_certification_artifact::3947::any->all": {
+      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
+      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
+      "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3947::not->": {
+      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
+      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
+      "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3948::and->or": {
       "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_coverage_booster",
       "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
       "test_name": "test_verify_certification_artifact_coverage_booster"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3948::execution_mode->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
+      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
+      "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
     },
     "eval_runner/verifier.py::verify_certification_artifact::3951::execution_mode->__mutation_missing_commitment__": {
       "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_coverage_booster",
@@ -9725,7 +10295,22 @@
       "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
       "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
     },
+    "eval_runner/verifier.py::verify_certification_artifact::3965::not->": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
     "eval_runner/verifier.py::verify_certification_artifact::3966::execution_mode->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_coverage_booster",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_certification_artifact_coverage_booster"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3967::execution_mode->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
+      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
+      "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3968::and->or": {
       "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_coverage_booster",
       "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
       "test_name": "test_verify_certification_artifact_coverage_booster"
@@ -9751,9 +10336,24 @@
       "test_name": "test_verify_certification_artifact_coverage_booster"
     },
     "eval_runner/verifier.py::verify_certification_artifact::3970::execution_mode->__mutation_missing_commitment__": {
-      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_coverage_booster",
-      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
-      "test_name": "test_verify_certification_artifact_coverage_booster"
+      "nodeid": "tests/unit/core/test_execution_mode_binding_contract.py::test_signed_execution_mode_claim_must_match_actual_manifest[False-hybrid-hybrid-hybrid-False-False]",
+      "test_file": "tests/unit/core/test_execution_mode_binding_contract.py",
+      "test_name": "test_signed_execution_mode_claim_must_match_actual_manifest"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3970::in->not in": {
+      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
+      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
+      "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3971::not->": {
+      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
+      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
+      "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3972::or->and": {
+      "nodeid": "tests/unit/core/test_execution_mode_binding_contract.py::test_signed_execution_mode_claim_must_match_actual_manifest[False-hybrid-hybrid-hybrid-False-False]",
+      "test_file": "tests/unit/core/test_execution_mode_binding_contract.py",
+      "test_name": "test_signed_execution_mode_claim_must_match_actual_manifest"
     },
     "eval_runner/verifier.py::verify_certification_artifact::3973::not in->in": {
       "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
@@ -9780,7 +10380,22 @@
       "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
       "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
     },
+    "eval_runner/verifier.py::verify_certification_artifact::3978::provisional->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_execution_mode_binding_contract.py::test_signed_execution_mode_claim_must_match_actual_manifest[False-live-live-live-True-False]",
+      "test_file": "tests/unit/core/test_execution_mode_binding_contract.py",
+      "test_name": "test_signed_execution_mode_claim_must_match_actual_manifest"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3980::not->": {
+      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
+      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
+      "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
+    },
     "eval_runner/verifier.py::verify_certification_artifact::3983::not in->in": {
+      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
+      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
+      "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::3985::not->": {
       "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
       "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
       "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
@@ -9845,6 +10460,11 @@
       "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
       "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
     },
+    "eval_runner/verifier.py::verify_certification_artifact::3996::or->and": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_coverage_booster",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_certification_artifact_coverage_booster"
+    },
     "eval_runner/verifier.py::verify_certification_artifact::3997::execution_mode->__mutation_missing_commitment__": {
       "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
       "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
@@ -9866,9 +10486,9 @@
       "test_name": "test_signed_execution_mode_claim_must_match_actual_manifest"
     },
     "eval_runner/verifier.py::verify_certification_artifact::4000::in->not in": {
-      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
-      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
-      "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
+      "nodeid": "tests/unit/core/test_execution_mode_binding_contract.py::test_detached_verifier_rejects_simulated_tool_provenance_in_live_run",
+      "test_file": "tests/unit/core/test_execution_mode_binding_contract.py",
+      "test_name": "test_detached_verifier_rejects_simulated_tool_provenance_in_live_run"
     },
     "eval_runner/verifier.py::verify_certification_artifact::4000::provisional->__mutation_missing_commitment__": {
       "nodeid": "tests/unit/core/test_execution_mode_binding_contract.py::test_signed_execution_mode_claim_must_match_actual_manifest[False-live-live-live-True-False]",
@@ -9879,6 +10499,11 @@
       "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
       "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
       "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::4002::in->not in": {
+      "nodeid": "tests/unit/core/test_execution_mode_binding_contract.py::test_detached_verifier_rejects_simulated_tool_provenance_in_live_run",
+      "test_file": "tests/unit/core/test_execution_mode_binding_contract.py",
+      "test_name": "test_detached_verifier_rejects_simulated_tool_provenance_in_live_run"
     },
     "eval_runner/verifier.py::verify_certification_artifact::4002::not->": {
       "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
@@ -9906,9 +10531,9 @@
       "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
     },
     "eval_runner/verifier.py::verify_certification_artifact::4008::and->or": {
-      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_coverage_booster",
-      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
-      "test_name": "test_verify_certification_artifact_coverage_booster"
+      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
+      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
+      "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
     },
     "eval_runner/verifier.py::verify_certification_artifact::4008::provisional->__mutation_missing_commitment__": {
       "nodeid": "tests/unit/core/test_execution_mode_binding_contract.py::test_signed_execution_mode_claim_must_match_actual_manifest[False-live-live-live-True-False]",
@@ -9949,6 +10574,11 @@
       "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
       "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
       "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::4015::provisional->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_provisional_package_verdict_contract.py::test_detached_package_cannot_drop_issuer_provisional_restriction[True-False-False]",
+      "test_file": "tests/unit/core/test_provisional_package_verdict_contract.py",
+      "test_name": "test_detached_package_cannot_drop_issuer_provisional_restriction"
     },
     "eval_runner/verifier.py::verify_certification_artifact::4018::or->and": {
       "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_coverage_booster",
@@ -10040,6 +10670,16 @@
       "test_file": "tests/unit/core/test_provisional_package_verdict_contract.py",
       "test_name": "test_detached_package_cannot_drop_issuer_provisional_restriction"
     },
+    "eval_runner/verifier.py::verify_certification_artifact::4056::and->or": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_certification_artifact_coverage_booster",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_certification_artifact_coverage_booster"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::4056::not->": {
+      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
+      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
+      "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
+    },
     "eval_runner/verifier.py::verify_certification_artifact::4078::and->or": {
       "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_detached_verifier_rejects_signed_non_live_or_undeclared_execution[hybrid]",
       "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
@@ -10070,10 +10710,25 @@
       "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
       "test_name": "test_detached_verifier_rejects_signed_non_live_or_undeclared_execution"
     },
+    "eval_runner/verifier.py::verify_certification_artifact::4104::not in->in": {
+      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_authoritative_package_verification_uses_bytes_without_caller_events[oracle_evidence]",
+      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
+      "test_name": "test_authoritative_package_verification_uses_bytes_without_caller_events"
+    },
     "eval_runner/verifier.py::verify_certification_artifact::4109::not in->in": {
       "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_authoritative_package_verification_uses_bytes_without_caller_events[oracle_evidence]",
       "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
       "test_name": "test_authoritative_package_verification_uses_bytes_without_caller_events"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::4111::not->": {
+      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_authoritative_negative_package_is_attested_and_never_certified",
+      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
+      "test_name": "test_authoritative_negative_package_is_attested_and_never_certified"
+    },
+    "eval_runner/verifier.py::verify_certification_artifact::4113::not->": {
+      "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_authoritative_negative_package_is_attested_and_never_certified",
+      "test_file": "tests/unit/core/test_certification_service_and_trust_boundary.py",
+      "test_name": "test_authoritative_negative_package_is_attested_and_never_certified"
     },
     "eval_runner/verifier.py::verify_certification_artifact::4116::not->": {
       "nodeid": "tests/unit/core/test_certification_service_and_trust_boundary.py::test_authoritative_negative_package_is_attested_and_never_certified",
@@ -10140,6 +10795,21 @@
       "test_file": "tests/unit/core/test_oracle_carrier_reference_contract.py",
       "test_name": "test_explicit_oracle_carrier_reference_requires_recorded_source"
     },
+    "eval_runner/verifier.py::verify_package::2873::in->not in": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
+    "eval_runner/verifier.py::verify_package::2884::not->": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
+    "eval_runner/verifier.py::verify_package::2887::not->": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
     "eval_runner/verifier.py::verify_package::2899::in->not in": {
       "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
       "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
@@ -10160,12 +10830,52 @@
       "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
       "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
     },
+    "eval_runner/verifier.py::verify_package::2918::not->": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
+    "eval_runner/verifier.py::verify_package::2919::not->": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
+    "eval_runner/verifier.py::verify_package::2919::or->and": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
     "eval_runner/verifier.py::verify_package::2920::not->": {
       "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
       "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
       "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
     },
+    "eval_runner/verifier.py::verify_package::2921::or->and": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
+    "eval_runner/verifier.py::verify_package::2922::in->not in": {
+      "nodeid": "tests/unit/core/test_terminal_finalization_summary_contract.py::test_terminal_summary_preserves_pre_finalization_evidence[False]",
+      "test_file": "tests/unit/core/test_terminal_finalization_summary_contract.py",
+      "test_name": "test_terminal_summary_preserves_pre_finalization_evidence"
+    },
+    "eval_runner/verifier.py::verify_package::2923::and->or": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
     "eval_runner/verifier.py::verify_package::2923::not->": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
+    "eval_runner/verifier.py::verify_package::2925::or->and": {
+      "nodeid": "tests/unit/core/test_terminal_finalization_summary_contract.py::test_terminal_summary_preserves_pre_finalization_evidence[False]",
+      "test_file": "tests/unit/core/test_terminal_finalization_summary_contract.py",
+      "test_name": "test_terminal_summary_preserves_pre_finalization_evidence"
+    },
+    "eval_runner/verifier.py::verify_package::2934::and->or": {
       "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
       "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
       "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
@@ -10245,10 +10955,35 @@
       "test_file": "tests/unit/core/test_terminal_finalization_summary_contract.py",
       "test_name": "test_terminal_summary_preserves_pre_finalization_evidence"
     },
+    "eval_runner/verifier.py::verify_package::2966::in->not in": {
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package-matching-True]",
+      "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
+      "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
+    },
     "eval_runner/verifier.py::verify_package::2972::and->or": {
       "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
       "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
       "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
+    "eval_runner/verifier.py::verify_package::2981::and->or": {
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package-altered-False]",
+      "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
+      "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
+    },
+    "eval_runner/verifier.py::verify_package::2981::not->": {
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package-omitted-True]",
+      "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
+      "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
+    },
+    "eval_runner/verifier.py::verify_package::2982::not->": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
+    "eval_runner/verifier.py::verify_package::2982::or->and": {
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package-altered-False]",
+      "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
+      "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
     },
     "eval_runner/verifier.py::verify_package::2994::in->not in": {
       "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package-matching-True]",
@@ -10280,6 +11015,16 @@
       "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
       "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
     },
+    "eval_runner/verifier.py::verify_package::3014::and->or": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
+    "eval_runner/verifier.py::verify_package::3015::and->or": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
     "eval_runner/verifier.py::verify_package::3019::and->or": {
       "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package-altered-False]",
       "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
@@ -10299,6 +11044,31 @@
       "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package-altered-False]",
       "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
       "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
+    },
+    "eval_runner/verifier.py::verify_package::3023::and->or": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
+    "eval_runner/verifier.py::verify_package::3024::and->or": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
+    "eval_runner/verifier.py::verify_package::3032::and->or": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
+    "eval_runner/verifier.py::verify_package::3033::and->or": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
+    "eval_runner/verifier.py::verify_package::3041::and->or": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
     },
     "eval_runner/verifier.py::verify_package::3042::and->or": {
       "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
@@ -10321,6 +11091,21 @@
       "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
     },
     "eval_runner/verifier.py::verify_package::3053::and->or": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
+    "eval_runner/verifier.py::verify_package::3053::not->": {
+      "nodeid": "tests/unit/core/test_hardened_audit_verification.py::test_verification_authority_comprehensive_failure_branches",
+      "test_file": "tests/unit/core/test_hardened_audit_verification.py",
+      "test_name": "test_verification_authority_comprehensive_failure_branches"
+    },
+    "eval_runner/verifier.py::verify_package::3053::or->and": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_package_coverage_booster",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_package_coverage_booster"
+    },
+    "eval_runner/verifier.py::verify_package::3057::not->": {
       "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
       "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
       "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
@@ -10380,6 +11165,11 @@
       "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
       "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
     },
+    "eval_runner/verifier.py::verify_package::3086::not->": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_package_coverage_booster",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_package_coverage_booster"
+    },
     "eval_runner/verifier.py::verify_package::3091::not->": {
       "nodeid": "tests/unit/core/test_hardened_audit_verification.py::test_verification_authority_comprehensive_failure_branches",
       "test_file": "tests/unit/core/test_hardened_audit_verification.py",
@@ -10395,10 +11185,45 @@
       "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
       "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
     },
+    "eval_runner/verifier.py::verify_package::3098::trace_digest->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
+    "eval_runner/verifier.py::verify_package::3103::not->": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
+    "eval_runner/verifier.py::verify_package::3103::or->and": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_package_coverage_booster",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_package_coverage_booster"
+    },
+    "eval_runner/verifier.py::verify_package::3107::in->not in": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
+    "eval_runner/verifier.py::verify_package::3110::in->not in": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
     "eval_runner/verifier.py::verify_package::3114::not->": {
       "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_package_coverage_booster",
       "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
       "test_name": "test_verify_package_coverage_booster"
+    },
+    "eval_runner/verifier.py::verify_package::3118::and->or": {
+      "nodeid": "tests/unit/core/test_hardened_audit_verification.py::test_trace_seal_trust_envelope_tamper_detected",
+      "test_file": "tests/unit/core/test_hardened_audit_verification.py",
+      "test_name": "test_trace_seal_trust_envelope_tamper_detected"
+    },
+    "eval_runner/verifier.py::verify_package::3118::in->not in": {
+      "nodeid": "tests/unit/core/test_hardened_audit_verification.py::test_verification_authority_comprehensive_failure_branches",
+      "test_file": "tests/unit/core/test_hardened_audit_verification.py",
+      "test_name": "test_verification_authority_comprehensive_failure_branches"
     },
     "eval_runner/verifier.py::verify_package::3124::not->": {
       "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_package_coverage_booster",
@@ -10425,6 +11250,16 @@
       "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
       "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
     },
+    "eval_runner/verifier.py::verify_package::3135::signature->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_golden_verifier_matrix.py::test_verify_package_and_artifacts_cross_binding_matrix",
+      "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
+      "test_name": "test_verify_package_and_artifacts_cross_binding_matrix"
+    },
+    "eval_runner/verifier.py::verify_package::3136::and->or": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_package_coverage_booster",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_package_coverage_booster"
+    },
     "eval_runner/verifier.py::verify_package::3136::trace_digest->__mutation_missing_commitment__": {
       "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
       "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
@@ -10435,6 +11270,11 @@
       "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
       "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
     },
+    "eval_runner/verifier.py::verify_package::3138::signature->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_hardened_audit_verification.py::test_trace_seal_trust_envelope_tamper_detected",
+      "test_file": "tests/unit/core/test_hardened_audit_verification.py",
+      "test_name": "test_trace_seal_trust_envelope_tamper_detected"
+    },
     "eval_runner/verifier.py::verify_package::3141::not->": {
       "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
       "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
@@ -10444,6 +11284,16 @@
       "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_package_coverage_booster",
       "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
       "test_name": "test_verify_package_coverage_booster"
+    },
+    "eval_runner/verifier.py::verify_package::3142::key_id->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_package_coverage_booster",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_package_coverage_booster"
+    },
+    "eval_runner/verifier.py::verify_package::3143::not->": {
+      "nodeid": "tests/unit/core/test_golden_verifier_matrix.py::test_verify_package_and_artifacts_cross_binding_matrix",
+      "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
+      "test_name": "test_verify_package_and_artifacts_cross_binding_matrix"
     },
     "eval_runner/verifier.py::verify_package::3145::in->not in": {
       "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
@@ -10464,6 +11314,16 @@
       "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
       "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
       "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
+    "eval_runner/verifier.py::verify_package::3154::key_id->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_package_coverage_booster",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_package_coverage_booster"
+    },
+    "eval_runner/verifier.py::verify_package::3155::key_id->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_package_coverage_booster",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_package_coverage_booster"
     },
     "eval_runner/verifier.py::verify_package::3156::and->or": {
       "nodeid": "tests/unit/core/test_hardened_audit_verification.py::test_trace_seal_trust_envelope_tamper_detected",
@@ -10535,6 +11395,16 @@
       "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
       "test_name": "test_verify_package_coverage_booster"
     },
+    "eval_runner/verifier.py::verify_package::3187::key_id->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_hardened_audit_verification.py::test_trace_seal_trust_envelope_tamper_detected",
+      "test_file": "tests/unit/core/test_hardened_audit_verification.py",
+      "test_name": "test_trace_seal_trust_envelope_tamper_detected"
+    },
+    "eval_runner/verifier.py::verify_package::3188::key_id->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_hardened_audit_verification.py::test_trace_seal_trust_envelope_tamper_detected",
+      "test_file": "tests/unit/core/test_hardened_audit_verification.py",
+      "test_name": "test_trace_seal_trust_envelope_tamper_detected"
+    },
     "eval_runner/verifier.py::verify_package::3192::key_id->__mutation_missing_commitment__": {
       "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_package_coverage_booster",
       "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
@@ -10565,6 +11435,11 @@
       "test_file": "tests/unit/core/test_hardened_audit_verification.py",
       "test_name": "test_trace_seal_trust_envelope_tamper_detected"
     },
+    "eval_runner/verifier.py::verify_package::3227::not->": {
+      "nodeid": "tests/unit/core/test_golden_verifier_matrix.py::test_verify_package_and_artifacts_cross_binding_matrix",
+      "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
+      "test_name": "test_verify_package_and_artifacts_cross_binding_matrix"
+    },
     "eval_runner/verifier.py::verify_package::3255::not->": {
       "nodeid": "tests/unit/core/test_golden_verifier_matrix.py::test_verify_package_and_artifacts_cross_binding_matrix",
       "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
@@ -10575,6 +11450,21 @@
       "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
       "test_name": "test_verify_package_and_artifacts_cross_binding_matrix"
     },
+    "eval_runner/verifier.py::verify_package::3284::not->": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
+    "eval_runner/verifier.py::verify_package::3284::or->and": {
+      "nodeid": "tests/unit/core/test_hardened_audit_verification.py::test_verification_authority_comprehensive_failure_branches",
+      "test_file": "tests/unit/core/test_hardened_audit_verification.py",
+      "test_name": "test_verification_authority_comprehensive_failure_branches"
+    },
+    "eval_runner/verifier.py::verify_package::3301::and->or": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
     "eval_runner/verifier.py::verify_package::3312::not->": {
       "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
       "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
@@ -10584,6 +11474,16 @@
       "nodeid": "tests/unit/core/test_hardened_audit_verification.py::test_verification_authority_comprehensive_failure_branches",
       "test_file": "tests/unit/core/test_hardened_audit_verification.py",
       "test_name": "test_verification_authority_comprehensive_failure_branches"
+    },
+    "eval_runner/verifier.py::verify_package::3315::and->or": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
+    "eval_runner/verifier.py::verify_package::3316::and->or": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
     },
     "eval_runner/verifier.py::verify_package::3322::not->": {
       "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
@@ -10596,6 +11496,11 @@
       "test_name": "test_verification_authority_comprehensive_failure_branches"
     },
     "eval_runner/verifier.py::verify_package::3329::and->or": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
+    "eval_runner/verifier.py::verify_package::3336::not in->in": {
       "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
       "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
       "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
@@ -10615,6 +11520,16 @@
       "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
       "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
     },
+    "eval_runner/verifier.py::verify_package::3344::not->": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
+    "eval_runner/verifier.py::verify_package::3348::not->": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
     "eval_runner/verifier.py::verify_package::3353::and->or": {
       "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
       "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
@@ -10625,7 +11540,22 @@
       "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
       "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
     },
+    "eval_runner/verifier.py::verify_package::3358::in->not in": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
     "eval_runner/verifier.py::verify_package::3364::not in->in": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
+    "eval_runner/verifier.py::verify_package::3364::not->": {
+      "nodeid": "tests/unit/core/test_hardened_audit_verification.py::test_verification_authority_comprehensive_failure_branches",
+      "test_file": "tests/unit/core/test_hardened_audit_verification.py",
+      "test_name": "test_verification_authority_comprehensive_failure_branches"
+    },
+    "eval_runner/verifier.py::verify_package::3366::not in->in": {
       "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
       "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
       "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
@@ -10645,7 +11575,17 @@
       "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
       "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
     },
+    "eval_runner/verifier.py::verify_package::3377::not in->in": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
     "eval_runner/verifier.py::verify_package::3382::not->": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
+    "eval_runner/verifier.py::verify_package::3383::and->or": {
       "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
       "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
       "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
@@ -10659,6 +11599,16 @@
       "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
       "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
       "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
+    "eval_runner/verifier.py::verify_package::3391::not->": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
+    "eval_runner/verifier.py::verify_package::3391::or->and": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_package_coverage_booster",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_package_coverage_booster"
     },
     "eval_runner/verifier.py::verify_package::3392::not->": {
       "nodeid": "tests/unit/core/test_hardened_audit_verification.py::test_verification_authority_comprehensive_failure_branches",
@@ -10674,6 +11624,16 @@
       "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
       "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
       "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
+    "eval_runner/verifier.py::verify_package::3398::and->or": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
+    "eval_runner/verifier.py::verify_package::3398::not->": {
+      "nodeid": "tests/unit/core/test_hardened_audit_verification.py::test_verification_authority_comprehensive_failure_branches",
+      "test_file": "tests/unit/core/test_hardened_audit_verification.py",
+      "test_name": "test_verification_authority_comprehensive_failure_branches"
     },
     "eval_runner/verifier.py::verify_package::3402::not->": {
       "nodeid": "tests/unit/core/test_hardened_audit_verification.py::test_verification_authority_comprehensive_failure_branches",
@@ -10691,6 +11651,11 @@
       "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
     },
     "eval_runner/verifier.py::verify_package::3411::and->or": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
+    "eval_runner/verifier.py::verify_package::3412::not->": {
       "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
       "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
       "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
@@ -10735,6 +11700,11 @@
       "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
       "test_name": "test_verify_package_coverage_booster"
     },
+    "eval_runner/verifier.py::verify_package::3434::and->or": {
+      "nodeid": "tests/unit/core/test_golden_verifier_matrix.py::test_verify_package_and_artifacts_cross_binding_matrix",
+      "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
+      "test_name": "test_verify_package_and_artifacts_cross_binding_matrix"
+    },
     "eval_runner/verifier.py::verify_package::3436::and->or": {
       "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
       "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
@@ -10750,7 +11720,27 @@
       "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
       "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
     },
+    "eval_runner/verifier.py::verify_package::3445::finalization_hash->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_golden_verifier_matrix.py::test_verify_package_and_artifacts_cross_binding_matrix",
+      "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
+      "test_name": "test_verify_package_and_artifacts_cross_binding_matrix"
+    },
+    "eval_runner/verifier.py::verify_package::3446::finalization_hash->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_package_coverage_booster",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_package_coverage_booster"
+    },
+    "eval_runner/verifier.py::verify_package::3449::and->or": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
     "eval_runner/verifier.py::verify_package::3450::not->": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
+    "eval_runner/verifier.py::verify_package::3460::evidence_root_hash->__mutation_missing_commitment__": {
       "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
       "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
       "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
@@ -10790,6 +11780,16 @@
       "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
       "test_name": "test_verify_package_coverage_booster"
     },
+    "eval_runner/verifier.py::verify_package::3488::and->or": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
+    "eval_runner/verifier.py::verify_package::3488::in->not in": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
     "eval_runner/verifier.py::verify_package::3489::and->or": {
       "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
       "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
@@ -10800,10 +11800,35 @@
       "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
       "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
     },
+    "eval_runner/verifier.py::verify_package::3500::and->or": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
     "eval_runner/verifier.py::verify_package::3500::evidence_root_hash->__mutation_missing_commitment__": {
       "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
       "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
       "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
+    "eval_runner/verifier.py::verify_package::3500::in->not in": {
+      "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
+      "test_file": "tests/unit/core/test_legacy_certificate_profile_contract.py",
+      "test_name": "test_legacy_signed_package_profile_is_explicitly_non_authoritative"
+    },
+    "eval_runner/verifier.py::verify_package::3503::evidence_root_hash->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_package_certificate_hash_binds_evidence_root_hash",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_package_certificate_hash_binds_evidence_root_hash"
+    },
+    "eval_runner/verifier.py::verify_package::3504::evidence_root_hash->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_package_coverage_booster",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_package_coverage_booster"
+    },
+    "eval_runner/verifier.py::verify_package::3506::execution_mode->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_package_certificate_hash_binds_evidence_root_hash",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_package_certificate_hash_binds_evidence_root_hash"
     },
     "eval_runner/verifier.py::verify_package::3518::and->or": {
       "nodeid": "tests/unit/core/test_legacy_certificate_profile_contract.py::test_legacy_signed_package_profile_is_explicitly_non_authoritative",
@@ -10875,6 +11900,21 @@
       "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
       "test_name": "test_verify_package_certificate_hash_binds_evidence_root_hash"
     },
+    "eval_runner/verifier.py::verify_package_artifacts::2159::in->not in": {
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
+      "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
+      "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2170::not->": {
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
+      "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
+      "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2173::not->": {
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
+      "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
+      "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
+    },
     "eval_runner/verifier.py::verify_package_artifacts::2185::in->not in": {
       "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
       "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
@@ -10900,10 +11940,35 @@
       "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
       "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
     },
+    "eval_runner/verifier.py::verify_package_artifacts::2208::not->": {
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
+      "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
+      "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
+    },
     "eval_runner/verifier.py::verify_package_artifacts::2209::not->": {
       "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
       "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
       "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2210::not->": {
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
+      "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
+      "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2215::and->or": {
+      "nodeid": "tests/unit/core/test_golden_verifier_matrix.py::test_verify_package_artifacts_manifest_types_and_errors",
+      "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
+      "test_name": "test_verify_package_artifacts_manifest_types_and_errors"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2221::and->or": {
+      "nodeid": "tests/unit/core/test_golden_verifier_matrix.py::test_verify_package_artifacts_manifest_types_and_errors",
+      "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
+      "test_name": "test_verify_package_artifacts_manifest_types_and_errors"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2226::not->": {
+      "nodeid": "tests/unit/core/test_golden_verifier_matrix.py::test_verify_package_artifacts_manifest_types_and_errors",
+      "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
+      "test_name": "test_verify_package_artifacts_manifest_types_and_errors"
     },
     "eval_runner/verifier.py::verify_package_artifacts::2234::not->": {
       "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
@@ -10950,10 +12015,35 @@
       "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
       "test_name": "test_verify_package_artifacts_manifest_types_and_errors"
     },
+    "eval_runner/verifier.py::verify_package_artifacts::2262::in->not in": {
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
+      "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
+      "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
+    },
     "eval_runner/verifier.py::verify_package_artifacts::2262::not->": {
       "nodeid": "tests/unit/core/test_golden_verifier_matrix.py::test_verify_package_artifacts_manifest_types_and_errors",
       "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
       "test_name": "test_verify_package_artifacts_manifest_types_and_errors"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2277::and->or": {
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-altered-False]",
+      "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
+      "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2277::not->": {
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-omitted-True]",
+      "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
+      "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2278::not->": {
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
+      "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
+      "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2278::or->and": {
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-altered-False]",
+      "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
+      "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
     },
     "eval_runner/verifier.py::verify_package_artifacts::2288::in->not in": {
       "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
@@ -10985,6 +12075,16 @@
       "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
       "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
     },
+    "eval_runner/verifier.py::verify_package_artifacts::2310::and->or": {
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
+      "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
+      "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2311::and->or": {
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
+      "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
+      "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
+    },
     "eval_runner/verifier.py::verify_package_artifacts::2313::and->or": {
       "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-altered-False]",
       "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
@@ -11005,12 +12105,37 @@
       "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
       "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
     },
+    "eval_runner/verifier.py::verify_package_artifacts::2319::and->or": {
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
+      "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
+      "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2320::and->or": {
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
+      "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
+      "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2328::and->or": {
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
+      "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
+      "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2329::and->or": {
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
+      "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
+      "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
+    },
     "eval_runner/verifier.py::verify_package_artifacts::2336::and->or": {
       "nodeid": "tests/unit/core/test_provisional_authority_verdict_contract.py::test_live_signed_certificate_honors_explicit_provisional_designation[False]",
       "test_file": "tests/unit/core/test_provisional_authority_verdict_contract.py",
       "test_name": "test_live_signed_certificate_honors_explicit_provisional_designation"
     },
     "eval_runner/verifier.py::verify_package_artifacts::2337::and->or": {
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
+      "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
+      "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2338::and->or": {
       "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
       "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
       "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
@@ -11030,6 +12155,11 @@
       "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
       "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
     },
+    "eval_runner/verifier.py::verify_package_artifacts::2353::not->": {
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
+      "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
+      "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
+    },
     "eval_runner/verifier.py::verify_package_artifacts::2354::and->or": {
       "nodeid": "tests/unit/core/test_provisional_authority_verdict_contract.py::test_live_signed_certificate_honors_explicit_provisional_designation[False]",
       "test_file": "tests/unit/core/test_provisional_authority_verdict_contract.py",
@@ -11041,6 +12171,11 @@
       "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
     },
     "eval_runner/verifier.py::verify_package_artifacts::2356::and->or": {
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
+      "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
+      "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2356::not->": {
       "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
       "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
       "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
@@ -11080,6 +12215,11 @@
       "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
       "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
     },
+    "eval_runner/verifier.py::verify_package_artifacts::2384::not->": {
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
+      "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
+      "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
+    },
     "eval_runner/verifier.py::verify_package_artifacts::2389::not->": {
       "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
       "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
@@ -11090,7 +12230,37 @@
       "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
       "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
     },
+    "eval_runner/verifier.py::verify_package_artifacts::2398::not->": {
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
+      "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
+      "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2402::trace_digest->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
+      "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
+      "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2407::not->": {
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
+      "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
+      "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2407::or->and": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_package_artifacts_coverage_booster",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_package_artifacts_coverage_booster"
+    },
     "eval_runner/verifier.py::verify_package_artifacts::2410::not->": {
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
+      "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
+      "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2411::in->not in": {
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
+      "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
+      "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2414::in->not in": {
       "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
       "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
       "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
@@ -11099,6 +12269,11 @@
       "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
       "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
       "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2422::in->not in": {
+      "nodeid": "tests/unit/core/test_golden_verifier_matrix.py::test_verify_package_artifacts_manifest_types_and_errors",
+      "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
+      "test_name": "test_verify_package_artifacts_manifest_types_and_errors"
     },
     "eval_runner/verifier.py::verify_package_artifacts::2424::not->": {
       "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
@@ -11165,10 +12340,35 @@
       "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
       "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
     },
+    "eval_runner/verifier.py::verify_package_artifacts::2450::not->": {
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
+      "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
+      "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2450::or->and": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_package_artifacts_coverage_booster",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_package_artifacts_coverage_booster"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2456::not->": {
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
+      "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
+      "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2456::or->and": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_package_artifacts_coverage_booster",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_package_artifacts_coverage_booster"
+    },
     "eval_runner/verifier.py::verify_package_artifacts::2458::in->not in": {
       "nodeid": "tests/unit/core/test_golden_verifier_matrix.py::test_verify_package_artifacts_manifest_types_and_errors",
       "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
       "test_name": "test_verify_package_artifacts_manifest_types_and_errors"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2473::and->or": {
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
+      "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
+      "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
     },
     "eval_runner/verifier.py::verify_package_artifacts::2476::not->": {
       "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
@@ -11200,6 +12400,16 @@
       "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
       "test_name": "test_verify_package_artifacts_coverage_booster"
     },
+    "eval_runner/verifier.py::verify_package_artifacts::2487::and->or": {
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
+      "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
+      "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2488::and->or": {
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
+      "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
+      "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
+    },
     "eval_runner/verifier.py::verify_package_artifacts::2492::not->": {
       "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
       "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
@@ -11214,6 +12424,11 @@
       "nodeid": "tests/unit/core/test_provisional_authority_verdict_contract.py::test_live_signed_certificate_honors_explicit_provisional_designation[False]",
       "test_file": "tests/unit/core/test_provisional_authority_verdict_contract.py",
       "test_name": "test_live_signed_certificate_honors_explicit_provisional_designation"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2508::not in->in": {
+      "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
+      "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
+      "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
     },
     "eval_runner/verifier.py::verify_package_artifacts::2509::and->or": {
       "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
@@ -11230,6 +12445,11 @@
       "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
       "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
     },
+    "eval_runner/verifier.py::verify_package_artifacts::2521::not->": {
+      "nodeid": "tests/unit/core/test_provisional_authority_verdict_contract.py::test_live_signed_certificate_honors_explicit_provisional_designation[False]",
+      "test_file": "tests/unit/core/test_provisional_authority_verdict_contract.py",
+      "test_name": "test_live_signed_certificate_honors_explicit_provisional_designation"
+    },
     "eval_runner/verifier.py::verify_package_artifacts::2523::and->or": {
       "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
       "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
@@ -11240,30 +12460,75 @@
       "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
       "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
     },
+    "eval_runner/verifier.py::verify_package_artifacts::2533::not->": {
+      "nodeid": "tests/unit/core/test_provisional_authority_verdict_contract.py::test_live_signed_certificate_honors_explicit_provisional_designation[False]",
+      "test_file": "tests/unit/core/test_provisional_authority_verdict_contract.py",
+      "test_name": "test_live_signed_certificate_honors_explicit_provisional_designation"
+    },
     "eval_runner/verifier.py::verify_package_artifacts::2534::not in->in": {
       "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
       "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
       "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2537::not->": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_package_artifacts_oracle_reconciliation_and_divergence",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_package_artifacts_oracle_reconciliation_and_divergence"
     },
     "eval_runner/verifier.py::verify_package_artifacts::2544::not in->in": {
       "nodeid": "tests/unit/core/test_diagnostic_manifest_binding_contract.py::test_legacy_manifest_projection_does_not_override_declared_binding[False-verify_package_artifacts-matching-True]",
       "test_file": "tests/unit/core/test_diagnostic_manifest_binding_contract.py",
       "test_name": "test_legacy_manifest_projection_does_not_override_declared_binding"
     },
+    "eval_runner/verifier.py::verify_package_artifacts::2546::in->not in": {
+      "nodeid": "tests/unit/core/test_golden_verifier_matrix.py::test_verify_package_and_artifacts_cross_binding_matrix",
+      "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
+      "test_name": "test_verify_package_and_artifacts_cross_binding_matrix"
+    },
     "eval_runner/verifier.py::verify_package_artifacts::2547::not->": {
       "nodeid": "tests/unit/core/test_provisional_authority_verdict_contract.py::test_live_signed_certificate_honors_explicit_provisional_designation[False]",
       "test_file": "tests/unit/core/test_provisional_authority_verdict_contract.py",
       "test_name": "test_live_signed_certificate_honors_explicit_provisional_designation"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2548::in->not in": {
+      "nodeid": "tests/unit/core/test_golden_verifier_matrix.py::test_verify_package_and_artifacts_cross_binding_matrix",
+      "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
+      "test_name": "test_verify_package_and_artifacts_cross_binding_matrix"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2557::and->or": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_package_artifacts_multiple_candidates_without_hash_does_not_diverge",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_package_artifacts_multiple_candidates_without_hash_does_not_diverge"
     },
     "eval_runner/verifier.py::verify_package_artifacts::2557::not->": {
       "nodeid": "tests/unit/core/test_provisional_authority_verdict_contract.py::test_live_signed_certificate_honors_explicit_provisional_designation[False]",
       "test_file": "tests/unit/core/test_provisional_authority_verdict_contract.py",
       "test_name": "test_live_signed_certificate_honors_explicit_provisional_designation"
     },
+    "eval_runner/verifier.py::verify_package_artifacts::2557::or->and": {
+      "nodeid": "tests/unit/core/test_provisional_authority_verdict_contract.py::test_live_signed_certificate_honors_explicit_provisional_designation[False]",
+      "test_file": "tests/unit/core/test_provisional_authority_verdict_contract.py",
+      "test_name": "test_live_signed_certificate_honors_explicit_provisional_designation"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2558::and->or": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_package_artifacts_multiple_candidates_without_hash_does_not_diverge",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_package_artifacts_multiple_candidates_without_hash_does_not_diverge"
+    },
     "eval_runner/verifier.py::verify_package_artifacts::2559::not->": {
       "nodeid": "tests/unit/core/test_provisional_authority_verdict_contract.py::test_live_signed_certificate_honors_explicit_provisional_designation[False]",
       "test_file": "tests/unit/core/test_provisional_authority_verdict_contract.py",
       "test_name": "test_live_signed_certificate_honors_explicit_provisional_designation"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2562::and->or": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_package_artifacts_multiple_candidates_without_hash_does_not_diverge",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_package_artifacts_multiple_candidates_without_hash_does_not_diverge"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2562::not->": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_package_artifacts_oracle_reconciliation_and_divergence",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_package_artifacts_oracle_reconciliation_and_divergence"
     },
     "eval_runner/verifier.py::verify_package_artifacts::2563::not->": {
       "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_package_artifacts_oracle_reconciliation_and_divergence",
@@ -11290,15 +12555,30 @@
       "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
       "test_name": "test_verify_package_and_artifacts_cross_binding_matrix"
     },
+    "eval_runner/verifier.py::verify_package_artifacts::2580::and->or": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_package_artifacts_coverage_booster",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_package_artifacts_coverage_booster"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2580::in->not in": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_package_artifacts_coverage_booster",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_package_artifacts_coverage_booster"
+    },
     "eval_runner/verifier.py::verify_package_artifacts::2582::in->not in": {
       "nodeid": "tests/unit/core/test_golden_verifier_matrix.py::test_verify_package_and_artifacts_cross_binding_matrix",
       "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
       "test_name": "test_verify_package_and_artifacts_cross_binding_matrix"
     },
     "eval_runner/verifier.py::verify_package_artifacts::2583::and->or": {
-      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_package_artifacts_multiple_candidates_without_hash_does_not_diverge",
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_package_artifacts_coverage_booster",
       "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
-      "test_name": "test_verify_package_artifacts_multiple_candidates_without_hash_does_not_diverge"
+      "test_name": "test_verify_package_artifacts_coverage_booster"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2583::in->not in": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_package_artifacts_coverage_booster",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_package_artifacts_coverage_booster"
     },
     "eval_runner/verifier.py::verify_package_artifacts::2583::or->and": {
       "nodeid": "tests/unit/core/test_provisional_authority_verdict_contract.py::test_live_signed_certificate_honors_explicit_provisional_designation[False]",
@@ -11315,10 +12595,15 @@
       "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
       "test_name": "test_verify_package_and_artifacts_cross_binding_matrix"
     },
+    "eval_runner/verifier.py::verify_package_artifacts::2587::and->or": {
+      "nodeid": "tests/unit/core/test_provisional_authority_verdict_contract.py::test_live_signed_certificate_honors_explicit_provisional_designation[False]",
+      "test_file": "tests/unit/core/test_provisional_authority_verdict_contract.py",
+      "test_name": "test_live_signed_certificate_honors_explicit_provisional_designation"
+    },
     "eval_runner/verifier.py::verify_package_artifacts::2588::and->or": {
-      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_package_artifacts_multiple_candidates_without_hash_does_not_diverge",
-      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
-      "test_name": "test_verify_package_artifacts_multiple_candidates_without_hash_does_not_diverge"
+      "nodeid": "tests/unit/core/test_provisional_authority_verdict_contract.py::test_live_signed_certificate_honors_explicit_provisional_designation[False]",
+      "test_file": "tests/unit/core/test_provisional_authority_verdict_contract.py",
+      "test_name": "test_live_signed_certificate_honors_explicit_provisional_designation"
     },
     "eval_runner/verifier.py::verify_package_artifacts::2588::not->": {
       "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_package_artifacts_oracle_reconciliation_and_divergence",
@@ -11350,6 +12635,11 @@
       "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
       "test_name": "test_verify_package_artifacts_oracle_reconciliation_and_divergence"
     },
+    "eval_runner/verifier.py::verify_package_artifacts::2604::not->": {
+      "nodeid": "tests/unit/core/test_golden_verifier_matrix.py::test_verify_package_and_artifacts_cross_binding_matrix",
+      "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
+      "test_name": "test_verify_package_and_artifacts_cross_binding_matrix"
+    },
     "eval_runner/verifier.py::verify_package_artifacts::2606::and->or": {
       "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_package_artifacts_coverage_booster",
       "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
@@ -11359,6 +12649,11 @@
       "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_package_artifacts_coverage_booster",
       "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
       "test_name": "test_verify_package_artifacts_coverage_booster"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2608::not->": {
+      "nodeid": "tests/unit/core/test_golden_verifier_matrix.py::test_verify_package_and_artifacts_cross_binding_matrix",
+      "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
+      "test_name": "test_verify_package_and_artifacts_cross_binding_matrix"
     },
     "eval_runner/verifier.py::verify_package_artifacts::2609::and->or": {
       "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_package_artifacts_coverage_booster",
@@ -11390,6 +12685,11 @@
       "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
       "test_name": "test_verify_package_artifacts_coverage_booster"
     },
+    "eval_runner/verifier.py::verify_package_artifacts::2618::in->not in": {
+      "nodeid": "tests/unit/core/test_provisional_authority_verdict_contract.py::test_live_signed_certificate_honors_explicit_provisional_designation[False]",
+      "test_file": "tests/unit/core/test_provisional_authority_verdict_contract.py",
+      "test_name": "test_live_signed_certificate_honors_explicit_provisional_designation"
+    },
     "eval_runner/verifier.py::verify_package_artifacts::2619::and->or": {
       "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_package_artifacts_coverage_booster",
       "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
@@ -11410,6 +12710,16 @@
       "test_file": "tests/unit/core/test_provisional_authority_verdict_contract.py",
       "test_name": "test_live_signed_certificate_honors_explicit_provisional_designation"
     },
+    "eval_runner/verifier.py::verify_package_artifacts::2624::not->": {
+      "nodeid": "tests/unit/core/test_golden_verifier_matrix.py::test_verify_package_and_artifacts_cross_binding_matrix",
+      "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
+      "test_name": "test_verify_package_and_artifacts_cross_binding_matrix"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2626::not in->in": {
+      "nodeid": "tests/unit/core/test_golden_verifier_matrix.py::test_verify_package_and_artifacts_cross_binding_matrix",
+      "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
+      "test_name": "test_verify_package_and_artifacts_cross_binding_matrix"
+    },
     "eval_runner/verifier.py::verify_package_artifacts::2630::not->": {
       "nodeid": "tests/unit/core/test_golden_verifier_matrix.py::test_verify_package_and_artifacts_cross_binding_matrix",
       "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
@@ -11420,10 +12730,20 @@
       "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
       "test_name": "test_verify_package_and_artifacts_cross_binding_matrix"
     },
+    "eval_runner/verifier.py::verify_package_artifacts::2637::not in->in": {
+      "nodeid": "tests/unit/core/test_golden_verifier_matrix.py::test_verify_package_and_artifacts_cross_binding_matrix",
+      "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
+      "test_name": "test_verify_package_and_artifacts_cross_binding_matrix"
+    },
     "eval_runner/verifier.py::verify_package_artifacts::2640::not->": {
       "nodeid": "tests/unit/core/test_golden_verifier_matrix.py::test_verify_package_and_artifacts_cross_binding_matrix",
       "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
       "test_name": "test_verify_package_and_artifacts_cross_binding_matrix"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2643::and->or": {
+      "nodeid": "tests/unit/core/test_provisional_authority_verdict_contract.py::test_live_signed_certificate_honors_explicit_provisional_designation[False]",
+      "test_file": "tests/unit/core/test_provisional_authority_verdict_contract.py",
+      "test_name": "test_live_signed_certificate_honors_explicit_provisional_designation"
     },
     "eval_runner/verifier.py::verify_package_artifacts::2644::in->not in": {
       "nodeid": "tests/unit/core/test_provisional_authority_verdict_contract.py::test_live_signed_certificate_honors_explicit_provisional_designation[False]",
@@ -11440,6 +12760,16 @@
       "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
       "test_name": "test_verify_package_and_artifacts_cross_binding_matrix"
     },
+    "eval_runner/verifier.py::verify_package_artifacts::2651::not->": {
+      "nodeid": "tests/unit/core/test_provisional_authority_verdict_contract.py::test_live_signed_certificate_honors_explicit_provisional_designation[False]",
+      "test_file": "tests/unit/core/test_provisional_authority_verdict_contract.py",
+      "test_name": "test_live_signed_certificate_honors_explicit_provisional_designation"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2651::or->and": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_package_artifacts_coverage_booster",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_package_artifacts_coverage_booster"
+    },
     "eval_runner/verifier.py::verify_package_artifacts::2652::not in->in": {
       "nodeid": "tests/unit/core/test_golden_verifier_matrix.py::test_verify_package_and_artifacts_cross_binding_matrix",
       "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
@@ -11449,6 +12779,16 @@
       "nodeid": "tests/unit/core/test_provisional_authority_verdict_contract.py::test_live_signed_certificate_honors_explicit_provisional_designation[False]",
       "test_file": "tests/unit/core/test_provisional_authority_verdict_contract.py",
       "test_name": "test_live_signed_certificate_honors_explicit_provisional_designation"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2658::and->or": {
+      "nodeid": "tests/unit/core/test_provisional_authority_verdict_contract.py::test_live_signed_certificate_honors_explicit_provisional_designation[False]",
+      "test_file": "tests/unit/core/test_provisional_authority_verdict_contract.py",
+      "test_name": "test_live_signed_certificate_honors_explicit_provisional_designation"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2658::not->": {
+      "nodeid": "tests/unit/core/test_golden_verifier_matrix.py::test_verify_package_and_artifacts_cross_binding_matrix",
+      "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
+      "test_name": "test_verify_package_and_artifacts_cross_binding_matrix"
     },
     "eval_runner/verifier.py::verify_package_artifacts::2660::not->": {
       "nodeid": "tests/unit/core/test_golden_verifier_matrix.py::test_verify_package_and_artifacts_cross_binding_matrix",
@@ -11469,6 +12809,11 @@
       "nodeid": "tests/unit/core/test_provisional_authority_verdict_contract.py::test_live_signed_certificate_honors_explicit_provisional_designation[False]",
       "test_file": "tests/unit/core/test_provisional_authority_verdict_contract.py",
       "test_name": "test_live_signed_certificate_honors_explicit_provisional_designation"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2672::not->": {
+      "nodeid": "tests/unit/core/test_golden_verifier_matrix.py::test_verify_package_artifacts_manifest_types_and_errors",
+      "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
+      "test_name": "test_verify_package_artifacts_manifest_types_and_errors"
     },
     "eval_runner/verifier.py::verify_package_artifacts::2673::not in->in": {
       "nodeid": "tests/unit/core/test_golden_verifier_matrix.py::test_verify_package_and_artifacts_cross_binding_matrix",
@@ -11520,7 +12865,27 @@
       "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
       "test_name": "test_verify_package_and_artifacts_cross_binding_matrix"
     },
+    "eval_runner/verifier.py::verify_package_artifacts::2697::and->or": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_package_artifacts_coverage_booster",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_package_artifacts_coverage_booster"
+    },
     "eval_runner/verifier.py::verify_package_artifacts::2698::not->": {
+      "nodeid": "tests/unit/core/test_provisional_authority_verdict_contract.py::test_live_signed_certificate_honors_explicit_provisional_designation[False]",
+      "test_file": "tests/unit/core/test_provisional_authority_verdict_contract.py",
+      "test_name": "test_live_signed_certificate_honors_explicit_provisional_designation"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2704::finalization_hash->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_golden_verifier_matrix.py::test_verify_package_and_artifacts_cross_binding_matrix",
+      "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
+      "test_name": "test_verify_package_and_artifacts_cross_binding_matrix"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2705::finalization_hash->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_package_artifacts_coverage_booster",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_package_artifacts_coverage_booster"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2708::and->or": {
       "nodeid": "tests/unit/core/test_provisional_authority_verdict_contract.py::test_live_signed_certificate_honors_explicit_provisional_designation[False]",
       "test_file": "tests/unit/core/test_provisional_authority_verdict_contract.py",
       "test_name": "test_live_signed_certificate_honors_explicit_provisional_designation"
@@ -11529,6 +12894,11 @@
       "nodeid": "tests/unit/core/test_golden_verifier_matrix.py::test_verify_package_artifacts_manifest_types_and_errors",
       "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
       "test_name": "test_verify_package_artifacts_manifest_types_and_errors"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2719::evidence_root_hash->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_provisional_authority_verdict_contract.py::test_live_signed_certificate_honors_explicit_provisional_designation[False]",
+      "test_file": "tests/unit/core/test_provisional_authority_verdict_contract.py",
+      "test_name": "test_live_signed_certificate_honors_explicit_provisional_designation"
     },
     "eval_runner/verifier.py::verify_package_artifacts::2723::and->or": {
       "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_package_artifacts_coverage_booster",
@@ -11575,10 +12945,45 @@
       "test_file": "tests/unit/core/test_provisional_authority_verdict_contract.py",
       "test_name": "test_live_signed_certificate_honors_explicit_provisional_designation"
     },
+    "eval_runner/verifier.py::verify_package_artifacts::2749::and->or": {
+      "nodeid": "tests/unit/core/test_golden_verifier_matrix.py::test_verifier_remaining_branches_matrix",
+      "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
+      "test_name": "test_verifier_remaining_branches_matrix"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2749::in->not in": {
+      "nodeid": "tests/unit/core/test_provisional_authority_verdict_contract.py::test_live_signed_certificate_honors_explicit_provisional_designation[False]",
+      "test_file": "tests/unit/core/test_provisional_authority_verdict_contract.py",
+      "test_name": "test_live_signed_certificate_honors_explicit_provisional_designation"
+    },
     "eval_runner/verifier.py::verify_package_artifacts::2755::evidence_root_hash->__mutation_missing_commitment__": {
       "nodeid": "tests/unit/core/test_provisional_authority_verdict_contract.py::test_live_signed_certificate_honors_explicit_provisional_designation[False]",
       "test_file": "tests/unit/core/test_provisional_authority_verdict_contract.py",
       "test_name": "test_live_signed_certificate_honors_explicit_provisional_designation"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2761::and->or": {
+      "nodeid": "tests/unit/core/test_provisional_authority_verdict_contract.py::test_live_signed_certificate_honors_explicit_provisional_designation[False]",
+      "test_file": "tests/unit/core/test_provisional_authority_verdict_contract.py",
+      "test_name": "test_live_signed_certificate_honors_explicit_provisional_designation"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2761::in->not in": {
+      "nodeid": "tests/unit/core/test_golden_verifier_matrix.py::test_verifier_remaining_branches_matrix",
+      "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
+      "test_name": "test_verifier_remaining_branches_matrix"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2764::evidence_root_hash->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_golden_verifier_matrix.py::test_verifier_remaining_branches_matrix",
+      "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
+      "test_name": "test_verifier_remaining_branches_matrix"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2765::evidence_root_hash->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_golden_verifier_matrix.py::test_verifier_remaining_branches_matrix",
+      "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
+      "test_name": "test_verifier_remaining_branches_matrix"
+    },
+    "eval_runner/verifier.py::verify_package_artifacts::2767::execution_mode->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_golden_verifier_matrix.py::test_verifier_remaining_branches_matrix",
+      "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
+      "test_name": "test_verifier_remaining_branches_matrix"
     },
     "eval_runner/verifier.py::verify_package_artifacts::2775::and->or": {
       "nodeid": "tests/unit/core/test_golden_verifier_matrix.py::test_verifier_remaining_branches_matrix",
@@ -11649,6 +13054,11 @@
       "nodeid": "tests/unit/core/test_golden_verifier_matrix.py::test_verifier_remaining_branches_matrix",
       "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
       "test_name": "test_verifier_remaining_branches_matrix"
+    },
+    "eval_runner/verifier.py::verify_package_signature_only::2085::not->": {
+      "nodeid": "tests/unit/core/test_golden_verifier_matrix.py::test_verify_package_signature_only_complete_branches",
+      "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
+      "test_name": "test_verify_package_signature_only_complete_branches"
     },
     "eval_runner/verifier.py::verify_package_signature_only::2111::not->": {
       "nodeid": "tests/unit/core/test_golden_verifier_matrix.py::test_verify_package_signature_only_complete_branches",
@@ -12330,6 +13740,21 @@
       "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
       "test_name": "test_verify_trace_certificate_mutant_branches"
     },
+    "eval_runner/verifier.py::verify_trace_certificate::1848::and->or": {
+      "nodeid": "tests/unit/core/test_verification_boundary_contracts.py::test_certificate_integrity_accepts_declared_scenario_hash_locations[top]",
+      "test_file": "tests/unit/core/test_verification_boundary_contracts.py",
+      "test_name": "test_certificate_integrity_accepts_declared_scenario_hash_locations"
+    },
+    "eval_runner/verifier.py::verify_trace_certificate::1848::evidence_root_hash->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_trace_certificate_filtered_evidence_graph_recovery",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_trace_certificate_filtered_evidence_graph_recovery"
+    },
+    "eval_runner/verifier.py::verify_trace_certificate::1848::not->": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_trace_certificate_filtered_evidence_graph_recovery",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_trace_certificate_filtered_evidence_graph_recovery"
+    },
     "eval_runner/verifier.py::verify_trace_certificate::1874::and->or": {
       "nodeid": "tests/unit/core/test_verification_boundary_contracts.py::test_certificate_integrity_accepts_declared_scenario_hash_locations[top]",
       "test_file": "tests/unit/core/test_verification_boundary_contracts.py",
@@ -12360,6 +13785,21 @@
       "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
       "test_name": "test_verify_trace_certificate_filtered_evidence_graph_recovery"
     },
+    "eval_runner/verifier.py::verify_trace_certificate::1898::and->or": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_trace_certificate_mutant_branches",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_trace_certificate_mutant_branches"
+    },
+    "eval_runner/verifier.py::verify_trace_certificate::1898::not->": {
+      "nodeid": "tests/unit/core/test_terminal_finalization_summary_contract.py::test_terminal_summary_preserves_pre_finalization_evidence[False]",
+      "test_file": "tests/unit/core/test_terminal_finalization_summary_contract.py",
+      "test_name": "test_terminal_summary_preserves_pre_finalization_evidence"
+    },
+    "eval_runner/verifier.py::verify_trace_certificate::1919::evidence_root_hash->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_terminal_finalization_summary_contract.py::test_terminal_summary_preserves_pre_finalization_evidence[False]",
+      "test_file": "tests/unit/core/test_terminal_finalization_summary_contract.py",
+      "test_name": "test_terminal_summary_preserves_pre_finalization_evidence"
+    },
     "eval_runner/verifier.py::verify_trace_certificate::1924::and->or": {
       "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_trace_certificate_mutant_branches",
       "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
@@ -12370,12 +13810,37 @@
       "test_file": "tests/unit/core/test_terminal_finalization_summary_contract.py",
       "test_name": "test_terminal_summary_preserves_pre_finalization_evidence"
     },
+    "eval_runner/verifier.py::verify_trace_certificate::1932::not->": {
+      "nodeid": "tests/unit/core/test_terminal_finalization_summary_contract.py::test_terminal_summary_preserves_pre_finalization_evidence[False]",
+      "test_file": "tests/unit/core/test_terminal_finalization_summary_contract.py",
+      "test_name": "test_terminal_summary_preserves_pre_finalization_evidence"
+    },
     "eval_runner/verifier.py::verify_trace_certificate::1934::and->or": {
       "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_trace_certificate_mutant_branches",
       "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
       "test_name": "test_verify_trace_certificate_mutant_branches"
     },
     "eval_runner/verifier.py::verify_trace_certificate::1934::not->": {
+      "nodeid": "tests/unit/core/test_terminal_finalization_summary_contract.py::test_terminal_summary_preserves_pre_finalization_evidence[False]",
+      "test_file": "tests/unit/core/test_terminal_finalization_summary_contract.py",
+      "test_name": "test_terminal_summary_preserves_pre_finalization_evidence"
+    },
+    "eval_runner/verifier.py::verify_trace_certificate::1934::or->and": {
+      "nodeid": "tests/unit/core/test_terminal_finalization_summary_contract.py::test_terminal_summary_preserves_pre_finalization_evidence[False]",
+      "test_file": "tests/unit/core/test_terminal_finalization_summary_contract.py",
+      "test_name": "test_terminal_summary_preserves_pre_finalization_evidence"
+    },
+    "eval_runner/verifier.py::verify_trace_certificate::1936::in->not in": {
+      "nodeid": "tests/unit/core/test_terminal_finalization_summary_contract.py::test_terminal_summary_preserves_pre_finalization_evidence[False]",
+      "test_file": "tests/unit/core/test_terminal_finalization_summary_contract.py",
+      "test_name": "test_terminal_summary_preserves_pre_finalization_evidence"
+    },
+    "eval_runner/verifier.py::verify_trace_certificate::1937::and->or": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_trace_certificate_mutant_branches",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_trace_certificate_mutant_branches"
+    },
+    "eval_runner/verifier.py::verify_trace_certificate::1939::or->and": {
       "nodeid": "tests/unit/core/test_terminal_finalization_summary_contract.py::test_terminal_summary_preserves_pre_finalization_evidence[False]",
       "test_file": "tests/unit/core/test_terminal_finalization_summary_contract.py",
       "test_name": "test_terminal_summary_preserves_pre_finalization_evidence"
@@ -12440,6 +13905,36 @@
       "test_file": "tests/unit/core/test_terminal_finalization_summary_contract.py",
       "test_name": "test_terminal_summary_preserves_pre_finalization_evidence"
     },
+    "eval_runner/verifier.py::verify_trace_certificate::1984::not->": {
+      "nodeid": "tests/unit/core/test_terminal_finalization_summary_contract.py::test_terminal_summary_preserves_pre_finalization_evidence[False]",
+      "test_file": "tests/unit/core/test_terminal_finalization_summary_contract.py",
+      "test_name": "test_terminal_summary_preserves_pre_finalization_evidence"
+    },
+    "eval_runner/verifier.py::verify_trace_certificate::1984::signature->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_terminal_finalization_summary_contract.py::test_terminal_summary_preserves_pre_finalization_evidence[False]",
+      "test_file": "tests/unit/core/test_terminal_finalization_summary_contract.py",
+      "test_name": "test_terminal_summary_preserves_pre_finalization_evidence"
+    },
+    "eval_runner/verifier.py::verify_trace_certificate::1988::not->": {
+      "nodeid": "tests/unit/core/test_terminal_finalization_summary_contract.py::test_terminal_summary_preserves_pre_finalization_evidence[False]",
+      "test_file": "tests/unit/core/test_terminal_finalization_summary_contract.py",
+      "test_name": "test_terminal_summary_preserves_pre_finalization_evidence"
+    },
+    "eval_runner/verifier.py::verify_trace_certificate::1995::scenario_hash->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_trace_certificate_mutant_branches",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_trace_certificate_mutant_branches"
+    },
+    "eval_runner/verifier.py::verify_trace_certificate::1996::scenario_hash->__mutation_missing_commitment__": {
+      "nodeid": "tests/unit/core/test_golden_verifier_matrix.py::test_verify_trace_cert_missing_scenario_data_fails_verification",
+      "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
+      "test_name": "test_verify_trace_cert_missing_scenario_data_fails_verification"
+    },
+    "eval_runner/verifier.py::verify_trace_certificate::2006::not->": {
+      "nodeid": "tests/unit/core/test_verification_boundary_contracts.py::test_certificate_integrity_accepts_declared_scenario_hash_locations[top]",
+      "test_file": "tests/unit/core/test_verification_boundary_contracts.py",
+      "test_name": "test_certificate_integrity_accepts_declared_scenario_hash_locations"
+    },
     "eval_runner/verifier.py::verify_trace_certificate::2010::not->": {
       "nodeid": "tests/unit/core/test_terminal_finalization_summary_contract.py::test_terminal_summary_preserves_pre_finalization_evidence[False]",
       "test_file": "tests/unit/core/test_terminal_finalization_summary_contract.py",
@@ -12450,10 +13945,30 @@
       "test_file": "tests/unit/core/test_terminal_finalization_summary_contract.py",
       "test_name": "test_terminal_summary_preserves_pre_finalization_evidence"
     },
+    "eval_runner/verifier.py::verify_trace_certificate::2014::and->or": {
+      "nodeid": "tests/unit/core/test_verification_boundary_contracts.py::test_certificate_integrity_accepts_declared_scenario_hash_locations[top]",
+      "test_file": "tests/unit/core/test_verification_boundary_contracts.py",
+      "test_name": "test_certificate_integrity_accepts_declared_scenario_hash_locations"
+    },
     "eval_runner/verifier.py::verify_trace_certificate::2014::not->": {
       "nodeid": "tests/unit/core/test_terminal_finalization_summary_contract.py::test_terminal_summary_preserves_pre_finalization_evidence[False]",
       "test_file": "tests/unit/core/test_terminal_finalization_summary_contract.py",
       "test_name": "test_terminal_summary_preserves_pre_finalization_evidence"
+    },
+    "eval_runner/verifier.py::verify_trace_certificate::2015::and->or": {
+      "nodeid": "tests/unit/core/test_verifier_coverage_booster.py::test_verify_trace_certificate_pqc_exception",
+      "test_file": "tests/unit/core/test_verifier_coverage_booster.py",
+      "test_name": "test_verify_trace_certificate_pqc_exception"
+    },
+    "eval_runner/verifier.py::verify_trace_certificate::2016::and->or": {
+      "nodeid": "tests/unit/core/test_golden_verifier_matrix.py::test_verify_trace_certificate_matrix",
+      "test_file": "tests/unit/core/test_golden_verifier_matrix.py",
+      "test_name": "test_verify_trace_certificate_matrix"
+    },
+    "eval_runner/verifier.py::verify_trace_certificate::2017::and->or": {
+      "nodeid": "tests/unit/core/test_verification_boundary_contracts.py::test_certificate_integrity_accepts_declared_scenario_hash_locations[top]",
+      "test_file": "tests/unit/core/test_verification_boundary_contracts.py",
+      "test_name": "test_certificate_integrity_accepts_declared_scenario_hash_locations"
     },
     "eval_runner/verifier.py::verify_trace_certificate::2020::not->": {
       "nodeid": "tests/unit/core/test_terminal_finalization_summary_contract.py::test_terminal_summary_preserves_pre_finalization_evidence[False]",
@@ -13199,7 +14714,7 @@
       "test_name": "test_certificate_integrity_accepts_declared_scenario_hash_locations"
     }
   },
-  "total_mutants": 2510,
+  "total_mutants": 2813,
   "total_scopes": 129,
   "version": 1
 }

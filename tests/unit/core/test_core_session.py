@@ -1,6 +1,7 @@
 import asyncio
 import json
 import threading
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -855,12 +856,12 @@ async def test_session_hitl_interactive(base_scenario, tmp_path, monkeypatch):
 
     with patch("sys.stdin.isatty", return_value=True):
         with patch("builtins.input", return_value="my response"):
-            res = await session._handle_hitl(1, agent_resp, [], {}, MagicMock())
+            res = await session._handle_hitl(1, agent_resp, [], {}, SimpleNamespace(task_id="t1"))
             assert res == "my response"
 
         with patch("builtins.input", return_value="exit"):
             with pytest.raises(InterruptedError):
-                await session._handle_hitl(1, agent_resp, [], {}, MagicMock())
+                await session._handle_hitl(1, agent_resp, [], {}, SimpleNamespace(task_id="t1"))
 
 
 @pytest.mark.asyncio
@@ -873,7 +874,7 @@ async def test_session_hitl_non_interactive(base_scenario, tmp_path, monkeypatch
 
     with patch("sys.stdin.isatty", return_value=False):
         with pytest.raises(RunSuspendedForApproval) as exc_info:
-            await session._handle_hitl(1, agent_resp, [], {}, MagicMock())
+            await session._handle_hitl(1, agent_resp, [], {}, SimpleNamespace(task_id="t1"))
         assert exc_info.value.prompt == "Confirm?"
 
 
@@ -2353,19 +2354,21 @@ async def test_session_hitl_cli_suspension_and_empty_response(tmp_path, monkeypa
 
     monkeypatch.setenv("AGENTV_TEST_NON_DURABLE_HITL", "1")
     monkeypatch.delenv("CI", raising=False)
-    turn_ctx = MagicMock(task_id="task_1", span_context=None)
+    turn_ctx = SimpleNamespace(task_id="task_1", span_context=None)
 
     with (
         patch("sys.stdin.isatty", return_value=False),
         patch.object(
             sess.approval_manager,
             "create_durable_request",
-            return_value=MagicMock(approval_token="tok_1", timeout_seconds=0, created_at=0),
+            return_value=SimpleNamespace(
+                approval_token="tok_1", timeout_seconds=0, created_at=0, metadata={}
+            ),
         ),
         patch.object(
             sess.approval_manager,
             "wait_for_durable_resolution",
-            return_value=MagicMock(status="APPROVED", decision_reason="OK"),
+            return_value=SimpleNamespace(status="APPROVED", decision_reason="OK", decided_at=None),
         ),
     ):
         res = await sess._handle_hitl(1, {}, [], {}, turn_ctx)
@@ -2375,7 +2378,7 @@ async def test_session_hitl_cli_suspension_and_empty_response(tmp_path, monkeypa
     with patch.object(
         sess.approval_manager,
         "create_durable_request",
-        return_value=MagicMock(approval_token="tok_suspend"),
+        return_value=SimpleNamespace(approval_token="tok_suspend", checkpoint_id="chk_suspend"),
     ):
         with pytest.raises(InterruptedError, match="paused for approval"):
             await sess._handle_hitl(1, {"action": "hitl_pause"}, [], {}, turn_ctx)
@@ -3068,7 +3071,7 @@ async def test_session_hitl_durable_request_org_id_and_tenancy_metadata(tmp_path
 
         with pytest.raises(RunSuspendedForApproval):
             await sess._handle_hitl(
-                1, {"prompt": "Suspend prompt"}, [], {}, MagicMock(task_id="t_ten")
+                1, {"prompt": "Suspend prompt"}, [], {}, SimpleNamespace(task_id="t_ten")
             )
 
     assert captured_metadata.get("org_id") == "org_enterprise"
@@ -3270,7 +3273,8 @@ async def test_session_remaining_guard_checkpoint_provenance_and_hitl_branches(
     hitl_resp = await sess_prov._handle_hitl(
         1, {"prompt": "Confirm?"}, [], {}, MagicMock(task_id="t_hitl")
     )
-    assert hitl_resp.startswith("Skipped (non-interactive, no TTY):")
+    assert hitl_resp == "[HITL_UNRESOLVED] No human decision available for: Confirm?"
+    assert sess_prov._hitl_unresolved is True
 
 
 @pytest.mark.asyncio
@@ -3501,3 +3505,147 @@ async def test_session_execute_tasks_replay_reconcile_compensation_and_parallel_
             SimpleNamespace(span_context=None, otel_context=None),
         )
     assert sess_live.has_simulated_tools is False
+
+
+@pytest.mark.asyncio
+async def test_session_100_percent_branch_coverage(tmp_path, monkeypatch):
+    from eval_runner.events import CoreEvents
+    from eval_runner.plugins import PluginManager
+
+    # 1. Explicit composition without agent raises ValueError (643) & closes plugin_manager (166)
+    with pytest.raises(ValueError, match="Explicit composition requires an agent endpoint/command"):
+        _session_with_local_providers(
+            tmp_path,
+            "run_no_agent",
+            {"id": "no_agent"},
+            execution=SimpleNamespace(event_bus=MagicMock()),
+        )
+
+    # 2. cost_guardrail max_turns cap (lines 299-302, 301->302, 301->307)
+    cg_capped = SimpleNamespace(max_turns=2)
+    sess_capped = _session_with_local_providers(
+        tmp_path, "run_cg_cap", {"id": "cg", "max_turns": 5}, cost_guardrail=cg_capped
+    )
+    assert sess_capped.max_turns == 2
+    assert sess_capped.session_metadata["cost_guardrail"] is cg_capped
+
+    cg_uncapped = SimpleNamespace(max_turns=None)
+    sess_uncapped = _session_with_local_providers(
+        tmp_path, "run_cg_uncap", {"id": "cg", "max_turns": 5}, cost_guardrail=cg_uncapped
+    )
+    assert sess_uncapped.max_turns == 5
+
+    # 3. RuntimeMutationPlugin registration via plugin_registry (lines 511, 522)
+    reg = PluginManager(explicit=True)
+    sess_mut = _session_with_local_providers(
+        tmp_path,
+        "run_mut_reg",
+        {"id": "mut_reg", "metadata": {"applied_mutations": ["fault_a"]}},
+        plugin_registry=reg,
+    )
+    assert sess_mut.mutation_plugin.is_mandatory is True
+
+    # 4. restore_from_checkpoint config_hash mismatch (line 811)
+    sess_cfg = _session_with_local_providers(
+        tmp_path,
+        "run_cfg_mismatch",
+        {"id": "s1"},
+        metadata={"agent": "mock://test"},
+        execution=SimpleNamespace(event_bus=MagicMock()),
+        resolved_config=SimpleNamespace(config_hash="hash-a"),
+    )
+    with pytest.raises(ValueError, match="ExecutionCompositionConfigMismatch"):
+        sess_cfg.restore_from_checkpoint(
+            {"composition_state": {"version": 1}, "config_hash": "hash-b"}
+        )
+
+    # 5. _evaluate_consensus with judge temperature (line 1432)
+    sess_cons = _session_with_local_providers(
+        tmp_path,
+        "run_cons_temp",
+        {
+            "id": "cons",
+            "workflow": {
+                "nodes": [
+                    {
+                        "id": "n1",
+                        "task_description": "go",
+                        "expected_outcome": [{"target": "message", "expected": "ok"}],
+                    }
+                ]
+            },
+            "evaluation": {
+                "consensus": {
+                    "judge_panel": [
+                        {"name": "j1", "provider": "mock", "model": "m1", "temperature": 0.2}
+                    ]
+                }
+            },
+        },
+    )
+    mock_metric = AsyncMock(return_value=0.9)
+    with (
+        patch.object(sess_cons, "_primary_expected_message", return_value="ok"),
+        patch("eval_runner.llm_providers.LLMProviderFactory.create", return_value=MagicMock()),
+        patch("eval_runner.metrics.MetricRegistry.get", return_value=mock_metric),
+    ):
+        await sess_cons._evaluate_consensus(
+            sess_cons.scenario["evaluation"], [{"role": "assistant", "content": "ok"}]
+        )
+    assert mock_metric.await_args.args[0]["judge_temperature"] == 0.2
+
+    # 6. _execute_node calls cost_guardrail.check_turn(turn) (line 1917)
+    cg_turn = SimpleNamespace(max_turns=1, check_turn=MagicMock())
+    sess_turn = _session_with_local_providers(
+        tmp_path,
+        "run_cg_turn",
+        {
+            "id": "cg_turn",
+            "workflow": {
+                "nodes": [
+                    {
+                        "id": "n1",
+                        "task_description": "go",
+                        "success_criteria": [{"metric": "task_completion", "threshold": 1.0}],
+                    }
+                ]
+            },
+        },
+        cost_guardrail=cg_turn,
+    )
+    with (
+        patch(
+            "eval_runner.engine.AgentAdapterRegistry.call_agent",
+            new=AsyncMock(return_value={"action": "completed", "message": "ok"}),
+        ),
+        patch.object(
+            sess_turn,
+            "_calculate_metrics",
+            new=AsyncMock(return_value={"status": "success", "metrics": [{"success": True}]}),
+        ),
+    ):
+        await sess_turn.execute_tasks(1)
+    cg_turn.check_turn.assert_called_once_with(1)
+
+    # 7. teardown with evidence_incomplete=True and suspended=True skips RUN_ERROR (2642->2653)
+    sess_td = _session_with_local_providers(tmp_path, "run_td_susp", {"id": "td"})
+    sess_td.forensics.evidence_incomplete = True
+    with (
+        patch.object(sess_td.forensics, "collect", new=MagicMock()),
+        patch.object(sess_td.event_bus, "emit", wraps=sess_td.event_bus.emit) as spy_emit,
+    ):
+        await sess_td.teardown(AsyncMock(), suspended=True)
+    assert all(call.args[0] != CoreEvents.RUN_ERROR for call in spy_emit.call_args_list)
+
+    # 8. _handle_hitl with resumption_token when _resume_approval_for_gate returns None (3197->3206)
+    sess_res = _session_with_local_providers(tmp_path, "run_hitl_none", {"id": "hn"})
+    sess_res.resumption_token = "tok_other"
+    monkeypatch.setenv("CI", "true")
+    monkeypatch.delenv("AGENTV_CLI_HITL_SUSPEND", raising=False)
+    monkeypatch.delenv("FORCE_HITL_SUSPEND", raising=False)
+    with patch.object(sess_res, "_resume_approval_for_gate", return_value=None):
+        resp = await sess_res._handle_hitl(
+            1, {"prompt": "Need approval"}, [], {}, SimpleNamespace(task_id="task_b")
+        )
+    assert resp.startswith("[HITL_UNRESOLVED]")
+    assert sess_res._hitl_unresolved is True

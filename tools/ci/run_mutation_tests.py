@@ -300,10 +300,10 @@ CRITICAL_MUTATION_TARGETS: tuple[CriticalMutationTarget, ...] = (
                 ("sign_trace_bytes", 652, "evidence_root_hash", "__mutation_missing_commitment__"),
                 ("sign_trace_bytes", 675, "evidence_root_hash", "__mutation_missing_commitment__"),
                 ("sign_trace_bytes", 678, "evidence_root_hash", "__mutation_missing_commitment__"),
-                ("verify_trace_certificate", 1956, "and", "or"),
-                ("verify_trace_certificate", 1964, "and", "or"),
-                ("verify_package_artifacts", 2550, "and", "or"),
-                ("verify_package", 3113, "and", "or"),
+                ("verify_trace_certificate", 1920, "and", "or"),
+                ("verify_trace_certificate", 1928, "and", "or"),
+                ("verify_package_artifacts", 2514, "and", "or"),
+                ("verify_package", 3075, "and", "or"),
                 ("sign_trace_bytes", 908, "or", "and"),
             }
         ),
@@ -334,19 +334,19 @@ CRITICAL_MUTATION_TARGETS: tuple[CriticalMutationTarget, ...] = (
                 "stored root only when the filtered root equals the declared root; an "
                 "already-matching root is unchanged, and an absent hint cannot match a hash."
             ),
-            ("verify_trace_certificate", 1956, "and", "or"): (
+            ("verify_trace_certificate", 1920, "and", "or"): (
                 "Equivalent for supported JSON evidence: filtering is an extra fallback; "
                 "its result is adopted only if it matches the expected root already verified."
             ),
-            ("verify_trace_certificate", 1964, "and", "or"): (
+            ("verify_trace_certificate", 1928, "and", "or"): (
                 "Equivalent for supported JSON evidence: the extra fallback only replaces "
                 "the graph when its root equals the expected, already-matched root."
             ),
-            ("verify_package_artifacts", 2550, "and", "or"): (
+            ("verify_package_artifacts", 2514, "and", "or"): (
                 "Equivalent for graph-builder outputs (dict or None): both branches yield "
                 "the same nodes; an empty dict has no nodes and defaults to []."
             ),
-            ("verify_package", 3113, "and", "or"): (
+            ("verify_package", 3075, "and", "or"): (
                 "Equivalent redundant-parse guard: replacing and with or only recomputes the "
                 "canonical evidence graph when roots already match (adopting the identical root), "
                 "leaving EvidenceRootMismatch and package validity completely unchanged."
@@ -528,7 +528,7 @@ CRITICAL_MUTATION_TARGETS: tuple[CriticalMutationTarget, ...] = (
                 "test_handle_hitl_non_durable_test_mode_and_tty_guards",
                 "test_handle_hitl_tty_interactive_and_env_guards",
                 "test_handle_hitl_correlation_id_inheritance",
-                "test_hitl_resumption_wait_uses_decision_time_only_when_available_and_ordered",
+                "test_hitl_resumption_wait_uses_persisted_pause_and_actual_resume",
                 "test_session_hitl_resumption_and_gate_branches",
             ),
             "restore_from_checkpoint": ("test_save_and_restore_from_checkpoint_contract",),

@@ -560,6 +560,7 @@ def test_hitl_approval_triggers_durable_checkpoint(tmp_path):
     checkpoint_manager.create_checkpoint with turn snapshot.
     """
     mock_chk_mgr = MagicMock(spec=SessionCheckpointManager)
+    mock_chk_mgr.create_checkpoint.return_value = "chk_0001"
     mock_state_provider = MagicMock(return_value={"current_turn": 5, "tokens": 120})
 
     run_store = LocalFileRunStore(tmp_path / "run-provider")

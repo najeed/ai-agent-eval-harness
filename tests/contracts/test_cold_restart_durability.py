@@ -156,6 +156,7 @@ class TestColdRestartDurabilityContract:
                         outbound_payload_hash=canonical_hash,
                         checkpoint_id="checkpoint_turn_1",
                         status="APPROVED",
+                        decided_by="reviewer",
                         scope=scope_a,
                         metadata={"org_id": "org_corp_fin", "task_id": "step_1"},
                         action_payload=action_payload,
