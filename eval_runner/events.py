@@ -587,6 +587,7 @@ class CoreEvents:
     HITL_RESUME = "hitl_resume"
     APPROVAL_CREATED = "approval_created"
     APPROVAL_RESOLVED = "approval_resolved"
+    PROXY_FAULT_OBSERVATION = "proxy_fault_observation"
     ERROR = "error"
     RUN_ERROR = "error"
 

@@ -1520,6 +1520,95 @@
         "message"
       ],
       "additionalProperties": false
+    },
+    {
+      "title": "Proxy Fault Observation",
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "proxy_fault_observation"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "run_id": {
+          "$ref": "#/definitions/runEventIdentity"
+        },
+        "_seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "_ts_iso": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "_sig": {
+          "type": "string",
+          "minLength": 1
+        },
+        "_sig_canonicalization": {
+          "const": "rfc8785"
+        },
+        "_sig_error": {
+          "type": "string"
+        },
+        "span_context": {
+          "type": "object"
+        },
+        "evidence": {
+          "type": "object",
+          "properties": {
+            "event_id": {
+              "$ref": "#/definitions/runEventIdentity"
+            },
+            "kind": {
+              "const": "proxy_fault_observed"
+            },
+            "run_id": {
+              "$ref": "#/definitions/runEventIdentity"
+            },
+            "fault": {
+              "type": "string",
+              "minLength": 1
+            },
+            "tool_name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "node_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "detail": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "event_id",
+            "kind",
+            "run_id",
+            "fault",
+            "tool_name",
+            "node_id",
+            "detail"
+          ],
+          "additionalProperties": false
+        },
+        "evidence_hash": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "event",
+        "timestamp",
+        "run_id",
+        "_seq",
+        "evidence",
+        "evidence_hash"
+      ],
+      "additionalProperties": false
     }
   ]
 }

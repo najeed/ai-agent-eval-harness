@@ -2177,6 +2177,33 @@ class DefaultRunner(BaseRunner):
 
             fin_dict = finalization_record.to_dict()
 
+            seen_proxy_ids: set[str] = set()
+            for plugin in getattr(plugin_registry, "plugins", ()) or ():
+                collector = getattr(plugin, "collect_proxy_fault_observations", None)
+                if not callable(collector):
+                    continue
+                for rec in collector(ctx) or ():
+                    if not isinstance(rec, Mapping):
+                        continue
+                    ev = rec.get("evidence")
+                    ev_hash = rec.get("evidence_hash")
+                    if not isinstance(ev, Mapping) or not isinstance(ev_hash, str) or not ev_hash:
+                        continue
+                    ev_id = ev.get("event_id")
+                    if isinstance(ev_id, str) and ev_id:
+                        if ev_id in seen_proxy_ids:
+                            continue
+                        seen_proxy_ids.add(ev_id)
+                    emit(
+                        events.CoreEvents.PROXY_FAULT_OBSERVATION,
+                        {
+                            "run_id": effective_run_id,
+                            "evidence": dict(ev),
+                            "evidence_hash": ev_hash,
+                        },
+                        span_context=ctx.span_context,
+                    )
+
             emit(
                 events.CoreEvents.RUN_END,
                 {

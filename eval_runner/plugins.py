@@ -99,6 +99,10 @@ class BaseEvalPlugin(ABC):  # noqa: B024
         """Hook called after the evaluation scenario completes."""
         pass
 
+    def collect_proxy_fault_observations(self, context: Any) -> list[dict[str, Any]]:
+        """Return signed proxy fault observation records to bind into the sealed trace."""
+        return []
+
     def on_register_commands(self, registry: Any):  # noqa: B027
         """Hook to register custom CLI commands."""
         pass

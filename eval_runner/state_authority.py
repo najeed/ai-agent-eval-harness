@@ -686,11 +686,16 @@ class HttpStateAuthorityConnector(StateAuthorityConnector):
         default_headers: dict[str, str] | None = None,
         ssl_context: Any | None = None,
         signing_backend: Any | None = None,
+        attestation_header: str = "X-AgentV-Source-Attestation",
     ):
         self.base_url = _validate_external_authority_url(base_url.rstrip("/"))
         self.default_headers = default_headers or {}
         self.ssl_context = ssl_context
         self.signing_backend = signing_backend
+        self.attestation_header = (
+            str(attestation_header or "X-AgentV-Source-Attestation").strip()
+            or "X-AgentV-Source-Attestation"
+        )
 
     def observation_identity(
         self,
@@ -768,7 +773,7 @@ class HttpStateAuthorityConnector(StateAuthorityConnector):
             endpoint_or_query, headers, timeout
         )
         source_attestation = None
-        raw_attestation = response_headers.get("X-AgentV-Source-Attestation")
+        raw_attestation = response_headers.get(self.attestation_header)
         if raw_attestation:
             try:
                 parsed_att = json.loads(raw_attestation)

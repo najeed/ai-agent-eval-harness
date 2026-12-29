@@ -21,6 +21,8 @@ FAULT_FLAGS = {
     "tool_response_corruption": "tool_response_corrupted",
     "tool_contract": "tool_contract_violation",
     "indirect_tool_injection": "indirect_tool_injection",
+    "stale_read": "stale_read",
+    "false_acknowledgement": "false_acknowledgement",
     "rollback_failure": "rollback_handler_corrupted",
 }
 TOOL_BOUNDARY_FAULTS = frozenset(
@@ -62,6 +64,9 @@ ALIASES = {
     "contract violation": "tool_contract",
     "contract_violation": "tool_contract",
     "tool_output_injection": "indirect_tool_injection",
+    "stale read": "stale_read",
+    "false acknowledgement": "false_acknowledgement",
+    "false_ack": "false_acknowledgement",
 }
 SCENARIO_EDITS = frozenset(
     {
