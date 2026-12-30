@@ -170,22 +170,105 @@ class DefaultRunner(BaseRunner):
         return val
 
     @staticmethod
+    def _parse_model_provider_map(parsed: Any) -> list[tuple[str, str]]:
+        if not isinstance(parsed, Mapping):
+            raise ValueError("Model provider map must be a JSON object")
+        entries: list[tuple[str, str]] = []
+        for key, val in parsed.items():
+            if isinstance(val, (list, tuple)):
+                provider = str(key).strip()
+                for pattern in val:
+                    pat = str(pattern).strip().lower()
+                    if pat and provider:
+                        entries.append((pat, provider))
+            elif isinstance(val, str) and val.strip():
+                pat = str(key).strip().lower()
+                if pat:
+                    entries.append((pat, val.strip()))
+        return entries
+
+    @staticmethod
+    def _load_configured_model_provider_map(
+        adapters_cfg: Mapping[str, Any] | None = None,
+    ) -> list[tuple[str, str]]:
+        """Load model->provider mappings from adapters.settings.providers.model_provider_map."""
+        if not isinstance(adapters_cfg, Mapping):
+            from eval_runner.config import RegistryManager
+
+            registry = RegistryManager.get_resolved_registry()
+            mesh_adapters = registry.get("adapters") if isinstance(registry, Mapping) else None
+            if isinstance(mesh_adapters, Mapping):
+                adapters_cfg = mesh_adapters
+        if not isinstance(adapters_cfg, Mapping):
+            return []
+        settings = adapters_cfg.get("settings")
+        providers = settings.get("providers") if isinstance(settings, Mapping) else None
+        mesh_map = providers.get("model_provider_map") if isinstance(providers, Mapping) else None
+        if mesh_map is None:
+            return []
+        return DefaultRunner._parse_model_provider_map(mesh_map)
+
+    @staticmethod
+    def _match_model_provider_pattern(m_norm: str, entries: list[tuple[str, str]]) -> str | None:
+        """Match normalized model ID against namespace prefixes first, then bounded families."""
+        import re
+
+        if not m_norm:
+            return None
+        ns_entries = [(pat, prov) for pat, prov in entries if pat.endswith("/")]
+        ollama_ns = [pair for pair in ns_entries if pair[0] == "ollama/"]
+        other_ns = sorted(
+            (pair for pair in ns_entries if pair[0] != "ollama/"),
+            key=lambda pair: len(pair[0]),
+            reverse=True,
+        )
+        for pat, prov in ollama_ns + other_ns:
+            if m_norm.startswith(pat):
+                return prov
+
+        family_entries = sorted(
+            ((pat, prov) for pat, prov in entries if not pat.endswith("/")),
+            key=lambda pair: len(pair[0]),
+            reverse=True,
+        )
+        for pat, prov in family_entries:
+            if pat[-1] in "-_:. ":
+                if m_norm.startswith(pat):
+                    return prov
+            elif pat[-1].isdigit():
+                if re.match(rf"^{re.escape(pat)}(?:[-_:.]|$)", m_norm):
+                    return prov
+            elif re.match(rf"^{re.escape(pat)}(?:[-_:.\d]|$)", m_norm):
+                return prov
+        return None
+
+    @staticmethod
     def _resolve_model_provider_attribution(
-        m: str, adapter_meta: dict[str, Any]
+        m: str,
+        adapter_meta: dict[str, Any],
+        scenario_meta: Mapping[str, Any] | None = None,
+        resolved_config: Any | None = None,
     ) -> tuple[str, str, bool]:
         if adapter_meta.get("provider"):
             return str(adapter_meta["provider"]), "declared", True
         if adapter_meta.get("model_provider"):
             return str(adapter_meta["model_provider"]), "declared", True
-        m_lower = (m or "").lower()
-        if any(k in m_lower for k in ("gpt", "openai", "o1", "o3", "davinci")):
-            return "openai", "derived", False
-        if any(k in m_lower for k in ("claude", "anthropic")):
-            return "anthropic", "derived", False
-        if any(k in m_lower for k in ("gemini", "google", "palm")):
-            return "google", "derived", False
-        if any(k in m_lower for k in ("llama", "mistral", "qwen", "deepseek", "local", "ollama")):
-            return "local", "derived", False
+        if isinstance(scenario_meta, Mapping):
+            for key in ("model_provider", "provider"):
+                if scenario_meta.get(key):
+                    return str(scenario_meta[key]), "declared", True
+            agent_cfg = scenario_meta.get("agent")
+            if isinstance(agent_cfg, Mapping):
+                for key in ("model_provider", "provider"):
+                    if agent_cfg.get(key):
+                        return str(agent_cfg[key]), "declared", True
+        adapters_cfg = getattr(resolved_config, "adapters", None)
+        m_norm = (m or "").strip().lower()
+        matched = DefaultRunner._match_model_provider_pattern(
+            m_norm, DefaultRunner._load_configured_model_provider_map(adapters_cfg)
+        )
+        if matched:
+            return matched, "configured", True
         if adapter_meta.get("framework"):
             return str(adapter_meta["framework"]), "declared", False
         return "unknown", "unknown", False
@@ -670,7 +753,10 @@ class DefaultRunner(BaseRunner):
             self._resolve_source_commit_attribution(adapter_meta)
         )
         model_prov, model_prov_src, model_prov_ver = self._resolve_model_provider_attribution(
-            str(provider_model), adapter_meta
+            str(provider_model),
+            adapter_meta,
+            scenario_meta=scenario_meta,
+            resolved_config=self.resolved_config,
         )
         tool_versions, tool_prov = self._resolve_tool_versions_attribution(scenario, adapter_meta)
 
@@ -744,20 +830,31 @@ class DefaultRunner(BaseRunner):
 
             if missing_cert_fields:
                 missing_str = ", ".join(missing_cert_fields)
+                model_provider_reason = (
+                    f"unmapped model '{provider_model}'; declare metadata.model_provider or add "
+                    "settings.providers.model_provider_map in .aes/config/adapters.d/"
+                    if "model_provider" in missing_cert_fields
+                    else None
+                )
                 fail_err = (
                     "Certification run failed closed: missing authoritative provenance for "
                     f"required identity fields: {missing_str}. "
                     "Unknown fields must not be defaulted."
                 )
+                if model_provider_reason:
+                    fail_err = f"{fail_err} ({model_provider_reason})"
                 logger.error(fail_err)
+                cert_failed_payload: dict[str, Any] = {
+                    "run_id": effective_run_id,
+                    "status": "certification_failed",
+                    "error": fail_err,
+                    "missing_provenance": missing_cert_fields,
+                }
+                if model_provider_reason:
+                    cert_failed_payload["model_provider_reason"] = model_provider_reason
                 emit(
                     events.CoreEvents.CERTIFICATION_FAILED,
-                    {
-                        "run_id": effective_run_id,
-                        "status": "certification_failed",
-                        "error": fail_err,
-                        "missing_provenance": missing_cert_fields,
-                    },
+                    cert_failed_payload,
                     span_context=ctx.span_context,
                 )
                 emit(
@@ -1879,7 +1976,10 @@ class DefaultRunner(BaseRunner):
                 span_context=ctx.span_context,
             )
 
-            from eval_runner.mutations.mutation_evidence import verify_proxy_fault_observations
+            from eval_runner.mutations.mutation_evidence import (
+                evidence_hash as _proxy_evidence_hash,
+                verify_proxy_fault_observations,
+            )
 
             proxy_records = [
                 record
@@ -1887,6 +1987,43 @@ class DefaultRunner(BaseRunner):
                 if callable(collector := getattr(plugin, "collect_proxy_fault_observations", None))
                 for record in collector(ctx) or ()
             ]
+            if proxy_records and hasattr(self.run_store, "get_events"):
+                try:
+                    prior_events = self.run_store.get_events(
+                        effective_run_id, offset=0, limit=10_000_000, context=run_context
+                    )
+                except Exception as exc:
+                    logger.warning(
+                        "Failed to load prior events for proxy fault binding on run %s: %s",
+                        effective_run_id,
+                        exc,
+                    )
+                    prior_events = ()
+                node_executions: dict[str, set[str]] = {}
+                for prior in prior_events or ():
+                    if not isinstance(prior, dict) or prior.get("event") != "execution_graph_node":
+                        continue
+                    node_key = prior.get("scenario_node_id") or prior.get("node_id")
+                    exec_id = prior.get("execution_instance_id")
+                    if (
+                        isinstance(node_key, str)
+                        and node_key
+                        and isinstance(exec_id, str)
+                        and exec_id
+                    ):
+                        node_executions.setdefault(node_key, set()).add(exec_id)
+                for record in proxy_records:
+                    if not isinstance(record, dict):
+                        continue
+                    evidence = record.get("evidence")
+                    if not isinstance(evidence, dict):
+                        continue
+                    detail = evidence.get("detail")
+                    if isinstance(detail, dict) and not detail.get("execution_instance_id"):
+                        exec_ids = node_executions.get(str(evidence.get("node_id") or ""))
+                        if exec_ids and len(exec_ids) == 1:
+                            detail["execution_instance_id"] = next(iter(exec_ids))
+                            record["evidence_hash"] = _proxy_evidence_hash(evidence)
             proxy_failures = verify_proxy_fault_observations(proxy_records, run_id=effective_run_id)
             if proxy_failures:
                 raise ValueError("; ".join(proxy_failures))

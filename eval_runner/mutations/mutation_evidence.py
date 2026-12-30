@@ -12,6 +12,19 @@ BOUNDARY_FAULTS = frozenset(
     {"cancel_race", "commit_after_cancel", "approval_race", "approval_revocation", *PHASES}
 )
 
+PROXY_BOUNDARY_FAULTS = frozenset(
+    {
+        "tool_duplicate",
+        "stale_read",
+        "false_acknowledgement",
+        "indirect_tool_injection",
+        "tool_response_corruption",
+        "malformed_payload",
+        "latency_jitter",
+        "timeout_boundary",
+    }
+)
+
 
 def evidence_hash(value):
     return "sha3_256:" + hashlib.sha3_256(canonical_json_encode(value)).hexdigest()
@@ -209,9 +222,27 @@ def fault_receipt_failures(events, required_faults=(), *, run_id=None):
         else:
             delivered.add((receipt["fault"], receipt["node_id"], receipt["execution_instance_id"]))
     if proxy_records:
-        # A self-hashed proxy record is diagnostic. Only the invocation-bound
-        # delivery receipts validated above can satisfy required mutations.
-        failures.extend(verify_proxy_fault_observations(proxy_records, run_id=run_id))
+        proxy_failures = verify_proxy_fault_observations(proxy_records, run_id=run_id)
+        failures.extend(proxy_failures)
+        if not proxy_failures:
+            for record in proxy_records:
+                evidence = record["evidence"]
+                obs_run = evidence["run_id"]
+                obs_node = evidence["node_id"]
+                obs_fault = evidence["fault"]
+                obs_detail = evidence.get("detail")
+                obs_exec = evidence.get("execution_instance_id") or (
+                    obs_detail.get("execution_instance_id")
+                    if isinstance(obs_detail, Mapping)
+                    else None
+                )
+                if (
+                    isinstance(obs_exec, str)
+                    and bool(obs_exec)
+                    and (obs_run, obs_node, obs_exec) in ledger
+                    and obs_fault in PROXY_BOUNDARY_FAULTS
+                ):
+                    delivered.add((obs_fault, obs_node, obs_exec))
     for requirement in required_faults:
         fault, node = requirement if isinstance(requirement, tuple) else (requirement, None)
         found = {
@@ -304,6 +335,7 @@ def build_proxy_fault_observation(
     detail: Mapping[str, object] | None = None,
     *,
     event_id: str | None = None,
+    execution_instance_id: str | None = None,
 ) -> dict[str, object]:
     """Create a canonically hashed external-proxy fault observation record."""
     import uuid
@@ -312,6 +344,9 @@ def build_proxy_fault_observation(
         raise ValueError("run_id is required")
     if not isinstance(fault, str) or not fault:
         raise ValueError("fault is required")
+    merged_detail = dict(detail or {})
+    if isinstance(execution_instance_id, str) and execution_instance_id:
+        merged_detail.setdefault("execution_instance_id", execution_instance_id)
     evidence: dict[str, object] = {
         "event_id": event_id or f"proxy_fault_{uuid.uuid4().hex[:16]}",
         "kind": "proxy_fault_observed",
@@ -319,7 +354,7 @@ def build_proxy_fault_observation(
         "fault": fault,
         "tool_name": str(tool_name),
         "node_id": str(node_id),
-        "detail": dict(detail or {}),
+        "detail": merged_detail,
     }
     return {
         "event": "proxy_fault_observation",

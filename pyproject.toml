@@ -58,7 +58,7 @@ framework-langgraph = [
     "langgraph==1.3.6",
 ]
 framework-ag2 = [
-    "ag2==1.4.4",
+    "ag2==1.4.5",
 ]
 # Native CrewAI remains unqualified with the current Core dependency baseline.
 

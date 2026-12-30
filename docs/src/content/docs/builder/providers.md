@@ -97,3 +97,33 @@ that every result came from an LLM. Record the actual scoring path for calibrati
 - **`fiduciary_accuracy`**: Financial advice and numerical correctness.
 - **`policy_adherence`**: Legal boundary enforcement.
 - **`generic`**: Standard semantic similarity.
+
+---
+
+## 🧭 Model Provider Attribution (Model-Neutral Configuration)
+
+Certification runs require an authoritative `model_provider` identity and fail closed when it resolves to `"unknown"`. AgentV resolves `model_provider` in **two layers** without hardcoding any model names in Core or modifying `adapters.schema.json`:
+
+1. **Per-run explicit declaration** (`"declared", True`): `adapter_meta["provider" | "model_provider"]`, `scenario["metadata"]["model_provider" | "provider"]`, or `scenario["metadata"]["agent"]["model_provider" | "provider"]`.
+2. **`.aes/config/adapters.d/` Config Mesh drop-in** (`"configured", True`): `adapters.settings.providers.model_provider_map` in `.aes/config/adapters.d/*.json` (merged automatically into the authoritative `adapters` policy without editing `policy.json`).
+
+If neither layer resolves the model ID, certification fails closed and emits the unmapped model ID plus remediation instructions (`unmapped model '<id>'; declare metadata.model_provider or add settings.providers.model_provider_map in .aes/config/adapters.d/`).
+
+### `.aes/config/adapters.d/10_model_providers.json` Example
+
+```json
+{
+  "adapters": {
+    "settings": {
+      "providers": {
+        "model_provider_map": {
+          "ollama": ["gemma", "lfm", "qwen", "llama"],
+          "vllm": ["acme-70b"]
+        }
+      }
+    }
+  }
+}
+```
+
+`model_provider_map` accepts either `{provider: [patterns...]}` or `{pattern: provider}` (case-insensitive substring match against the model ID).

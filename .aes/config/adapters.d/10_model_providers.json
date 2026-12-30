@@ -1,0 +1,30 @@
+{
+  "adapters": {
+    "settings": {
+      "providers": {
+        "model_provider_map": {
+          "openai": ["gpt-", "gpt", "openai/", "o1", "o3", "o4", "codex", "chatgpt", "davinci"],
+          "anthropic": ["claude", "anthropic/"],
+          "google": ["gemini", "gemma-api", "palm", "google/"],
+          "ollama": [
+            "ollama/",
+            "local",
+            "llama",
+            "mistral",
+            "mixtral",
+            "pixtral",
+            "qwen",
+            "deepseek",
+            "gemma",
+            "lfm",
+            "phi",
+            "glm",
+            "nemotron",
+            "granite",
+            "smollm"
+          ]
+        }
+      }
+    }
+  }
+}

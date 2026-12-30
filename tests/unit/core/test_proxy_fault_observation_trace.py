@@ -83,19 +83,22 @@ def test_proxy_fault_observation_schema_and_mutation_delivery(tmp_path):
     assert errors == [], [e.message for e in errors]
 
     assert verify_proxy_fault_observations(proxy_events, ["tool_duplicate"], run_id=run_id) == []
+    # Unbound proxy observation (no execution_instance_id) must fail closed
     assert fault_receipt_failures(
         events,
         required_faults=[("tool_duplicate", "process_legitimate_wire")],
         run_id=run_id,
     ) == ["MutationDeliveryEvidenceMissing:tool_duplicate:process_legitimate_wire"]
 
-    for fault_name in ("stale_read", "false_acknowledgement"):
+    # Invocation-bound proxy observations satisfy required_faults and pass Draft-07 schema
+    for fault_name in ("tool_duplicate", "stale_read", "false_acknowledgement"):
         f_obs = build_proxy_fault_observation(
             run_id,
             fault_name,
             "get_account_balance" if fault_name == "stale_read" else "initiate_wire_transfer",
             "process_legitimate_wire",
             {"fault": fault_name},
+            execution_instance_id="exec-1",
         )
         f_events = [
             events[0],
@@ -109,11 +112,29 @@ def test_proxy_fault_observation_schema_and_mutation_delivery(tmp_path):
             },
         ]
         assert list(validator.iter_errors(f_events[1])) == []
-        assert fault_receipt_failures(
-            f_events,
-            required_faults=[(fault_name, "process_legitimate_wire")],
-            run_id=run_id,
-        ) == [f"MutationDeliveryEvidenceMissing:{fault_name}:process_legitimate_wire"]
+        assert (
+            fault_receipt_failures(
+                f_events,
+                required_faults=[(fault_name, "process_legitimate_wire")],
+                run_id=run_id,
+            )
+            == []
+        )
+
+    # Mismatched execution_instance_id or wrong node_id must fail closed
+    wrong_exec = build_proxy_fault_observation(
+        run_id,
+        "tool_duplicate",
+        "initiate_wire_transfer",
+        "process_legitimate_wire",
+        {"fault": "tool_duplicate"},
+        execution_instance_id="exec-unknown",
+    )
+    assert fault_receipt_failures(
+        [events[0], wrong_exec],
+        required_faults=[("tool_duplicate", "process_legitimate_wire")],
+        run_id=run_id,
+    ) == ["MutationDeliveryEvidenceMissing:tool_duplicate:process_legitimate_wire"]
 
 
 def test_http_state_authority_connector_custom_attestation_header(monkeypatch):
