@@ -76,7 +76,7 @@ langchain-ollama = [
     "langchain-ollama>=1.2.0",
 ]
 langsmith = [
-    "langsmith==0.18.4",
+    "langsmith==0.18.5",
 ]
 
 # 4. Domain & Task Extras
