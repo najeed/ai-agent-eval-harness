@@ -123,6 +123,18 @@ fault IDs and conflicting execution ownership fail verification. Required fault
 coverage must cover each eligible execution instance; wildcard requirements
 include all recorded attempts, with compensation-specific handling for rollback.
 
+For external proxy-boundary mutations (`PROXY_BOUNDARY_FAULTS`: `tool_duplicate`,
+`stale_read`, `false_acknowledgement`, `indirect_tool_injection`,
+`tool_response_corruption`, `malformed_payload`, `latency_jitter`,
+`timeout_boundary`), `fault_receipt_failures()` accepts `proxy_fault_observation`
+records only when `verify_proxy_fault_observations` passes and
+`execution_instance_id` (on `evidence` or `evidence.detail` via
+`build_proxy_fault_observation(..., execution_instance_id=...)`) matches an
+independently recorded `(run_id, node_id, execution_instance_id)` in the
+execution ledger. `eval_runner/mutations/mutation_registry.py` also registers
+`stale_read` (alias `stale read`) and `false_acknowledgement` (aliases
+`false acknowledgement`, `false_ack`) in `FAULT_FLAGS` and `ALIASES`.
+
 For extension composition, runtime predicates and RNG ownership, see
 [mutation providers](/extender/mutation-providers/) and
 [mutation algebra](/spec/mutation-algebra/).

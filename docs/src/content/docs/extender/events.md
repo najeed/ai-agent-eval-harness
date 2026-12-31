@@ -65,11 +65,18 @@ These events track the lifecycle of the evaluation run.
 
 ### `EXTERNAL_TOOL_CALL` / `EXTERNAL_TOOL_RESULT`
 - **Trigger**: Emitted when ingesting self-reported external agent execution trajectories from autonomous remote agent services.
-- **Provenance Attributes**:
+- **Payload & Provenance Attributes**:
+  - Binding fields: `run_id`, `node_id`, `task_id`, `attempt_id`, `execution_instance_id`, `turn`, `order`, `protocol`, `endpoint`.
+  - Value extraction preserves falsy and explicit null values (`false`, `0`, `""`, `null`) by key presence (`first_present`), distinguishing a missing `result` from an explicit `null`.
   - `source`: `"external_agent_telemetry"`
   - `provenance`: `"reported"`
-  - `receipt_hash`: `"sha3_256:<hex>"` (deterministic digest computed over canonical RFC 8785 JSON representation of the call/result record).
+  - `receipt_hash`: `"sha3_256:<hex>"` (deterministic digest computed over canonical RFC 8785 JSON *before* event-bus redaction; redacted public fields may not reproduce the raw digest).
 - **Integrity Rule**: External telemetry receipts are strictly tracked and counted in `CertificationService` under `external_tool_calls_observed`, and are **never** relabeled as AgentV-sandbox-authoritative.
+
+### `EXTERNAL_HUMAN_INPUT_REQUESTED` (`"external_human_input_requested"`)
+- **Trigger**: Emitted when an external agent framework reports a human-input request (`eval_runner/run_event_payloads.py:external_human_input_payload`).
+- **Payload**: `adapter`, `agent_id`, `message`, `source="external_agent_telemetry"`, `provenance="reported"`.
+- **Integrity Rule**: Records reported framework telemetry only; it does **not** assert evaluator suspension or durable HITL pause.
 
 ### `STATE_VERIFICATION`
 - **Trigger**: Emitted when a state-parity check is performed.
@@ -85,13 +92,12 @@ These events track the lifecycle of the evaluation run.
 
 ### `HITL_PAUSE` / `HITL_RESUME`
 - **Trigger**: `HITL_PAUSE` suspends execution when policy gates mandate manual human approval. `HITL_RESUME` resumes execution upon operator response.
-- **Durable `HITL_PAUSE` Payload**: `task_id`, `prompt`, `approval_token`, `checkpoint_id`, `status="PAUSED_FOR_APPROVAL"`, `pause_start_ts`. Interactive HITL payloads can differ.
-- **`HITL_RESUME` Payload**: `task_id`, `response`, `approved`.
+- **Durable `HITL_PAUSE` Payload** (`hitl_pause_payload`): `run_id`, `task_id`, `prompt`, `status="PAUSED_FOR_APPROVAL"`, `pause_start_ts`, `pre_pause_duration_ms`, `timing_unavailable_reason`, plus optional `approval_token` and `checkpoint_id`.
+- **`HITL_RESUME` Payload** (`hitl_resume_payload`): `run_id`, `task_id`, `response`, `status="RESUMED"`, `pause_start_ts`, `resume_ts`, `decision_ts`, `wait_duration_ms`, `pre_pause_duration_ms`, `timing_unavailable_reason` (`None`, `"pause_start_unavailable"`, or `"clock_ordering_unavailable"`), plus optional `approval_token`.
 
 ### `APPROVAL_CREATED` / `APPROVAL_RESOLVED`
 - **Trigger**: Emitted by `SessionApprovalManager` as durable approval requests are generated, persisted to the `ApprovalStore`, and resolved by human reviewers.
-- **`APPROVAL_CREATED` Payload**: Serialized ApprovalRequest, including `approval_token`, `run_id`, `turn_index`, `outbound_payload_hash`, `status="PENDING"`, scope/digest, checkpoint/action metadata and timestamps. It is emitted before durable `hitl_pause` while the run remains writable.
-- **`APPROVAL_RESOLVED` Payload**: Serialized ApprovalRequest with `decision` (`APPROVED`|`REJECTED`), `decided_by`, `decision_reason`, `decided_at`, and the original scope/action bindings.
+- **`APPROVAL_CREATED` / `APPROVAL_RESOLVED` Payload** (`public_approval_payload`): Allowlisted, credential-safe public projection containing `approval_token`, `run_id`, `turn_index`, `outbound_payload_hash`, `status`, `scope`, `scope_digest`, `manifest_id`, and `created_at` (explicitly excluding reviewer credentials, raw action payloads, and storage metadata). `APPROVAL_RESOLVED` adds `decision` (`APPROVED` | `REJECTED`), `decided_by`, `decision_reason`, and numeric `decision_ts`. It is emitted before durable `hitl_pause` while the run remains writable.
 
 ### `TRACE_SEALED`
 
@@ -100,8 +106,12 @@ and sealed provider lifecycle state without appending it to the completed trace.
 Do not subscribe to it as a guaranteed certification-completion event.
 
 ### `CERTIFICATION_FAILED`
-- **Trigger**: Emitted when post-run trace verification fails invariant checks (e.g. terminal boundary violation, state corruption, signature mismatch).
-- **Payload**: `run_id`, `reason`, `code`.
+- **Trigger**: Emitted when post-run trace verification fails invariant checks (e.g. terminal boundary violation, state corruption, signature mismatch, or missing provenance).
+- **Payload**: `run_id`, `reason`, `code`; missing-provenance fail-closed emissions emit `run_id`, `status="certification_failed"`, `error`, `missing_provenance`, and optional `model_provider_reason`.
+
+### `PROXY_FAULT_OBSERVATION` (`"proxy_fault_observation"`)
+- **Trigger**: Collected from loaded plugins via `BaseEvalPlugin.collect_proxy_fault_observations(context)` and emitted prior to `run_end` (before trace sealing).
+- **Payload**: `run_id`, `evidence` (containing `event_id`, `fault`, `node_id`, and optional `detail.execution_instance_id`), and `evidence_hash` (`sha3_256:...`). Observations are deduplicated by `evidence.event_id`, bound to single-execution `execution_instance_id` when unambiguous, and verified via `verify_proxy_fault_observations`.
 
 ### `PARITY_STATE_DIVERGENCE`
 - **Trigger**: Emitted when transition-based world state differs from expected post-action assertions.
@@ -150,10 +160,12 @@ EventEmitter.get_global().flush(timeout=5.0)
 
 ## Runtime mutation evidence
 
-`runtime_fault_observation` and `mutation_delivery` evidence must bind to an
-independently recorded execution attempt in the complete trace. A receipt cannot
-create its own attempt. Reconciliation uses run, node and execution instance,
-including started/cancelled/blocked attempts and later terminal records. Duplicate
-fault IDs, conflicting ownership and orphan receipts invalidate delivery evidence.
+`runtime_fault_observation`, `mutation_delivery`, and `proxy_fault_observation`
+(`PROXY_BOUNDARY_FAULTS`) evidence must bind to an independently recorded
+execution attempt (`run_id`, `node_id`, and `execution_instance_id`) in the
+complete trace. A receipt cannot create its own attempt. Reconciliation uses
+run, node and execution instance, including started/cancelled/blocked attempts
+and later terminal records. Duplicate fault IDs, conflicting ownership, missing
+invocation bindings, and orphan receipts invalidate delivery evidence.
 Generation audit records are not delivery events. See
 [mutation generation and delivery](/evaluator/mutation-generation/#runtime-target-selection-and-receipts).

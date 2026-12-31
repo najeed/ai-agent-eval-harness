@@ -45,3 +45,5 @@ agentv leaderboard --dir runs/ --output LEADERBOARD.md
 
 ## ⚠️ Performance Note
 Local execution speed depends on your hardware (GPU/RAM). If you experience timeouts during evaluation, increase the `DEFAULT_ADAPTER_TIMEOUT` in your config.
+
+For model-neutral provider attribution and local inference defaults (`default_num_ctx`, `default_max_tokens`, `default_keep_alive`, `unload_on_complete`, `disable_thinking_families`), configure `.aes/config/adapters.d/` as described in [Providers & Model Attribution](/builder/providers/#-model-provider-attribution-model-neutral-configuration).

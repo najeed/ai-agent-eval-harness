@@ -11,11 +11,8 @@ certificate publication must not extend a completed execution stream.
 1. `run_start`, `strategy_start` and `phase_start` establish run and attempt context.
 2. `routing_resolved` records target selection. Workflow graph node events track
    activation and execution instances.
-3. Node maneuvers emit subtask/turn/protocol events, tool activity and observed
-   oracle outcomes. Sibling branches may execute concurrently in isolated forks;
-   deterministic merge and edge events record their control flow.
-4. Phase/strategy telemetry finishes before terminal `run_end`, which contains
-   evaluator finalization. `run_end` is the final execution event.
+3. Node maneuvers emit subtask/turn/protocol events, tool activity (including reported `external_human_input_requested` telemetry, which does not assert evaluator suspension) and observed oracle outcomes. Sibling branches may execute concurrently in isolated forks; deterministic merge and edge events record their control flow.
+4. Phase/strategy telemetry and any plugin-collected `proxy_fault_observation` events finish before terminal `run_end`, which contains evaluator finalization. `run_end` is the final execution event.
 5. A separate certification transaction verifies evidence and commits the
    certificate and sealed provider lifecycle together. It does not append a
    `verification_certificate_issued` or `trace_sealed` event to the terminal trace.
@@ -41,12 +38,7 @@ The approval manager persists `ApprovalRequest` and emits `approval_created`
 while the provider is still writable. The session then emits `hitl_pause` and
 transitions to `PAUSED_FOR_APPROVAL`.
 
-Approval events serialize the request: `approval_token`, `run_id`, `turn_index`,
-`outbound_payload_hash`, checkpoint/action metadata, `status`, `scope`,
-`scope_digest`, `manifest_id` and idempotency information. Resolution uses
-`APPROVED`/`REJECTED`, `decided_by`, `decision_reason` and timestamps. Durable pause
-payloads contain the approval token/checkpoint; interactive HITL payloads can
-differ. Do not treat a fixed `approval_id`/lower-case decision sample as universal.
+Approval events emit allowlisted, credential-safe public projections (`public_approval_payload`): `approval_token`, `run_id`, `turn_index`, `outbound_payload_hash`, `status`, `scope`, `scope_digest`, `manifest_id`, and `created_at`—explicitly excluding reviewer credentials, raw action payloads, and storage metadata. Resolution uses `APPROVED`/`REJECTED`, `decided_by`, `decision_reason`, and numeric `decision_ts`. Durable `hitl_pause` / `hitl_resume` payloads track distinct `pause_start_ts`, `decision_ts`, `resume_ts`, `wait_duration_ms`, and `timing_unavailable_reason`; debuggers and consumers never infer execution resume from a review decision or synthesize missing wait timing. Unknown HITL strategies fail closed (`HitlRegistry` raises `ValueError` rather than auto-resuming via `DefaultHitlStrategy`). Do not treat a fixed `approval_id`/lower-case decision sample as universal.
 
 ```bash
 agentv hitl-resume --run-id RUN_ID --approval-token TOKEN --decision APPROVED --reviewer operator --reason "Reviewed bound action"

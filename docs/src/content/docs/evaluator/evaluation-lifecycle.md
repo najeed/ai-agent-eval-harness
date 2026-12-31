@@ -67,7 +67,7 @@ Agent success is never determined by conversational completion alone. At the con
 1. **Assertion Oracles (`metrics_calculator`)**:
    Evaluates rubric metrics (e.g. `luna_judge_score`, semantic similarity, schema accuracy). Oracles produce typed outcomes: `PASS`, `FAIL`, `INVALID`, or `NOT_APPLICABLE`.
 2. **Transition-Based State Parity**:
-   Compares sandbox world state before and after node execution. Computes `state_before_hash` and `state_after_hash` (FIPS 202 SHA3-256) to ensure state transitions match the declared contract.
+   Compares sandbox or external world state before and after node execution. Computes `state_before_hash` and `state_after_hash` (FIPS 202 SHA3-256) to ensure state transitions match the declared contract. Nodes may set `parity_timeout` (falling back to node `timeout`, then `30`s) to bound state-parity polling independently of execution timeout, and scenarios may configure external state authorities via `metadata.state_authorities` (`endpoint_url`, `headers`, `auth_header`, `auth_token`, `auth_env_var`, `attestation_header`, `witness_proxy_url`, `cafile`) and declared `metadata.adapter_version` provenance.
 3. **Policy Decisions**:
    Inspects all policy evaluations taken during the node. Any unauthorized tool call or policy denial overrides conversational results and forces a `POLICY_DENIED` failure.
 

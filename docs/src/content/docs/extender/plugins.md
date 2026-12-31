@@ -116,6 +116,7 @@ The harness no longer supports the combined `"module": "path.Class"` string form
 | **`on_approval_created`** | `context, request` | Durable approval request notification dispatch. |
 | **`on_approval_resolved`** | `context, request` | Approval decision resolution audit hook. |
 | **`on_artifact_created`** | `run_id, artifact_name, artifact_path, metadata=None` | Evidence artifact commit listener (SOC 2 CC6.8). |
+| **`collect_proxy_fault_observations`** | `context` | Return canonically hashed `proxy_fault_observation` records (`build_proxy_fault_observation(...)`) to bind into the sealed trace prior to `run_end`. |
 | **`on_register_commands`** | `registry` | Declared compatibility hook; not called by CLI initialization. Use `agentv_runtime.cli_extensions` entry points. |
 | **`on_discover_adapters`** | `registry` | Register custom agent communication adapters. |
 | **`on_register_simulators`**| `registry` | Register custom World Shims. |

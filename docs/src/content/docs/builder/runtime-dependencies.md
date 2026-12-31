@@ -13,6 +13,7 @@ configure credentials or qualify an integration on every Python/platform pair.
 | `embeddings` | `sentence-transformers` and `transformers` for semantic classification; their transitive dependencies can include Torch. Required model assets are separate. |
 | `nlp` | Union of `datasets` and `embeddings`, retaining the existing install spelling. |
 | `frameworks` | The declared LangChain, LangGraph, LangServe and AG2 extras. Qualify their exact interpreter/dependency closure; this group does not imply CrewAI support. |
+| `http-source-proofs` | `http-message-signatures==3.1.0` for RFC 9421 signed HTTPS external state source proofs (`eval_runner/_http_source_proof.py`). |
 
 For an approved locally built Runtime wheel, select the extra explicitly:
 

@@ -19,12 +19,21 @@ the REST provider-read service; ownership is checked before trace or certificate
 reads. CLI scope tags are resolved through the configured authorization policy.
 
 HTTP connector receipts establish that the harness observed a response. They do
-not establish independent source authorship, including with HTTPS, credentials,
-or a different agent origin. The current receipt contract therefore cannot
-authorize external business-state or policy claims derived from that state:
-issuance and detached verification report `IndependentSourceAuthorshipRequired`.
-Message-only claims retain their existing scope. Diagnostic receipt checks remain
-available without promoting their observations to authoritative business claims.
+not establish independent source authorship on their own, including with HTTPS,
+credentials, or a different agent origin. External business-state and policy
+claims require either an Ed25519 source attestation header (`X-AgentV-Source-Attestation`
+or custom `attestation_header`) or a verified **RFC 9421 signed HTTPS source proof**
+bound to an operator-owned scoped policy in `execution_manifest.metadata.http_source_proof_policies`
+(via `bind_source_proof_policies()`). Harness-only HTTP receipts without a verified
+source proof or source attestation fail closed with `IndependentSourceAuthorshipRequired`.
+Message-only claims retain their existing scope, and diagnostic receipt checks
+remain available without promoting their observations to authoritative business claims.
+
+### RFC 9421 Source Proofs & External State Authority Configuration
+- **Supported Profiles**: `agentv.http-source-proof.rfc9421.live-read.v1` (requires `?challenge=<32-hex>` binding `[profile, policy.digest, run_id, execution_id, phase, nonce]` and `observation_time_path` within `[reference_time - 30s, reference_time + 5s]`) and `agentv.http-source-proof.rfc9421.signed-representation.v1`.
+- **Signature Requirements**: Ed25519 over covered components `"@method";req`, `"@target-uri";req`, `@status`, `content-type`, and `content-digest`; requires `application/json; charset=utf-8`, HTTP `200`, `Accept-Encoding: identity`, 5-minute max signature age / 5-second clock skew, bounded response size, and strict JSON (rejecting duplicate keys and `NaN`/`Infinity`).
+- **Operator Trust Registry (`AGENTV_HTTP_SOURCE_PROOF_POLICY_FILE`)**: JSON list of `ScopedSourceProofPolicy` entries (`scope`, `url`, `profile`, `revision`, `key_id`, `public_key_pem`, `active`, `revoked`, optional `response_headers`, `observation_time_path`, `cafile`).
+- **Configurable Connector (`HttpStateAuthorityConnector`)**: Supports `endpoint_url` (or `url`/`endpoint`), `auth_header`, `auth_token` / `auth_env_var`, `attestation_header` (default `"X-AgentV-Source-Attestation"`), and `witness_proxy_url` (forwards target URL via `X-AgentV-Upstream-URL` and records `witness_proxy_url` in `observation_identity()`).
 
 Authoritative state-claim validation also requires actual `started_at` and
 `completed_at` execution bounds, supplied at the execution manifest's top level or

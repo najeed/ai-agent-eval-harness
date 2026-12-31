@@ -103,6 +103,11 @@ forms. Event emission and interceptor return values have separate semantics.
 - **Arguments**: `run_id: str`, `artifact_name: str`, `artifact_path: str`, `metadata: dict[str, Any] | None`
 - **Use Case**: Compute secondary SHA3-256 evidence digests, sync to immutable object storage, or mirror to external compliance logs.
 
+### `collect_proxy_fault_observations(self, context)`
+- **Trigger**: Invoked by the runner right before `run_end` (prior to trace sealing) to collect external proxy fault observations.
+- **Arguments**: `context: EvaluationContext`
+- **Return Contract**: Return `list[dict[str, Any]]` of canonically hashed `build_proxy_fault_observation(...)` records. Records are deduplicated by `evidence.event_id`, bound to `execution_instance_id` when unambiguous, and verified before sealing.
+
 ---
 
 ## 5. 🔍 Component Discovery & Registration Hooks

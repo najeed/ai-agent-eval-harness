@@ -413,3 +413,24 @@ async def test_state_parity_verifier_timeout_without_event_bus():
     success, evidence = await verifier.verify_state_parity(node, sandbox, [])
     assert success is False
     assert len(evidence) > 0
+
+
+@pytest.mark.asyncio
+async def test_state_parity_verifier_parity_timeout_overrides_node_timeout():
+    from eval_runner.session_components.state_parity import SessionStateParityVerifier
+
+    verifier = SessionStateParityVerifier(object())
+    node = {
+        "id": "node_fast_parity",
+        "expected_outcome": [{"target": "shim:db.flag", "expected": True}],
+        "timeout": 600,
+        "parity_timeout": 0.001,
+    }
+    sandbox = MagicMock()
+    sandbox.get_active_simulators.return_value = {
+        "db": MagicMock(get_snapshot=lambda: {"flag": False})
+    }
+
+    success, evidence = await verifier.verify_state_parity(node, sandbox, [])
+    assert success is False
+    assert len(evidence) > 0

@@ -23,6 +23,13 @@
             "granite",
             "smollm"
           ]
+        },
+        "local_inference_defaults": {
+          "default_num_ctx": 8192,
+          "default_max_tokens": 512,
+          "default_keep_alive": "30m",
+          "unload_on_complete": true,
+          "disable_thinking_families": ["qwen3.5", "qwen3", "deepseek"]
         }
       }
     }

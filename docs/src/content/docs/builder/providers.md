@@ -104,10 +104,10 @@ that every result came from an LLM. Record the actual scoring path for calibrati
 
 Certification runs require an authoritative `model_provider` identity and fail closed when it resolves to `"unknown"`. AgentV resolves `model_provider` in **two layers** without hardcoding any model names in Core or modifying `adapters.schema.json`:
 
-1. **Per-run explicit declaration** (`"declared", True`): `adapter_meta["provider" | "model_provider"]`, `scenario["metadata"]["model_provider" | "provider"]`, or `scenario["metadata"]["agent"]["model_provider" | "provider"]`.
+1. **Per-run explicit declaration** (`"declared", True`): `adapter_meta["provider" | "model_provider"]`, `scenario["metadata"]["model_provider" | "provider"]`, or `scenario["metadata"]["agent"]["model_provider" | "provider"]`. Similarly, declared adapter versions (`adapter_meta.get("adapter_version") or scenario_meta.get("adapter_version")`) are recorded with `source="declared"`.
 2. **`.aes/config/adapters.d/` Config Mesh drop-in** (`"configured", True`): `adapters.settings.providers.model_provider_map` in `.aes/config/adapters.d/*.json` (merged automatically into the authoritative `adapters` policy without editing `policy.json`).
 
-If neither layer resolves the model ID, certification fails closed and emits the unmapped model ID plus remediation instructions (`unmapped model '<id>'; declare metadata.model_provider or add settings.providers.model_provider_map in .aes/config/adapters.d/`).
+If neither layer resolves the model ID, certification fails closed (`CERTIFICATION_FAILED`), emitting `missing_provenance`, `model_provider_reason`, and remediation instructions (`unmapped model '<id>'; declare metadata.model_provider or add settings.providers.model_provider_map in .aes/config/adapters.d/`).
 
 ### `.aes/config/adapters.d/10_model_providers.json` Example
 
@@ -117,8 +117,16 @@ If neither layer resolves the model ID, certification fails closed and emits the
     "settings": {
       "providers": {
         "model_provider_map": {
-          "ollama": ["gemma", "lfm", "qwen", "llama"],
+          "ollama": ["ollama/", "gemma", "lfm", "qwen", "llama"],
+          "openai": ["openai/", "gpt-", "o1", "o3", "o4"],
           "vllm": ["acme-70b"]
+        },
+        "local_inference_defaults": {
+          "default_num_ctx": 8192,
+          "default_max_tokens": 512,
+          "default_keep_alive": "30m",
+          "unload_on_complete": true,
+          "disable_thinking_families": ["qwen3.5", "qwen3", "deepseek"]
         }
       }
     }
@@ -126,4 +134,8 @@ If neither layer resolves the model ID, certification fails closed and emits the
 }
 ```
 
-`model_provider_map` accepts either `{provider: [patterns...]}` or `{pattern: provider}` (case-insensitive substring match against the model ID).
+`model_provider_map` accepts either `{provider: [patterns...]}` or `{pattern: provider}` and evaluates patterns using two-stage anchored matching (`eval_runner/runner.py:_match_model_provider_pattern`) rather than arbitrary substring matching:
+1. **Explicit namespace prefixes** ending in `/` (e.g., `ollama/`, `openai/`) are checked first via `startswith`, with `ollama/` taking highest precedence and remaining namespace prefixes sorted longest-first.
+2. **Family prefixes** (not ending in `/`) are matched longest-first from the start of the normalized model ID (`^`) with delimiter boundaries: patterns ending in `-`, `_`, `:`, `.`, or space use `startswith`; patterns ending in a digit (such as `o1`, `o3`, `o4`) match `^<pattern>(?:[-_:.]|$)`; all other family patterns match `^<pattern>(?:[-_:.\d]|$)`.
+
+Optional `adapters.settings.providers.local_inference_defaults` lets operators configure default local context window (`default_num_ctx`), output token budget (`default_max_tokens`), model residency (`default_keep_alive`, `unload_on_complete`), and `disable_thinking_families` cleanly in `.aes/config/adapters.d/`.

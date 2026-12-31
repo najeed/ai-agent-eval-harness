@@ -33,6 +33,16 @@ airgap checks. It does not impose a universal SSRF/private-address blocklist.
 Readiness probes and external state-authority connections have their own URL,
 allowlist and redirect checks; do not extend their guarantees to every adapter.
 
+Transport-independent submission readiness (`evaluate_execution_checks()` in
+`eval_runner/services/execution_readiness.py`) blocks private, loopback,
+link-local, and multicast IPs, embedded URL credentials, and HTTP redirects
+(`_NoRedirect`), and pins resolved IPs in `_open_readiness_probe`. Hostnames
+for private-network readiness probes must be explicitly allowlisted via
+`AGENTV_AGENT_PROBE_ALLOWED_HOSTS` (comma-separated). Readiness checks marked
+`non_bypassable: True` (SSRF-blocked destinations, non-HTTP schemes, invalid
+`enabled_shims` types, or simulators disabled by `GLOBAL_ENABLED_SHIMS`) cannot
+be bypassed even by an authorized `bypass_principal`.
+
 With `AIRGAPPED_MODE=true`, selected runtime transports reject public WAN targets
 through `AirgappedConfigurationError`. The helper permits local/private/link-local
 destinations and configured internal hosts. Hostname resolution checks are not

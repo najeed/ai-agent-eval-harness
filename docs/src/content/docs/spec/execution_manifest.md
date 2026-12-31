@@ -68,6 +68,10 @@ $$\text{Manifest Hash} = \text{SHA3-256}\left(\text{RFC8785\_JCS}\left(\text{Exe
 
 During verification (`TraceVerifier.verify_trace_certificate` or `verify_package_artifacts`), the verifier recomputes $\text{Scenario Hash}$ directly from the executed scenario payload using `compute_scenario_hash()` and asserts exact equality against the manifest. If the scenario has drifted or was modified post-execution, the verification immediately fails with `UNVERIFIED`.
 
+`ExecutionManifest.metadata` also carries server-bound trust and readiness commitments:
+- `http_source_proof_policies`: Mapping of authority URLs to bound `ScopedSourceProofPolicy.digest` values committed at manifest creation via `bind_source_proof_policies()`.
+- `admission_readiness`: Summary of `evaluate_execution_checks()` preflight readiness checks (`checks` and optional `bypassed_by`) recorded at submission time.
+
 ### Atomic Two-Phase Lifecycle Commit
 
 To ensure non-repudiation, the execution manifest participates in an atomic four-stage transaction lifecycle:

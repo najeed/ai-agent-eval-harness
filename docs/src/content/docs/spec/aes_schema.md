@@ -72,7 +72,13 @@ AES fields.
 Optional root fields include `tools`, `initial_state`, `environmental_snapshot`,
 `enabled_shims`, `failure_policy`, `cleanup_workspace`, `description`, `industry`,
 and `use_case`. `failure_policy` is one of `fail_fast`, `continue_independent`,
-`compensate_then_fail`, or `best_effort`.
+`compensate_then_fail`, or `best_effort`. Workflow nodes also support optional
+`parity_timeout` (seconds) to override state-parity polling timeouts independently
+of node execution `timeout` (`eval_runner/session_components/state_parity.py`).
+
+Scenario `metadata` also supports:
+- `adapter_version`: Honored as declared adapter provenance (`source="declared"`) when not supplied directly by adapter metadata.
+- `state_authorities`: Per-authority connector settings (`endpoint_url` / `url` / `endpoint`, `headers`, `auth_header`, `auth_token`, `auth_env_var`, `attestation_header`, `witness_proxy_url`, and `cafile` / `ca_cert` / `ssl_ca_cert`).
 
 Shim activation follows the [discovery policy](/evaluator/discovery/). Sandbox
 workspaces default to `workspace/<run_id>` and are retained unless cleanup is

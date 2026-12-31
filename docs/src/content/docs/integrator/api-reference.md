@@ -98,6 +98,8 @@ Manage saved target agent profiles (`protocol`, `endpoint`, `model`, `max_turns`
 
 `POST /api/v1/evaluate` (`EVAL_TRIGGER`) launches an evaluation using the same configuration and `preflight_fingerprint` returned by `POST /api/scenarios/readiness` (enforced in production and when `EVAL_REQUIRE_PREFLIGHT=true`).
 
+Submission also runs transport-independent preflight readiness (`evaluate_execution_checks()` in `eval_runner/services/execution_readiness.py`), raising `ExecutionPreflightError("ExecutionReadinessBlocked", ...)` when checks fail. Checks marked `"non_bypassable": true` (SSRF-blocked probe destinations, non-HTTP schemes, invalid `enabled_shims` types, or simulators disabled by `GLOBAL_ENABLED_SHIMS`) cannot be overridden even with `bypass_readiness=True` and an authorized `bypass_principal`. Private-network readiness probes require explicit hostname allowlisting via `AGENTV_AGENT_PROBE_ALLOWED_HOSTS`, and `admission_readiness` (`checks` summary and `bypassed_by`) is recorded in trusted execution metadata.
+
 | Method & Route | Permission | Summary |
 | --- | --- | --- |
 | `POST /api/v1/evaluate` | `EVAL_TRIGGER` | Submit evaluation (`path`, `agent_config`, `runtime_config`, `preflight_fingerprint`, `execution_mode`, `seed`). |

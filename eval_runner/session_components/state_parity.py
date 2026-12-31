@@ -705,7 +705,7 @@ class SessionStateParityVerifier:
                 }
             ]
 
-        timeout = float(node.get("timeout", 30))
+        timeout = float(node.get("parity_timeout", node.get("timeout", 30)))
         interval = 2.0
         start_time = asyncio.get_event_loop().time()
         sm = self.session_manager
