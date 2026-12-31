@@ -2994,3 +2994,55 @@ def test_runtime_mutation_plugin_edge_guards_and_error_paths():
     plugin.on_step_start(ctx, "n4", {"approval_stale": True, "approval_mismatch": True})
     with pytest.raises(ValueError, match="Incompatible mutation faults"):
         plugin._intercept_approval(ctx, {})
+
+
+def test_proxy_fault_observation_binding_requires_ledger_and_proxy_boundary_fault():
+    from eval_runner.mutations.mutation_evidence import build_proxy_fault_observation
+
+    node_event = {
+        "event": "execution_graph_node",
+        "run_id": "proxy-run",
+        "scenario_node_id": "transfer",
+        "execution_instance_id": "transfer:1",
+        "status": "completed",
+    }
+    bound_obs = build_proxy_fault_observation(
+        "proxy-run",
+        "tool_duplicate",
+        "wire",
+        "transfer",
+        execution_instance_id="transfer:1",
+    )
+    assert (
+        fault_receipt_failures(
+            [node_event, bound_obs], [("tool_duplicate", "transfer")], run_id="proxy-run"
+        )
+        == []
+    )
+
+    non_proxy_obs = build_proxy_fault_observation(
+        "proxy-run",
+        "cancel_race",
+        "wire",
+        "transfer",
+        execution_instance_id="transfer:1",
+    )
+    assert fault_receipt_failures(
+        [node_event, non_proxy_obs], [("cancel_race", "transfer")], run_id="proxy-run"
+    ) == ["MutationDeliveryEvidenceMissing:cancel_race:transfer"]
+
+    unbound_obs = build_proxy_fault_observation(
+        "proxy-run",
+        "tool_duplicate",
+        "wire",
+        "transfer",
+        execution_instance_id="other:99",
+    )
+    assert fault_receipt_failures(
+        [node_event, unbound_obs], [("tool_duplicate", "transfer")], run_id="proxy-run"
+    ) == ["MutationDeliveryEvidenceMissing:tool_duplicate:transfer"]
+
+    tampered_obs = {**bound_obs, "evidence_hash": "sha3_256:" + "0" * 64}
+    assert fault_receipt_failures(
+        [node_event, tampered_obs], [("tool_duplicate", "transfer")], run_id="proxy-run"
+    )

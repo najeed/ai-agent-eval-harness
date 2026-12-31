@@ -1997,6 +1997,7 @@ class DefaultRunner(BaseRunner):
                         "Failed to load prior events for proxy fault binding on run %s: %s",
                         effective_run_id,
                         exc,
+                        exc_info=True,
                     )
                     prior_events = ()
                 node_executions: dict[str, set[str]] = {}

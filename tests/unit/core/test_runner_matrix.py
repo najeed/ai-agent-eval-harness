@@ -826,18 +826,18 @@ def test_default_runner_resolve_model_provider():
     assert src == "declared"
     assert ver is True
 
-    # 2. Model keyword inferences (derived, unverified)
+    # 2. Model keyword inferences (configured via .aes/config/adapters.d, verified)
     assert DefaultRunner._resolve_model_provider("gpt-4o-mini", {}) == "openai"
     val, src, ver = DefaultRunner._resolve_model_provider_attribution("gpt-4o-mini", {})
     assert val == "openai"
-    assert src == "derived"
-    assert ver is False
+    assert src == "configured"
+    assert ver is True
 
     assert DefaultRunner._resolve_model_provider("o1-preview", {}) == "openai"
     assert DefaultRunner._resolve_model_provider("claude-3-5-sonnet", {}) == "anthropic"
     assert DefaultRunner._resolve_model_provider("gemini-2.5-pro", {}) == "google"
-    assert DefaultRunner._resolve_model_provider("llama-3.3-70b", {}) == "local"
-    assert DefaultRunner._resolve_model_provider("ollama-qwen", {}) == "local"
+    assert DefaultRunner._resolve_model_provider("llama-3.3-70b", {}) == "ollama"
+    assert DefaultRunner._resolve_model_provider("ollama/qwen", {}) == "ollama"
 
     # 3. Framework fallback and unknown (never manufactured 'custom')
     fw_meta = {"framework": "crewai"}
