@@ -97,6 +97,15 @@ configure <code dir="auto">OIDC_JWKS_URL</code>, <code dir="auto">OIDC_ISSUER</c
 airgap checks. It does not impose a universal SSRF/private-address blocklist.
 Readiness probes and external state-authority connections have their own URL,
 allowlist and redirect checks; do not extend their guarantees to every adapter.</p>
+<p>Transport-independent submission readiness (<code dir="auto">evaluate_execution_checks()</code> in
+<code dir="auto">eval_runner/services/execution_readiness.py</code>) blocks private, loopback,
+link-local, and multicast IPs, embedded URL credentials, and HTTP redirects
+(<code dir="auto">_NoRedirect</code>), and pins resolved IPs in <code dir="auto">_open_readiness_probe</code>. Hostnames
+for private-network readiness probes must be explicitly allowlisted via
+<code dir="auto">AGENTV_AGENT_PROBE_ALLOWED_HOSTS</code> (comma-separated). Readiness checks marked
+<code dir="auto">non_bypassable: True</code> (SSRF-blocked destinations, non-HTTP schemes, invalid
+<code dir="auto">enabled_shims</code> types, or simulators disabled by <code dir="auto">GLOBAL_ENABLED_SHIMS</code>) cannot
+be bypassed even by an authorized <code dir="auto">bypass_principal</code>.</p>
 <p>With <code dir="auto">AIRGAPPED_MODE=true</code>, selected runtime transports reject public WAN targets
 through <code dir="auto">AirgappedConfigurationError</code>. The helper permits local/private/link-local
 destinations and configured internal hosts. Hostname resolution checks are not

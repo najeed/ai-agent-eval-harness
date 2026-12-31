@@ -133,6 +133,13 @@ evidence. Memory/retrieval/schema/enum/stale-state template edits without runtim
 consumers are generation-only; external runtime fault certification is unsupported.
 Receipt verification uses the complete independent execution ledger and shared
 eligible-target plan, rejecting orphan identities and incompatible combinations.
+For <code dir="auto">PROXY_BOUNDARY_FAULTS</code> (<code dir="auto">tool_duplicate</code>, <code dir="auto">stale_read</code>, <code dir="auto">false_acknowledgement</code>,
+<code dir="auto">indirect_tool_injection</code>, <code dir="auto">tool_response_corruption</code>, <code dir="auto">malformed_payload</code>,
+<code dir="auto">latency_jitter</code>, <code dir="auto">timeout_boundary</code>), <code dir="auto">proxy_fault_observation</code> receipts must
+bind <code dir="auto">execution_instance_id</code> to a recorded <code dir="auto">(run_id, node_id, execution_instance_id)</code>
+in the execution ledger. <code dir="auto">mutation_registry.py</code> defines <code dir="auto">FAULT_FLAGS</code> and <code dir="auto">ALIASES</code>
+for <code dir="auto">stale_read</code> (<code dir="auto">stale read</code>) and <code dir="auto">false_acknowledgement</code> (<code dir="auto">false acknowledgement</code>,
+<code dir="auto">false_ack</code>).
 The scoped provider owns mutation events and exact trace bytes, which
 must reconcile with signed finalization and certification evidence.</p>
 <p>Catalog HTTP requests derive organizational scope from authenticated runtime

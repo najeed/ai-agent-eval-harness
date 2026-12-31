@@ -111,7 +111,14 @@ AES fields.</p>
 <p>Optional root fields include <code dir="auto">tools</code>, <code dir="auto">initial_state</code>, <code dir="auto">environmental_snapshot</code>,
 <code dir="auto">enabled_shims</code>, <code dir="auto">failure_policy</code>, <code dir="auto">cleanup_workspace</code>, <code dir="auto">description</code>, <code dir="auto">industry</code>,
 and <code dir="auto">use_case</code>. <code dir="auto">failure_policy</code> is one of <code dir="auto">fail_fast</code>, <code dir="auto">continue_independent</code>,
-<code dir="auto">compensate_then_fail</code>, or <code dir="auto">best_effort</code>.</p>
+<code dir="auto">compensate_then_fail</code>, or <code dir="auto">best_effort</code>. Workflow nodes also support optional
+<code dir="auto">parity_timeout</code> (seconds) to override state-parity polling timeouts independently
+of node execution <code dir="auto">timeout</code> (<code dir="auto">eval_runner/session_components/state_parity.py</code>).</p>
+<p>Scenario <code dir="auto">metadata</code> also supports:</p>
+<ul>
+<li><code dir="auto">adapter_version</code>: Honored as declared adapter provenance (<code dir="auto">source="declared"</code>) when not supplied directly by adapter metadata.</li>
+<li><code dir="auto">state_authorities</code>: Per-authority connector settings (<code dir="auto">endpoint_url</code> / <code dir="auto">url</code> / <code dir="auto">endpoint</code>, <code dir="auto">headers</code>, <code dir="auto">auth_header</code>, <code dir="auto">auth_token</code>, <code dir="auto">auth_env_var</code>, <code dir="auto">attestation_header</code>, <code dir="auto">witness_proxy_url</code>, and <code dir="auto">cafile</code> / <code dir="auto">ca_cert</code> / <code dir="auto">ssl_ca_cert</code>).</li>
+</ul>
 <p>Shim activation follows the <a href="/ai-agent-eval-harness/dev/evaluator/discovery/">discovery policy</a>. Sandbox
 workspaces default to <code dir="auto">workspace/&#x3C;run_id></code> and are retained unless cleanup is
 explicitly enabled. Keys/configuration, sandbox state and provider-owned evidence
