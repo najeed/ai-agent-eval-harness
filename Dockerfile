@@ -29,10 +29,22 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY . .
+COPY pyproject.toml README.md LICENSE NOTICE CHANGELOG.md COMPLIANCE.md ./
+COPY .aes/config ./.aes/config
+COPY LICENSES ./LICENSES
+COPY agentv_runtime ./agentv_runtime
+COPY eval_runner ./eval_runner
+COPY dataproc_engine ./dataproc_engine
+COPY industries ./industries
+COPY spec ./spec
+COPY scenarios ./scenarios
+COPY samples ./samples
+COPY sample_agent ./sample_agent
+COPY walkthroughs ./walkthroughs
 COPY --from=ui-build /build/ui/visual-console/dist ./ui/visual-console/dist
 
-RUN test -f ui/visual-console/dist/index.html \
+RUN test ! -e enterprise \
+    && test -f ui/visual-console/dist/index.html \
     && pip install --no-cache-dir --no-deps --no-build-isolation . \
     && mkdir -p reports/trajectories \
     && chown -R 10001:10001 /app

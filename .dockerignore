@@ -10,6 +10,8 @@ node_modules
 ui/visual-console/dist
 ui/visual-console/node_modules
 scratch
+.aes/keys/
+.aes/revisions/
 .env
 .env.*
 *.pem
@@ -18,5 +20,4 @@ scratch
 *.sqlite*
 dist/
 build/
-plans/
 tasks/
