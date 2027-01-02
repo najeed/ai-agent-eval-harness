@@ -27,7 +27,7 @@ ENV PROJECT_ROOT=/app \
 WORKDIR /app
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt "setuptools>=77.0.0" wheel
 
 COPY pyproject.toml README.md LICENSE NOTICE CHANGELOG.md COMPLIANCE.md ./
 COPY .aes/config ./.aes/config

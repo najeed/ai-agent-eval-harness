@@ -20,4 +20,5 @@ scratch
 *.sqlite*
 dist/
 build/
+plans/
 tasks/
